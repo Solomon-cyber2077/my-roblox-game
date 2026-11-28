@@ -953,10 +953,10 @@ Builders.Timetable = function(ctx)
 	text("REMARKS", ink, 250, 52, 136, 16, heavy, Enum.TextXAlignment.Right)
 	frame(ink, 12, 72, 376, 2)
 	local rows = {
-		{ "18.20", "Coldharbour", "CANCELLED" },
-		{ "19.05", "Ashgrove", "CANCELLED" },
-		{ "20.40", "Brannoc", "CANCELLED" },
-		{ "22.15", "Gallowmere", "CANCELLED" },
+		{ "18.20", "Stonebow", "CANCELLED" },
+		{ "19.05", "Dogpole", "CANCELLED" },
+		{ "20.40", "Butchery", "CANCELLED" },
+		{ "22.15", "Gallowgate", "CANCELLED" },
 		{ "02.00", "------------", "DO NOT WAIT" },
 		{ "06.30", "Coldharbour Depot", "ON TIME" },
 	}
