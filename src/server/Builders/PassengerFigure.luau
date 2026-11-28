@@ -103,7 +103,7 @@ local function addPieces(rig: Model, wear: Passengers.Wear)
 		if not limb or not frame then
 			continue
 		end
-		local function place(id: number): MeshPart?
+		local function place(id: number, size: { number }, o: { number }): MeshPart?
 			local loaded, mesh = pcall(function(): any
 				return (service :: AssetService):CreateMeshPartAsync(Content.fromAssetId(id))
 			end)
@@ -121,8 +121,7 @@ local function addPieces(rig: Model, wear: Passengers.Wear)
 			part.CanTouch = false
 			part.Massless = true
 			part.CastShadow = false
-			part.Size = Vector3.new(piece.size[1], piece.size[2], piece.size[3])
-			local o = piece.offset
+			part.Size = Vector3.new(size[1], size[2], size[3])
 			part.CFrame = frame * CFrame.new(o[1], o[2], o[3]) * CFrame.Angles(0, math.rad(piece.yaw), 0)
 			local weld = Instance.new("WeldConstraint")
 			weld.Part0 = AvatarRig.Anchor(rig, piece.limb, part.Position) or limb
@@ -131,15 +130,15 @@ local function addPieces(rig: Model, wear: Passengers.Wear)
 			part.Parent = rig
 			return part
 		end
-		local part = place(piece.mesh :: number)
+		local part = place(piece.mesh :: number, piece.size, piece.offset)
 		if part == nil then
 			continue
 		end
 		if piece.prop then
 			part:AddTag("Detail") -- a bag: the Performance setting leaves it off; sheets and skirt stay
-		elseif piece.phone then
+		elseif piece.phone and piece.phone.mesh then
 			-- the lighter phone mesh in its place under Performance (Controllers/DetailController)
-			local phone = place(piece.phone)
+			local phone = place(piece.phone.mesh, piece.phone.size, piece.phone.offset)
 			if phone then
 				phone.Name = `{piece.name}Phone`
 				part:AddTag("Detail")
