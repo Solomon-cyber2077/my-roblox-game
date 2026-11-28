@@ -323,7 +323,7 @@ local Items: { [string]: ItemDef } = {
 		slots = 1,
 		heavy = false,
 		value = 0,
-		description = "Brown leather, the initials rubbed off. Mabel wants it back.",
+		description = "Brown leather, initials worn away. Mabel's been asking for it.",
 		model = {
 			{ shape = "Block", size = { 1.5, 1.0, 0.6 }, color = { 104, 66, 40 }, material = "Leather" },
 			{
@@ -349,7 +349,7 @@ local Items: { [string]: ItemDef } = {
 		slots = 1,
 		heavy = false,
 		value = 0,
-		description = "A name in faded ink, punched once. Mabel will know it.",
+		description = "Punched once. The name is hard to read. Take it to Mabel.",
 		model = {
 			{ shape = "Block", size = { 1.1, 0.06, 0.6 }, color = { 214, 204, 170 }, material = "Fabric" },
 			{
@@ -396,7 +396,7 @@ local Items: { [string]: ItemDef } = {
 		slots = 1,
 		heavy = false,
 		value = 12,
-		description = "A gold sovereign, still warm from the stationmaster's strongbox.",
+		description = "A gold sovereign from the stationmaster's strongbox.",
 		model = {
 			{
 				shape = "Cylinder",
@@ -414,7 +414,7 @@ local Items: { [string]: ItemDef } = {
 		slots = 1,
 		heavy = false,
 		value = 18,
-		description = "A silver watch with a white face and black hands.",
+		description = "A silver pocket watch, still ticking.",
 		model = {
 			{
 				shape = "Cylinder",
@@ -454,7 +454,7 @@ local Items: { [string]: ItemDef } = {
 		slots = 1,
 		heavy = false,
 		value = 24,
-		description = "A buff railway share certificate bordered in faded ink.",
+		description = "An old railway share certificate. The ink has faded.",
 		model = {
 			{ shape = "Block", size = { 1.25, 0.06, 0.8 }, color = { 214, 204, 170 }, material = "Fabric" },
 			{

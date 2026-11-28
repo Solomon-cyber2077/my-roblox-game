@@ -2271,8 +2271,8 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 	line.TextScaled = true
 	line.TextWrapped = true
 	line.TextColor3 = Color3.fromRGB(30, 26, 22)
-	line.Text = "That board shows the Company's lines, the short and the long. Keep to the route, keep "
-		.. "together, and bring the haul home. The Ledger beneath it holds your record."
+	line.Text = "That board shows the Company's lines, the short and the long. Stay with your crew and "
+		.. "bring the haul home. The Ledger under it keeps your record."
 	line.Parent = paper
 
 	HallWear.build(model, origin) -- grime, wall wear, a puddle, luggage and litter (the life pass)

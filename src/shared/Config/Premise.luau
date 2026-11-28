@@ -21,7 +21,7 @@ return table.freeze({
 		Wanted = "H A N D S",
 		For = "for the Relief",
 		Body = "RELIEF DEPARTS AT DUSK.\nHANDS REPORT TO THE CLERK.",
-		Motto = "THE DEPOT STANDS WHILE THE LINE RUNS.",
+		Motto = "KEEP THE LINE RUNNING.",
 		Apply = "Coldharbour Depot · Apply to the Clerk.",
 	}),
 
@@ -30,7 +30,7 @@ return table.freeze({
 	BoardLines = table.freeze({
 		"Short Line  ·  five stations",
 		"Long Line  ·  ten stations",
-		"Keep to the route. Keep together.",
+		"Stay with your crew.",
 	}),
 
 	-- the departure board (UI/Lobby)
@@ -41,5 +41,5 @@ return table.freeze({
 	NotRecalled = "CREW LOST",
 
 	-- a brass plaque on a lamp post at every station (Builders/StationDressing)
-	Plaque = "KEPT LIT BY THOSE WHO WENT BEFORE",
+	Plaque = "FOR THE HANDS WHO DID NOT RETURN",
 })

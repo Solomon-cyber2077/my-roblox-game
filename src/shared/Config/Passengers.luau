@@ -156,9 +156,9 @@ Passengers.People = table.freeze({
 			prop = "Ledger",
 		},
 		lines = {
-			"Evening. They're really sending her out again tonight?",
-			"Whatever coal you lot bring back keeps my stove lit. Bless you for it.",
-			"Keep to the lamps, Hand. Everyone says it, so it must be true.",
+			"Evening. She's going out there again tonight?",
+			"Find me some extra coal to keep my stove lit. Bless you for it.",
+			"Stay out the shadows, Hand. It's not safe in the dark.",
 		},
 	},
 	{
@@ -177,9 +177,9 @@ Passengers.People = table.freeze({
 			prop = "Reticule",
 		},
 		lines = {
-			"My boy went out on the Relief. Have you seen him? Tall, red scarf.",
-			"They say the far lines are lit up like Christmas. They say a lot of things.",
-			"Bring him home if you find him. I'll wait right here.",
+			"Oh... you're one of the Hands. My boy's a Hand. Was. Is. Red scarf, you'd know him.",
+			"I keep his supper warm. Silly, isn't it.",
+			"If you see that scarf out there... just tell me. Don't tell me anything else.",
 		},
 	},
 	{
@@ -199,9 +199,9 @@ Passengers.People = table.freeze({
 			prop = "Cane",
 		},
 		lines = {
-			"I hold shares in this line. I should like to know where my coal has gone.",
-			"In my day the trains ran on time and nothing walked the dark.",
-			"Good luck, young Hand. Do mind the Company's property.",
+			"Hm. A Hand. I have shares in this line, and not a farthing of coal to show for it.",
+			"In my day the trains left before you could find your way back.",
+			"Go on, then. And bring back more than the last lot.",
 		},
 	},
 	{
@@ -219,9 +219,9 @@ Passengers.People = table.freeze({
 			prop = "Post",
 		},
 		lines = {
-			"Mind your backs! Coming through with the Company's post.",
+			"Mind your backs! Mind... oh, it's you. Mind your back anyway.",
 			"Twenty years on this platform. Never seen fog like it.",
-			"Board's up. Don't keep the driver waiting, he won't wait long.",
+			"Bell goes, driver goes. That's all there is to it.",
 		},
 	},
 	{
@@ -239,9 +239,9 @@ Passengers.People = table.freeze({
 			prop = "Hanky",
 		},
 		lines = {
-			"I come every evening. They tell me he isn't coming back. I come anyway.",
-			"Listen. You can hear the line humming when the Relief's far out.",
-			"Keep your lamp lit, dear. Mine went out once.",
+			"Every evening. Every evening I come, and every evening it's the same train.",
+			"Shh. Hear that? The rails. They hum when she's far out... or I think they do.",
+			"Your lamp, dear. Keep it going. Please.",
 		},
 	},
 	{
@@ -259,9 +259,9 @@ Passengers.People = table.freeze({
 			prop = "Papers",
 		},
 		lines = {
-			"Evening paper! Relief due out at dusk! Read all about it!",
-			"They don't print what comes back. Only who.",
-			"Penny for the paper? No? Suit yourself, Hand.",
+			"Paper! Evening paper! Relief out at dusk! Paper!",
+			"Names of who came back, that's page two. Page one's the coal prices.",
+			"Penny? ...No? Well, you'll want one when you're in it.",
 		},
 	},
 } :: { Person })

@@ -57,7 +57,7 @@ local Quests: { [string]: QuestDef } = {
 		npc = "Mabel",
 		title = "The Final Manifest",
 		kind = "Survive",
-		story = 'Mabel signs the manifest as the last stop falls behind. "Every name that went out. And here, the ones that came back."',
+		story = 'Mabel signs the manifest as the last stop falls behind. "Every name that went out... and these, here. These came back."',
 		brief = "Get Mabel and her final manifest through the last stop on the line.",
 	},
 }

@@ -26,7 +26,7 @@ local Events: { [string]: Def } = {
 		weight = 1,
 		duration = 15,
 		title = "SURGE",
-		warning = "The Hollows are stirring. Stay near the light!",
+		warning = "Hollows are moving. Get near a lamp!",
 		cue = "HollowScream",
 	},
 	-- the boiler strains: two steam leaks burst once the train is moving again (leaks only burst
