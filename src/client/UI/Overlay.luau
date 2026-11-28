@@ -50,7 +50,7 @@ local titleSub: TextLabel
 local titleScale: UIScale
 local titleToken = 0
 local titleSize = 1 -- the card's scale: smaller on a phone
-local SLATE_COLOR = Color3.fromRGB(40, 44, 42) -- the same slate and frame as UI/ChalkSlate
+local SLATE_COLOR = Color3.fromRGB(40, 44, 42) -- school slate in a wooden frame
 local SLATE_WOOD = Color3.fromRGB(96, 62, 38)
 local SLATE_CHALK = Color3.fromRGB(232, 230, 220)
 local SLATE_SHOWN = UDim2.new(0.5, 0, 0, 8)
