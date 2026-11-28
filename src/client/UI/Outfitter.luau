@@ -547,10 +547,29 @@ function Outfitter.mount(gui: ScreenGui)
 			end
 		end
 	end)
+
+	-- a way in for a copy of this module that was never mounted (Studio's command bar, a plugin): each
+	-- require from there gets its own copy, so it asks this one to open
+	local bridge = Instance.new("BindableEvent")
+	bridge.Name = "OpenOutfitter"
+	bridge.Event:Connect(function()
+		modal:open()
+	end)
+	bridge.Parent = gui
 end
 
 function Outfitter.open()
-	modal:open()
+	if modal then
+		modal:open()
+		return
+	end
+	local playerGui = Players.LocalPlayer and Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	local bridge = playerGui and playerGui:FindFirstChild("OpenOutfitter", true)
+	if bridge and bridge:IsA("BindableEvent") then
+		bridge:Fire()
+	else
+		warn("Outfitter.open: the Outfitter is not mounted yet (run it on the client during Play)")
+	end
 end
 
 return Outfitter
