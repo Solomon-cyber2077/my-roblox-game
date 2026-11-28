@@ -6,11 +6,17 @@
 	is rebuilt each run, so the board is found again whenever it goes.
 	On a computer the errands are also on the right edge of the screen: always in the hall, and
 	in a run for SHOW_SECONDS after an errand changes. A phone (gui Compact) has the board only.
+	The run's notes are pencilled along the board's foot: where the train is bound and how bad it
+	is, the stop it is standing at, and what is wrong aboard (the firebox out, steam leaks, coal
+	short of the leg).
 ]]
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
+
+local Tuning = require(ReplicatedStorage.Shared.Config.Tuning)
 
 local Registry = require(script.Parent.Parent.Registry)
 local Session = require(script.Parent.Parent.Session)
@@ -24,6 +30,51 @@ type Entry = { npc: string, name: string, title: string, text: string, status: s
 
 local CANVAS = Vector2.new(540, 580) -- the face is 2.7 x 2.9 studs
 local SHOW_SECONDS = 6
+local NOTES_H = 86 -- the run notes along the board's foot, over the company's line
+
+local function marks(tier: number): string
+	return string.rep("X ", tier) .. string.rep("_ ", 3 - tier)
+end
+
+-- The run's notes: where the train is and what is wrong aboard. Both lines may be empty.
+local function runNotes(): (string, string)
+	local State = Registry.StateController
+	local run = State.Get({ "run" }) or {}
+	local train = State.Get({ "train" }) or {}
+	local phase = run.phase or ""
+	local station = run.station
+	local destination = run.destination
+	local stopCount = run.stopCount or Tuning.Run.StationCount
+	local where, warning = "", ""
+	if phase == "Boarding" then
+		where = `All aboard  ·  {stopCount} stops on the line`
+	elseif phase == "Junction" and destination == nil then
+		where = "Junction ahead  ·  vote a line, mind the danger"
+	elseif (phase == "Cruise" or phase == "Junction") and destination then
+		where = if destination.sealed
+			then `Next: {destination.name}  ·  {destination.distanceKm} km  ·  danger unknown`
+			else `Next: {destination.name}  ·  {destination.distanceKm} km  ·  danger {marks(
+				destination.tier
+			)}`
+	elseif station then
+		where =
+			`{station.name}  ·  stop {math.min(run.nextStop or 1, stopCount)}/{stopCount}  ·  danger {marks(
+				station.tier
+			)}`
+	end
+	local leaks = 0
+	for _ in train.breaches or {} do
+		leaks += 1
+	end
+	if train.starving then
+		warning = "Fire's out! Coal in, now."
+	elseif leaks > 0 then
+		warning = `{leaks} leak{if leaks > 1 then "s" else ""}! Patch with parts.`
+	elseif destination and phase == "Cruise" and train.coal and train.coal < destination.coalCost then
+		warning = "Coal won't last the leg."
+	end
+	return where, warning
+end
 
 -- The computer's screen list (a phone has only the board).
 local function screenList(gui: ScreenGui): ({ Entry }) -> ()
@@ -169,13 +220,57 @@ function QuestTracker.mount(gui: ScreenGui)
 		page
 	local body = Ui.new("Frame", {
 		Name = "Notice",
-		Size = UDim2.new(1, -68, 1, -70),
+		Size = UDim2.new(1, -68, 1, -70 - NOTES_H),
 		Position = UDim2.fromOffset(34, 22),
 		BackgroundTransparency = 1,
 		ClipsDescendants = true,
 		Parent = page,
 	})
 	Ui.list(Enum.FillDirection.Vertical, 8).Parent = body
+
+	-- the run notes: a hairline rule, then where the train is and, in red, what is wrong aboard
+	local notes = Ui.new("Frame", {
+		Name = "RunNotes",
+		Size = UDim2.new(1, -68, 0, NOTES_H - 8),
+		Position = UDim2.new(0, 34, 1, -48 - NOTES_H),
+		BackgroundTransparency = 1,
+		Parent = page,
+	})
+	Ui.new("Frame", {
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = Theme.Color.ink,
+		BackgroundTransparency = 0.3,
+		BorderSizePixel = 0,
+		Parent = notes,
+	})
+	local whereLine = Ui.text({
+		Name = "Where",
+		Text = "",
+		Font = Theme.Font.bodyBold,
+		TextSize = 26,
+		Color = Theme.Color.ink,
+		Position = UDim2.fromOffset(0, 8),
+		Size = UDim2.new(1, 0, 0, 32),
+	})
+	whereLine.TextScaled = true
+	Ui.new("UITextSizeConstraint", { MaxTextSize = 26, Parent = whereLine })
+	whereLine.Parent = notes
+	local warningLine = Ui.text({
+		Name = "Warning",
+		Text = "",
+		Font = Theme.Font.hand,
+		TextSize = 30,
+		Color = Theme.Color.oxblood,
+		Position = UDim2.fromOffset(0, 42),
+		Size = UDim2.new(1, 0, 0, 34),
+	})
+	warningLine.Parent = notes
+	local function writeNotes()
+		local where, warning = runNotes()
+		whereLine.Text = where
+		warningLine.Text = warning
+		notes.Visible = where ~= "" or warning ~= ""
+	end
 
 	local entries: { Entry } = {}
 	local function render()
@@ -313,6 +408,9 @@ function QuestTracker.mount(gui: ScreenGui)
 		renderScreen(entries)
 	end)
 	render()
+	State.Observe("public", { "run" }, writeNotes)
+	State.Observe("public", { "train" }, writeNotes)
+	writeNotes()
 
 	-- follow the board: the run's train is built anew, so look it up again when it is gone
 	local nextLook = 0
