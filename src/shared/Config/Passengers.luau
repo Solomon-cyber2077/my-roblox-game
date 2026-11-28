@@ -281,9 +281,9 @@ export type WearPiece = {
 	yaw: number,
 	size: { number },
 	prop: boolean?,
-	-- the phone set's mesh (passenger_heads.py with PASSENGER_LOD=0.5, same atlas): shown instead under the
-	-- Performance setting (Detail / DetailFallback tags, Controllers/DetailController)
-	phone: number?,
+	-- the phone set's piece (passenger_heads.py with PASSENGER_LOD=0.5, same atlas, its own bounds): shown
+	-- instead under the Performance setting once its mesh is bound (Controllers/DetailController)
+	phone: { mesh: number?, offset: { number }, size: { number } }?,
 }
 -- `face`: a classic Roblox head with a painted face decal (tools/crew-clothing/passenger_faces.py) in
 -- place of the kit's sculpted head and whiskers (owner, 11-10: "roblox heads with the same eerie tone")
@@ -340,8 +340,30 @@ local BAG_RETICULE: WearPiece = {
 
 -- sculpted hair, whiskers, hats and coat pieces (tools/crew-clothing/passenger_heads.py, one atlas)
 local HEADS = 80589939821623
--- the phone set, by piece name (assets/crew-clothing/passengers-r6/phone; owner uploads pending)
-local PHONE: { [string]: number } = {}
+-- the phone set, by piece name (assets/crew-clothing/passengers-r6/phone, heads-manifest.json): 11.3k
+-- triangles against the full set's 31.2k; `mesh` is bound once the owner uploads the FBX files
+local PHONE: { [string]: { mesh: number?, offset: { number }, size: { number } } } = {
+	ClerkHair = { offset = { 0.002, 0.172, 0.006 }, size = { 1.279, 0.964, 1.261 } },
+	ClerkBowler = { offset = { 0, 0.543, 0.003 }, size = { 1.8, 0.714, 1.986 } },
+	ClerkCoat = { offset = { -0.009, -1.029, 0.008 }, size = { 2.232, 0.971, 1.213 } },
+	MotherHair = { offset = { 0.003, 0.172, 0.062 }, size = { 1.285, 0.954, 1.331 } },
+	MotherBonnet = { offset = { 0, 0.07, 0.105 }, size = { 1.904, 1.816, 1.434 } },
+	MotherBustle = { offset = { -0.006, -1.089, 0.89 }, size = { 2.263, 1.542, 0.719 } },
+	GentlemanHair = { offset = { 0.002, 0.182, 0.057 }, size = { 1.355, 0.921, 1.244 } },
+	GentlemanBeard = { offset = { 0, -0.437, -0.305 }, size = { 1.261, 1.215, 0.836 } },
+	GentlemanTopHat = { offset = { 0, 0.748, 0.003 }, size = { 1.92, 1.104, 2.116 } },
+	GentlemanFrock = { offset = { 0.005, -1.532, 0.066 }, size = { 2.369, 1.968, 1.615 } },
+	PorterHair = { offset = { 0.008, 0.141, 0.024 }, size = { 1.285, 0.978, 1.252 } },
+	PorterWhiskers = { offset = { 0, -0.303, -0.246 }, size = { 1.317, 0.907, 0.661 } },
+	PorterCap = { offset = { 0, 0.329, -0.148 }, size = { 1.62, 0.702, 1.908 } },
+	PorterReefer = { offset = { 0, -0.982, -0.003 }, size = { 2.12, 0.866, 1.174 } },
+	WidowHair = { offset = { 0.003, 0.174, 0.087 }, size = { 1.283, 0.948, 1.381 } },
+	WidowVeil = { offset = { -0.015, -0.389, 0.312 }, size = { 1.528, 2.078, 1.167 } },
+	WidowShawl = { offset = { 0, 0.255, 0.005 }, size = { 2.181, 1.61, 1.3 } },
+	NewsboyHair = { offset = { 0.011, 0.087, 0.001 }, size = { 1.367, 1.136, 1.385 } },
+	NewsboyCap = { offset = { 0, 0.404, -0.089 }, size = { 1.52, 0.752, 1.847 } },
+	NewsboyKerchief = { offset = { 0.02, 0.748, -0.256 }, size = { 0.978, 0.652, 0.753 } },
+}
 local function headPiece(
 	name: string,
 	limb: string,

@@ -36,7 +36,11 @@ describe("Hall staff clothing (Config/Passengers Wear, Outfits Lobby)", function
 			for _, piece in wear.pieces do
 				if piece.phone ~= nil then
 					expect(piece.prop == true).toBe(false)
-					expect(piece.mesh ~= nil).toBe(true)
+					expect(#piece.phone.offset).toBe(3)
+					expect(#piece.phone.size).toBe(3)
+					for i, v in piece.phone.size do -- within a few percent of the full piece's bounds
+						expect(math.abs(v - piece.size[i]) / piece.size[i] < 0.1).toBe(true)
+					end
 				end
 			end
 		end
