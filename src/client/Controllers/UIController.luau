@@ -12,7 +12,6 @@ local Workspace = game:GetService("Workspace")
 
 local UI = script.Parent.Parent.UI
 local Hud = require(UI.Hud)
-local Ledger = require(UI.Ledger)
 local CarBoarding = require(UI.CarBoarding)
 local Dialogue = require(UI.Dialogue)
 local Lobby = require(UI.Lobby)
@@ -137,7 +136,6 @@ function UIController.Start()
 	Workshop.mount(gui)
 	CrewChest.mount(gui)
 	Outfitter.mount(gui)
-	Ledger.mount(gui)
 	TicketBook.mount(gui)
 	RunCard.mount(gui)
 	Prompts.mount(gui)
@@ -173,7 +171,7 @@ function UIController.Open(name: string)
 	elseif name == "Outfitter" then
 		Outfitter.open()
 	elseif name == "Ledger" then
-		Ledger.open()
+		TicketBook.open("Record") -- the hall's Service Record prompt
 	elseif name == "Chest" then
 		CrewChest.open()
 	end
