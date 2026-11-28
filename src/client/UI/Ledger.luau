@@ -34,7 +34,7 @@ local STAT_LABELS = {
 
 function Ledger.mount(gui: ScreenGui)
 	local State = Registry.StateController
-	modal = Modal.new(gui, "Line Mastery", Vector2.new(820, 540))
+	modal = Modal.new(gui, "Service Record", Vector2.new(820, 540))
 
 	-- the lifetime figures, entered on an aged ledger card
 	local statsCard = Ui.ticket({

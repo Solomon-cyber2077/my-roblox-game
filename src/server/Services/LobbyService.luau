@@ -186,7 +186,7 @@ function LobbyService.Init()
 	built = LobbyBuilder.build(CFrame.new(origin[1], origin[2], origin[3]), Workspace)
 	local b = built :: LobbyBuilder.Built
 	prompt(b.outfitter, "Outfitter", "Outfitter", "Browse")
-	prompt(b.ledger, "Ledger", "Line Mastery", "Read")
+	prompt(b.ledger, "Ledger", "Service Record", "Read")
 	-- every chair and bench in the hall: step up onto it and you sit, jump to stand (SeatWatch)
 	SeatWatch.watch("LobbyService.seat", b.seats, Tuning.Lobby.SeatRetouchDelay)
 	StateService.Set({ "lobby" }, { ready = {}, origin = origin })

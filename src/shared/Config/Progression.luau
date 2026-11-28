@@ -42,7 +42,7 @@ end
 local Milestones: { Milestone } = {
 	{
 		id = "AllAboard",
-		name = "All Aboard",
+		name = "Dog Leap Stairs",
 		description = "Depart your first station alive.",
 		stat = "stationsDeparted",
 		goal = 1,
@@ -50,7 +50,7 @@ local Milestones: { Milestone } = {
 	},
 	{
 		id = "LineRunner",
-		name = "Line Runner",
+		name = "Turnagain Lane",
 		description = "Reach station 5 in a single run.",
 		stat = "bestStation",
 		goal = 5,
@@ -58,7 +58,7 @@ local Milestones: { Milestone } = {
 	},
 	{
 		id = "Stoker",
-		name = "Stoker",
+		name = "Salamander Street",
 		description = "Deliver 100 coal to the bunker.",
 		stat = "coalDelivered",
 		goal = 100,
@@ -66,7 +66,7 @@ local Milestones: { Milestone } = {
 	},
 	{
 		id = "Tinker",
-		name = "Tinker",
+		name = "Bucklemaker Wynd",
 		description = "Deliver 50 parts to the train.",
 		stat = "partsDelivered",
 		goal = 50,
@@ -74,7 +74,7 @@ local Milestones: { Milestone } = {
 	},
 	{
 		id = "NoOneLeftBehind",
-		name = "No One Left Behind",
+		name = "Bleeding Heart Yard",
 		description = "Fire a flare that brings a crewmate back.",
 		stat = "rescues",
 		goal = 1,
@@ -82,7 +82,7 @@ local Milestones: { Milestone } = {
 	},
 	{
 		id = "LastSecondHero",
-		name = "Last-Second Hero",
+		name = "Whip-Ma-Whop-Ma-Gate",
 		description = "Board in the final two seconds of a departure.",
 		stat = "clutchBoards",
 		goal = 1,
@@ -90,7 +90,7 @@ local Milestones: { Milestone } = {
 	},
 	{
 		id = "Collector",
-		name = "Collector",
+		name = "Shambles",
 		description = "Bank 10 relics on the train.",
 		stat = "relicsBanked",
 		goal = 10,
@@ -98,7 +98,7 @@ local Milestones: { Milestone } = {
 	},
 	{
 		id = "EndOfTheLine",
-		name = "Last Stop",
+		name = "World's End Close",
 		description = "Ride a line to its last stop.",
 		stat = "victories",
 		goal = 1,
@@ -114,7 +114,7 @@ local Milestones: { Milestone } = {
 	},
 	{
 		id = "Veteran",
-		name = "Veteran",
+		name = "Seething Lane",
 		description = "Finish 25 runs.",
 		stat = "runs",
 		goal = 25,
@@ -122,10 +122,15 @@ local Milestones: { Milestone } = {
 	},
 	-- the record: the status items, earned and never sold
 	record("DeepLine", "Deep Line", "Reach stop 8 in a single Relief.", "hat_lampcap"),
-	record("AuroraWatch", "Aurora Watch", "Ride a line to its last stop three times.", "lantern_aurora"),
+	record("AuroraWatch", "Ogleforth", "Ride a line to its last stop three times.", "lantern_aurora"),
 	record("Stationmaster", "Stationmaster", "Ride a line to its last stop five times.", "hat_topper"),
-	record("RoyalRoad", "Royal Road", "Finish the Long Line and depart 50 stops in all.", "livery_royal"),
-	record("uniform_stoker_veteran", "Veteran Stoker", "Depart 25 stations alive.", "uniform_stoker_veteran"),
+	record(
+		"RoyalRoad",
+		"Hanging Sword Alley",
+		"Finish the Long Line and depart 50 stops in all.",
+		"livery_royal"
+	),
+	record("uniform_stoker_veteran", "Old Fireman", "Depart 25 stations alive.", "uniform_stoker_veteran"),
 	record(
 		"uniform_conductor_terminus",
 		"Long Line Conductor",

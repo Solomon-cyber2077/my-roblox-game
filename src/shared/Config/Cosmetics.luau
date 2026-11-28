@@ -85,7 +85,7 @@ local Catalog: { CosmeticDef } = {
 	},
 	{
 		id = "lantern_curio",
-		name = "Curio Lantern",
+		name = "Shambles Lantern",
 		category = "Lantern",
 		rarity = "Rare",
 		description = "A gilded lantern with fine filigree work.",
@@ -100,7 +100,7 @@ local Catalog: { CosmeticDef } = {
 	},
 	{
 		id = "lantern_aurora",
-		name = "Aurora Lamp",
+		name = "Ogleforth Lamp",
 		category = "Lantern",
 		rarity = "Legendary",
 		description = "The flame shifts from teal to violet.",
@@ -212,7 +212,7 @@ local Catalog: { CosmeticDef } = {
 	-- Liveries: the train's paint for the whole crew (see CosmeticService for who chooses).
 	{
 		id = "livery_heritage",
-		name = "Heritage Mahogany",
+		name = "Teak",
 		category = "Livery",
 		rarity = "Standard",
 		description = "Varnished mahogany, gilt lining and deep green doors, just as she left the works in 1872.",
@@ -242,7 +242,7 @@ local Catalog: { CosmeticDef } = {
 	},
 	{
 		id = "livery_royal",
-		name = "Royal Blue Express",
+		name = "Royal Blue",
 		category = "Livery",
 		rarity = "Rare",
 		description = "Deep blue, lined in white metal.",
@@ -273,7 +273,7 @@ local Catalog: { CosmeticDef } = {
 	},
 	{
 		id = "livery_terminus",
-		name = "Last Stop Gold",
+		name = "World's End Gold",
 		category = "Livery",
 		rarity = "Legendary",
 		description = "Only for crews who rode a line to its last stop.",

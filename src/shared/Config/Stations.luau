@@ -325,7 +325,7 @@ local Archetypes: { [string]: Archetype } = {
 	},
 	Viaduct = {
 		id = "Viaduct",
-		name = "Exmoor Gate",
+		name = "Fleshmarket",
 		tier = 3,
 		minStation = 4,
 		weight = 0.8,
@@ -381,7 +381,7 @@ local Archetypes: { [string]: Archetype } = {
 	},
 	Minehead = {
 		id = "Minehead",
-		name = "Minehead",
+		name = "Crutched Friars",
 		tier = 3,
 		minStation = 5,
 		weight = 0.9,
@@ -671,7 +671,7 @@ local Archetypes: { [string]: Archetype } = {
 	-- lamp at the lane's end, the threat of the stop the train was heading for.
 	EmergencyVillage = {
 		id = "EmergencyVillage",
-		name = "Emergency Village",
+		name = "Dead Lane",
 		tier = 1,
 		minStation = 99,
 		weight = 0,
