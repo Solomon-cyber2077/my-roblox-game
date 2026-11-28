@@ -2,7 +2,9 @@
 --[[
 	Builds an item's model from the primitive list in Config/Items. The server
 	uses it for world pickups; the client uses it for backpack icons inside
-	ViewportFrames, so both always match.
+	ViewportFrames, so both always match. A world item's micro detail (a primitive
+	marked `detail`: watch hands, a printed border) is tagged Detail, which the
+	Performance setting hides (Controllers/DetailController); an icon keeps it.
 ]]
 
 local Shared = script.Parent.Parent
@@ -26,7 +28,8 @@ local function material(name: string): Enum.Material
 end
 
 -- Returns a model whose PrimaryPart sits at `cframe`. Parts are anchored and non-collidable.
-function ItemModel.build(itemId: string, cframe: CFrame, scale: number?): Model
+-- `icon`: for a backpack icon, where nothing is hidden.
+function ItemModel.build(itemId: string, cframe: CFrame, scale: number?, icon: boolean?): Model
 	local def = Items[itemId]
 	assert(def, `unknown item {itemId}`)
 	local s = scale or 1
@@ -60,6 +63,8 @@ function ItemModel.build(itemId: string, cframe: CFrame, scale: number?): Model
 		if primary == nil then
 			primary = part
 			part.Name = "Body"
+		elseif prim.detail and not icon then
+			part:AddTag("Detail")
 		end
 	end
 	model.PrimaryPart = primary

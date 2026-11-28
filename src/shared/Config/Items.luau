@@ -16,6 +16,8 @@ export type Primitive = {
 	offset: { number }?,
 	rot: { number }?,
 	neon: boolean?,
+	-- micro detail the Performance setting hides on a world item (Visual/ItemModel); the icon keeps it
+	detail: boolean?,
 }
 
 export type ItemDef = {
@@ -184,6 +186,7 @@ local Items: { [string]: ItemDef } = {
 				material = "Metal",
 				offset = { 0, 0.7, 0 },
 				rot = { 0, 0, 90 },
+				detail = true,
 			},
 		},
 	},
@@ -437,6 +440,7 @@ local Items: { [string]: ItemDef } = {
 				color = { 28, 28, 30 },
 				material = "Metal",
 				offset = { 0, 0.13, -0.08 },
+				detail = true,
 			},
 			{
 				shape = "Block",
@@ -444,6 +448,7 @@ local Items: { [string]: ItemDef } = {
 				color = { 28, 28, 30 },
 				material = "Metal",
 				offset = { 0.08, 0.12, 0 },
+				detail = true,
 			},
 		},
 	},
@@ -463,6 +468,7 @@ local Items: { [string]: ItemDef } = {
 				color = { 70, 55, 42 },
 				material = "SmoothPlastic",
 				offset = { 0, 0.04, -0.36 },
+				detail = true,
 			},
 			{
 				shape = "Block",
@@ -470,6 +476,7 @@ local Items: { [string]: ItemDef } = {
 				color = { 70, 55, 42 },
 				material = "SmoothPlastic",
 				offset = { 0, 0.04, 0.36 },
+				detail = true,
 			},
 			{
 				shape = "Block",
@@ -477,6 +484,7 @@ local Items: { [string]: ItemDef } = {
 				color = { 70, 55, 42 },
 				material = "SmoothPlastic",
 				offset = { -0.58, 0.04, 0 },
+				detail = true,
 			},
 			{
 				shape = "Block",
@@ -484,6 +492,7 @@ local Items: { [string]: ItemDef } = {
 				color = { 70, 55, 42 },
 				material = "SmoothPlastic",
 				offset = { 0.58, 0.04, 0 },
+				detail = true,
 			},
 		},
 	},
