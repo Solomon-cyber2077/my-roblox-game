@@ -82,7 +82,7 @@ export type Archetype = {
 local Archetypes: { [string]: Archetype } = {
 	Halt = {
 		id = "Halt",
-		name = "Ashcombe Halt",
+		name = "Cowgate",
 		tier = 1,
 		minStation = 1,
 		weight = 1.0,
@@ -148,7 +148,7 @@ local Archetypes: { [string]: Archetype } = {
 	},
 	CoalYard = {
 		id = "CoalYard",
-		name = "Coldharbour Siding",
+		name = "Coldbath",
 		tier = 2,
 		minStation = 1,
 		weight = 1.0,
@@ -207,7 +207,7 @@ local Archetypes: { [string]: Archetype } = {
 	},
 	SignalWorks = {
 		id = "SignalWorks",
-		name = "Culverhay",
+		name = "Stonebow",
 		tier = 2,
 		minStation = 2,
 		weight = 1.0,
@@ -266,7 +266,7 @@ local Archetypes: { [string]: Archetype } = {
 	},
 	Market = {
 		id = "Market",
-		name = "Brendon Cross",
+		name = "Swinegate",
 		tier = 2,
 		minStation = 3,
 		weight = 1.0,
@@ -441,7 +441,7 @@ local Archetypes: { [string]: Archetype } = {
 	},
 	Schoolhouse = {
 		id = "Schoolhouse",
-		name = "Ashgrove",
+		name = "Dogpole",
 		tier = 2,
 		minStation = 2,
 		weight = 1.1,
@@ -496,7 +496,7 @@ local Archetypes: { [string]: Archetype } = {
 	},
 	Infirmary = {
 		id = "Infirmary",
-		name = "Brannoc Road",
+		name = "Butchery",
 		tier = 2,
 		minStation = 3,
 		weight = 0.9,
@@ -553,7 +553,7 @@ local Archetypes: { [string]: Archetype } = {
 	},
 	RailwayHotel = {
 		id = "RailwayHotel",
-		name = "Gallowmere Junction",
+		name = "Gallowgate",
 		tier = 3,
 		minStation = 4,
 		weight = 0.9,
@@ -612,7 +612,7 @@ local Archetypes: { [string]: Archetype } = {
 	},
 	PostTown = {
 		id = "PostTown",
-		name = "Wickham Cross",
+		name = "Mardol",
 		tier = 3,
 		minStation = 5,
 		weight = 0.9,
@@ -671,7 +671,7 @@ local Archetypes: { [string]: Archetype } = {
 	-- lamp at the lane's end, the threat of the stop the train was heading for.
 	EmergencyVillage = {
 		id = "EmergencyVillage",
-		name = "Dead Lane",
+		name = "Houndsditch",
 		tier = 1,
 		minStation = 99,
 		weight = 0,
