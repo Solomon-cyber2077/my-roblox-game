@@ -15,7 +15,7 @@ phone, under gaslight, so the read has to come from shape and value, not from sm
 Each piece is one mesh with one colour texture (detail lives in the texture: grime, seams, stains, veins,
 baked occlusion). Performance keeps the block build (Builders/HollowBuilder tags those DetailFallback).
 
-  blender -b --python tools/stalker/build.py [-- --no-render]
+  blender -b --python tools/stalker/build.py [-- --no-render | --head]
 
 Writes tools/stalker/out/<name>.fbx and <name>.png (the TextureID image), report.json (size and centre in
 studs, triangles) and the renders sheet.png, front.png, face.png, gaslight.png, phone.png. Axes: +Y up,
@@ -201,8 +201,10 @@ def teeth(bm, col, specs):
 # A man first: the face is built as flesh, not carved bone. Overlapping solid shapes (skull, face, brow,
 # cheekbones, orbits, nose, lips, ears, neck) are merged into one skin by a voxel remesh and smoothed so the joins
 # read as soft tissue; the lids and the parted lips are cut; then the fine forms (sunken temples, hollow cheeks,
-# lid creases, the folds beside the mouth, neck cords) are pushed in and out. Asymmetric on purpose: the right
-# eye sits lower, the nose is bent, the left ear is torn, the lip is drawn up further on the left.
+# lid creases, the folds beside the mouth) are pushed in and out. Asymmetric on purpose: the right eye sits
+# lower, the lip is drawn up further on the left. Toned down (owner 2026-11-28, "de-exaggerate ... their
+# faces"): a shorter face and chin, a shorter straighter nose, and fewer small marks (no crow's feet, forehead
+# creases, temple tear, neck cords, torn ear, veins or jowls); the shape, cap and eyes are kept.
 EYES = ((-0.2, 0.168, -0.314), (0.2, 0.146, -0.316))  # eyeball centres in the Head frame
 EYE_R = (0.082, 0.07, 0.072)  # wider than tall
 MOUTH_Y = -0.445  # the lips part here: above it the head piece, below it the jaw piece
@@ -292,27 +294,25 @@ def seg_dist(p, a, b):
 def head_shapes(bm):
     blob(bm, (0, 0.22, 0.06), (0.305, 0.41, 0.38))  # cranium
     blob(bm, (0, 0.18, 0.15), (0.28, 0.32, 0.27))  # the back of the skull
-    blob(bm, (0, -0.02, -0.16), (0.262, 0.40, 0.30))  # face
-    blob(bm, (0, -0.27, -0.2), (0.215, 0.23, 0.22))  # lower face, narrowing
+    blob(bm, (0, 0.0, -0.16), (0.29, 0.36, 0.30))  # face
+    blob(bm, (0, -0.25, -0.2), (0.232, 0.205, 0.22))  # lower face, narrowing less
     blob(bm, (0, 0.40, -0.21), (0.25, 0.17, 0.22))  # forehead
-    blob(bm, (0, 0.285, -0.345), (0.25, 0.062, 0.115))  # brow
+    blob(bm, (0, 0.285, -0.33), (0.24, 0.055, 0.095))  # brow, a soft shelf
     for sx, dy in ((-1, 0.0), (1, -0.016)):
-        blob(bm, (sx * 0.165, 0.262 + dy, -0.37), (0.1, 0.045, 0.068), (0, 0, sx * -10))  # brow over each eye
+        blob(bm, (sx * 0.165, 0.262 + dy, -0.355), (0.09, 0.035, 0.05), (0, 0, sx * -10))  # brow over each eye
     for (ex, ey, ez) in EYES:
         blob(bm, (ex, ey + 0.004, -0.335), (0.114, 0.068, 0.06))  # the orbit and lids round the eyeball
         blob(bm, (ex, ey + 0.03, -0.352), (0.088, 0.034, 0.04))  # the upper lid, heavy over the eye
     for sx in (-1, 1):
-        blob(bm, (sx * 0.212, 0.035, -0.245), (0.074, 0.05, 0.13), (0, sx * 28, sx * 8))  # cheekbone
+        blob(bm, (sx * 0.212, 0.035, -0.24), (0.062, 0.042, 0.11), (0, sx * 28, sx * 8))  # cheekbone
         blob(bm, (sx * 0.262, 0.045, -0.08), (0.04, 0.036, 0.14))  # the arch running back to the ear
     blob(bm, (0, -0.335, -0.335), (0.15, 0.12, 0.11))  # the gum under the lip
     blob(bm, (0.0, -0.392, -0.432), (0.128, 0.022, 0.038), (0, 0, -4))  # upper lip, thin, drawn up on the left
-    # the nose: a long thin bridge with a hump, the tip hooked down and bent to the right
-    rod(bm, (0, 0.15, -0.41), (0.011, -0.07, -0.54), 0.035, 0.046)
-    blob(bm, (0.004, 0.06, -0.48), (0.031, 0.045, 0.035))
-    blob(bm, (0.016, -0.1, -0.542), (0.034, 0.034, 0.032))
-    blob(bm, (0.056, -0.135, -0.5), (0.03, 0.026, 0.03))
-    blob(bm, (-0.034, -0.137, -0.502), (0.031, 0.027, 0.03))
-    blob(bm, (0.012, -0.14, -0.522), (0.022, 0.018, 0.03))
+    # the nose: a thin bridge, a plain tip and the wings either side
+    rod(bm, (0, 0.15, -0.41), (0.006, -0.04, -0.505), 0.035, 0.044)
+    blob(bm, (0.008, -0.075, -0.51), (0.034, 0.032, 0.032))
+    blob(bm, (0.046, -0.105, -0.48), (0.028, 0.024, 0.028))
+    blob(bm, (-0.03, -0.105, -0.48), (0.028, 0.024, 0.028))
     # ears, a little low, set back behind the jaw's hinge
     for sx in (-1, 1):
         blob(bm, (sx * 0.312, 0.035, 0.07), (0.026, 0.125, 0.075), (-12, sx * 10, 0))
@@ -320,8 +320,6 @@ def head_shapes(bm):
         blob(bm, (sx * 0.30, 0.03, 0.06), (0.03, 0.08, 0.05))  # root
     hair_shapes(bm)
     rod(bm, (0, -0.22, 0.12), (0, -0.64, 0.15), 0.118, 0.13)  # neck
-    for sx in (-1, 1):  # the cords of the neck, from behind the ear to the throat
-        rod(bm, (sx * 0.17, -0.2, 0.09), (sx * 0.05, -0.74, -0.0), 0.022)
 
 
 SKULL = (((0, 0.22, 0.06), (0.305, 0.41, 0.38)), ((0, 0.18, 0.15), (0.28, 0.32, 0.27)))
@@ -370,9 +368,6 @@ def head_cuts():
             blob(bm, (ex, ey - 0.008, -0.38), (0.087, open_h, 0.064), (0, 0, out * -9), seg=32)
         cuts.append(fissure)
 
-    def torn_ear(bm):
-        blob(bm, (-0.345, 0.155, 0.075), (0.05, 0.035, 0.04), (0, 0, 30))
-    cuts.append(torn_ear)
     return cuts
 
 
@@ -388,64 +383,46 @@ def head_fields(p, n):
         e, w = eye_space(x, y, i)
         rim = max(rim, G(e - 1.0, 0.18) * F)
         if w > 0:  # above: the lid, then its crease sunk under the brow
-            d -= 0.0184 * G(e - 1.45, 0.3) * F
+            d -= 0.011 * G(e - 1.45, 0.3) * F
             crease = max(crease, G(e - 1.45, 0.25) * F)
             d += 0.004 * G(e - 1.05, 0.15) * F
         else:  # below: a bag, then the hollow under it
             d += 0.006 * G(e - 1.15, 0.15) * F
-            d -= 0.0161 * G(e - 1.6, 0.3) * F
+            d -= 0.01 * G(e - 1.6, 0.3) * F
             under = max(under, G(e - 1.6, 0.35) * F)
         eye_core = max(eye_core, S(1.0, 0.85, e) * F)
         socket = max(socket, S(1.9, 1.1, e) * F * (1.0 if w > -0.02 else 0.7))
         d -= 0.005 * G(e - 1.3, 0.35) * F  # the socket sunk deeper round the lids, a cage over the eye
-        if e > 1.4 and e < 2.6 and abs(math.atan2(w, x - EYES[i][0]) - (0 if EYES[i][0] > 0 else math.pi)) < 0.6:
-            d -= 0.0016 * max(0.0, math.sin(e * 40)) * F  # crow's feet at the outer corner
     tp = G(y - 0.24, 0.12) * G(z + 0.1, 0.14) * S(0.2, 0.3, ax)
-    d -= 0.035 * tp  # temples
-    # a dry, jagged split in the skin over the left temple, old and bloodless, the yellowed bone showing
-    tear, tear_rim = 0.0, 0.0
-    if x < -0.18 and n.x < -0.25:
-        tdist, tt = seg_dist(Vector((0, y, z)), Vector((0, 0.33, -0.14)), Vector((0, 0.16, -0.02)))
-        half = (0.024 + 0.01 * nz(p, 45) + 0.007 * nz(p, 110)) * math.sqrt(max(0.0, math.sin(math.pi * tt)))
-        if half > 0:
-            tear = S(half, half * 0.55, tdist)
-            tear_rim = G(tdist - half, 0.011) * (1 - tear)
-    d -= 0.011 * tear
-    d += 0.005 * tear_rim  # the skin's edge curled up and dried
+    d -= 0.02 * tp  # temples, a little sunk
+    tear, tear_rim = 0.0, 0.0  # (the old temple tear is gone)
     ch = G(ax - 0.19, 0.07) * G(y + 0.22, 0.1) * F
-    d -= 0.045 * ch  # the cheek fallen in under the bone
+    d -= 0.028 * ch  # the cheek a little hollow under the bone
     # the folds from the nose's wings to the corners of the mouth, cheek skin sagging over them
     fold = 0.0
     q = Vector((ax, y, 0))
     dist, t = seg_dist(q, Vector((0.07 + 0.012 * sgn, -0.155, 0)), Vector((0.168, -0.44, 0)))
     side = (ax - (0.07 + 0.098 * t))
     fold = G(dist, 0.012) * F
-    d -= 0.007 * fold
-    d += 0.007 * G(dist - 0.03, 0.02) * S(-0.01, 0.02, side) * F
-    # forehead creases, uneven
-    fh = S(0.33, 0.4, y) * S(0.56, 0.5, y) * F
-    d -= 0.0022 * fh * max(0.0, math.sin(y * 105 + 4 * nz(p, 3) + 0.6 * x))
+    d -= 0.004 * fold
+    d += 0.004 * G(dist - 0.03, 0.02) * S(-0.01, 0.02, side) * F
+    fh = 0.0  # (no forehead creases)
     # nostrils and the corners of the mouth
     nostril = 0.0
     for nx in (-0.03, 0.05):
-        nostril = max(nostril, G(math.hypot((x - nx) / 0.017, (y + 0.155) / 0.01), 1.0) * S(-0.45, -0.55, z))
+        nostril = max(nostril, G(math.hypot((x - nx) / 0.017, (y + 0.122) / 0.01), 1.0) * S(-0.45, -0.55, z))
     d -= 0.012 * nostril
     corner = G(ax - 0.163, 0.015) * G(y - MOUTH_Y - 0.01, 0.02) * F
     d -= 0.01 * corner
-    # neck cords and the hollow at the base of the skull
-    d -= 0.02 * G(x, 0.04) * G(y + 0.2, 0.08) * S(0.1, 0.25, z)
     d += 0.0015 * nz(p, 30)  # skin, uneven
 
     # colour
     c = mul(SKIN, 0.9 + 0.14 * nz(p, 6, 3))
     c = mix(c, (0.56, 0.52, 0.42), 0.35 * S(0.0, 0.6, nz(p, 2.5, 2)))  # yellowed patches
-    c = mix(c, SKIN_HOLLOW, min(1.0, 0.9 * tp + 0.8 * ch + 0.7 * under + 0.7 * crease + 0.9 * fold))
+    c = mix(c, SKIN_HOLLOW, min(1.0, 0.5 * tp + 0.4 * ch + 0.4 * under + 0.4 * crease + 0.35 * fold))
     c = mix(c, BRUISE, 0.6 * rim * (1 - eye_core))
-    c = mix(c, (0.136, 0.112, 0.104), 0.9 * socket)  # the sockets in deep shadow
-    c = mix(c, BRUISE, 0.35 * G(ax - 0.21, 0.08) * G(y + 0.02, 0.06) * F)  # broken veins on the cheek
-    if (tp > 0.2 or fh > 0.3) and abs(nz(p * Vector((1, 0.35, 1)), 12)) < 0.045:
-        c = mix(c, VEIN, 0.6)
-    nose_tip = G(math.hypot(x - 0.016, y + 0.11), 0.05) * S(-0.5, -0.58, z)
+    c = mix(c, (0.136, 0.112, 0.104), 0.55 * socket)  # the sockets in shadow
+    nose_tip = G(math.hypot(x - 0.008, y + 0.075), 0.05) * S(-0.47, -0.55, z)
     c = mix(c, (0.48, 0.33, 0.30), 0.55 * nose_tip)  # the cold nose
     c = mix(c, VOID, 0.85 * nostril)
     ear = S(0.27, 0.31, ax) * G(y - 0.0, 0.16) * S(-0.08, 0.0, z)
@@ -471,8 +448,6 @@ def head_fields(p, n):
             bone = mul(bone, 0.6)  # hairline cracks in the bone
         c = mix(c, (0.16, 0.12, 0.10), 0.9 * tear_rim)  # the dried edge
         c = mix(c, bone, tear)
-    if F > 0.3 and -0.44 < y < -0.18 and ax < 0.16 and nz(p, 70) > 0.42:
-        c = mul(c, 0.72)  # grey stubble
     c = mul(c, 0.88 + 0.12 * S(-0.6, 0.0, y))
     if y < -0.3 and z > -0.05:
         c = mix(c, SKIN_HOLLOW, 0.4 * S(-0.3, -0.6, y))  # the neck going down into the collar's shadow
@@ -629,17 +604,16 @@ def jaw_shapes(bm):
     """A mandible, not a ball: the jaw line from the chin back to each angle, the ramus rising under the cheek
     (hidden in the head), the chin, the lower lip, and loose skin slung between the jaw lines."""
     for sx in (-1, 1):
-        rod(bm, (sx * 0.05, -0.75, -0.33), (sx * 0.172, -0.615, -0.02), 0.042, 0.05)  # the jaw line
-        rod(bm, (sx * 0.172, -0.615, -0.02), (sx * 0.19, -0.42, 0.02), 0.04, 0.05)  # the ramus
-        blob(bm, (sx * 0.125, -0.56, -0.29), (0.04, 0.06, 0.05))  # jowl, sagging
-    blob(bm, (0.01, -0.70, -0.31), (0.085, 0.075, 0.07))  # chin
-    blob(bm, (0.012, -0.755, -0.325), (0.055, 0.032, 0.045))  # the chin's point
+        rod(bm, (sx * 0.055, -0.70, -0.32), (sx * 0.172, -0.6, -0.02), 0.042, 0.05)  # the jaw line
+        rod(bm, (sx * 0.172, -0.6, -0.02), (sx * 0.19, -0.42, 0.02), 0.04, 0.05)  # the ramus
+    blob(bm, (0.01, -0.655, -0.305), (0.088, 0.07, 0.07))  # chin, shorter
+    blob(bm, (0.012, -0.705, -0.318), (0.058, 0.03, 0.045))  # the chin's point
     blob(bm, (0, -0.55, -0.27), (0.15, 0.1, 0.12))  # under the lower lip
     blob(bm, (0, -0.5, -0.16), (0.17, 0.08, 0.16))  # inside, to close the mouth's floor
     blob(bm, (0.0, -0.48, -0.395), (0.105, 0.024, 0.036), (0, 0, 3))  # lower lip
     blob(bm, (0, -0.52, -0.37), (0.12, 0.05, 0.05))
-    blob(bm, (0, -0.71, -0.15), (0.11, 0.04, 0.12))  # loose skin under the chin
-    blob(bm, (0, -0.655, -0.12), (0.15, 0.06, 0.17))  # the floor between the jaw lines
+    blob(bm, (0, -0.665, -0.15), (0.11, 0.04, 0.12))  # the skin under the chin
+    blob(bm, (0, -0.625, -0.12), (0.15, 0.06, 0.17))  # the floor between the jaw lines
 
 
 def jaw_cuts():
@@ -1973,11 +1947,14 @@ PIECES = [  # name, high mesh, triangles (close-up, Performance), texture (close
 ]
 
 
-def build_set(tier, report):
-    """Every piece at one tier (0: close-up, 1: Performance). The high meshes are rebuilt for each tier."""
+def build_set(tier, report, only=None):
+    """Every piece at one tier (0: close-up, 1: Performance), or only the kinds in `only`. The high meshes are
+    rebuilt for each tier."""
     suffix = "" if tier == 0 else "_perf"
     objs = []
     for name, kind, targets, sizes, ao in PIECES:
+        if only is not None and kind not in only:
+            continue
         extra, solid, closed = None, 0.0, True
         if kind == "head":
             bm, col = new_bm()
@@ -2005,7 +1982,8 @@ def build_set(tier, report):
         else:
             high = forearm_high() if kind == "forearm" else hand_high()
         objs.append(piece(name + suffix, high, targets[tier], sizes[tier], ao, extra=extra, solid=solid, closed=closed))
-    objs.append(mirror_x(objs[-1], "stalker_handL" + suffix))
+    if only is None or "hand" in only:
+        objs.append(mirror_x(objs[-1], "stalker_handL" + suffix))
     for o in objs:
         export(o, report, o.name.replace("stalker_handL", "stalker_hand") + ".png")
         o.hide_render = True  # the renders use placed copies
@@ -2021,6 +1999,15 @@ def main():
         return
     if "--legs" in sys.argv:
         legs_preview(OUT)
+        return
+    if "--head" in sys.argv:  # the head and jaw alone, close-up and Performance, with report-head.json and renders
+        report = {}
+        close = build_set(0, report, only={"head", "jaw"})
+        if "--no-perf" not in sys.argv:
+            build_set(1, report, only={"head", "jaw"})
+        (OUT / "report-head.json").write_text(json.dumps(report, indent=1))
+        print(json.dumps(report))
+        renders({o.name.replace("stalker_", ""): o for o in close}, no_extras, "head_", OUT, full=False)
         return
     report = {}
     close = build_set(0, report)
