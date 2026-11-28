@@ -122,9 +122,9 @@ function Catalog.unlockText(def: CosmeticDef): string
 	if def.default then
 		return "Owned by every crew member"
 	elseif def.record then
-		return `Line Mastery: {Catalog.recordText(def)}`
+		return `Service Record: {Catalog.recordText(def)}`
 	elseif def.milestone then
-		return "Line Mastery reward"
+		return "Service Record reward"
 	elseif def.charterStamps then
 		return `{def.charterStamps} Charter Stamps`
 	elseif def.npc then
