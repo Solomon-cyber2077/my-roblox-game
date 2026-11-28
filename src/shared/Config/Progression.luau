@@ -82,7 +82,7 @@ local Milestones: { Milestone } = {
 	},
 	{
 		id = "LastSecondHero",
-		name = "Whip-Ma-Whop-Ma-Gate",
+		name = "Whip-Ma-Gate",
 		description = "Board in the final two seconds of a departure.",
 		stat = "clutchBoards",
 		goal = 1,
