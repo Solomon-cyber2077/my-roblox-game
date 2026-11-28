@@ -381,7 +381,7 @@ local Archetypes: { [string]: Archetype } = {
 	},
 	Minehead = {
 		id = "Minehead",
-		name = "Crutched",
+		name = "Colliergate",
 		tier = 3,
 		minStation = 5,
 		weight = 0.9,
