@@ -16,7 +16,7 @@ function ItemIcon.new(itemId: string, size: UDim2, angle: number?): ViewportFram
 	viewport.LightColor = Color3.fromRGB(255, 236, 210)
 	viewport.LightDirection = Vector3.new(-1, -1.4, -0.6)
 
-	local model = ItemModel.build(itemId, CFrame.Angles(0, math.rad(angle or 25), 0), 1)
+	local model = ItemModel.build(itemId, CFrame.Angles(0, math.rad(angle or 25), 0), 1, true)
 	model.Parent = viewport
 
 	local radius = ItemModel.radius(itemId)
