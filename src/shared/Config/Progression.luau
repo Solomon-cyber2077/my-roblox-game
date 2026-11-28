@@ -3,10 +3,11 @@
 	Crew Rank curve and Line Mastery milestones.
 
 	XP needed to reach rank L:  XP(L) = round(120 * (L - 1) ^ 1.55), capped at rank 60.
-	Milestones read lifetime stats from the profile; each grants once.
-	Line Mastery is the record (docs/FINAL-DESIGN.md Design step 8): the status items' milestones are built
-	from their `record` in Config/Cosmetics, so the rule lives in one place. `all`, when present, lists
-	every requirement (AND); `stat`/`goal` is then its first.
+	Milestones read lifetime stats from the profile; each grants once. One list, easiest first,
+	shown in the Ticket book's Service Record tab. A status item (earned, never sold) is a milestone
+	whose reward is that item; its `record` in Config/Cosmetics must match the milestone's
+	requirements, which the check below asserts. `all`, when present, lists every requirement (AND);
+	`stat`/`goal` is then its first.
 ]]
 
 local Cosmetics = require(script.Parent.Cosmetics)
@@ -22,22 +23,6 @@ export type Milestone = {
 	all: { Requirement }?,
 	reward: { brass: number?, cosmetic: string? },
 }
-
--- A status item's milestone: its requirements are the item's `record`, its reward the item.
-local function record(id: string, name: string, description: string, cosmetic: string): Milestone
-	local def = Cosmetics.ById[cosmetic]
-	local all = def.record :: { Requirement }
-	assert(def.milestone == id, `{cosmetic} names milestone {def.milestone}, not {id}`)
-	return {
-		id = id,
-		name = name,
-		description = description,
-		stat = all[1].stat,
-		goal = all[1].goal,
-		all = if #all > 1 then all else nil,
-		reward = { cosmetic = cosmetic },
-	}
-end
 
 local Milestones: { Milestone } = {
 	{
@@ -97,12 +82,28 @@ local Milestones: { Milestone } = {
 		reward = { cosmetic = "lantern_curio" },
 	},
 	{
+		id = "DeepLine",
+		name = "Deep Line",
+		description = "Reach stop 8 in a single Relief.",
+		stat = "bestStation",
+		goal = 8,
+		reward = { cosmetic = "hat_lampcap" },
+	},
+	{
 		id = "EndOfTheLine",
 		name = "World's End Close",
 		description = "Ride a line to its last stop.",
 		stat = "victories",
 		goal = 1,
 		reward = { cosmetic = "livery_terminus" },
+	},
+	{
+		id = "uniform_conductor_terminus",
+		name = "Long Line Conductor",
+		description = "Finish the Long Line.",
+		stat = "longVictories",
+		goal = 1,
+		reward = { cosmetic = "uniform_conductor_terminus" },
 	},
 	{
 		id = "OldHand",
@@ -113,6 +114,30 @@ local Milestones: { Milestone } = {
 		reward = { cosmetic = "livery_smokebox" },
 	},
 	{
+		id = "AuroraWatch",
+		name = "Ogleforth",
+		description = "Ride a line to its last stop three times.",
+		stat = "victories",
+		goal = 3,
+		reward = { cosmetic = "lantern_aurora" },
+	},
+	{
+		id = "Stationmaster",
+		name = "Stationmaster",
+		description = "Ride a line to its last stop five times.",
+		stat = "victories",
+		goal = 5,
+		reward = { cosmetic = "hat_topper" },
+	},
+	{
+		id = "uniform_stoker_veteran",
+		name = "Old Fireman",
+		description = "Depart 25 stations alive.",
+		stat = "stationsDeparted",
+		goal = 25,
+		reward = { cosmetic = "uniform_stoker_veteran" },
+	},
+	{
 		id = "Veteran",
 		name = "Seething Lane",
 		description = "Finish 25 runs.",
@@ -120,28 +145,47 @@ local Milestones: { Milestone } = {
 		goal = 25,
 		reward = { brass = 300 },
 	},
-	-- the record: the status items, earned and never sold
-	record("DeepLine", "Deep Line", "Reach stop 8 in a single Relief.", "hat_lampcap"),
-	record("AuroraWatch", "Ogleforth", "Ride a line to its last stop three times.", "lantern_aurora"),
-	record("Stationmaster", "Stationmaster", "Ride a line to its last stop five times.", "hat_topper"),
-	record(
-		"RoyalRoad",
-		"Hanging Sword Alley",
-		"Finish the Long Line and depart 50 stops in all.",
-		"livery_royal"
-	),
-	record("uniform_stoker_veteran", "Old Fireman", "Depart 25 stations alive.", "uniform_stoker_veteran"),
-	record(
-		"uniform_conductor_terminus",
-		"Long Line Conductor",
-		"Finish the Long Line.",
-		"uniform_conductor_terminus"
-	),
+	{
+		id = "RoyalRoad",
+		name = "Hanging Sword Alley",
+		description = "Finish the Long Line and depart 50 stops in all.",
+		stat = "longVictories",
+		goal = 1,
+		all = { { stat = "longVictories", goal = 1 }, { stat = "stationsDeparted", goal = 50 } },
+		reward = { cosmetic = "livery_royal" },
+	},
 }
+
+-- A status item's record and its milestone must ask for the same thing.
+local function sameRecord(milestone: Milestone, record: { Requirement }): boolean
+	local all = milestone.all or { { stat = milestone.stat, goal = milestone.goal } }
+	if #all ~= #record then
+		return false
+	end
+	for i, req in record do
+		if all[i].stat ~= req.stat or all[i].goal ~= req.goal then
+			return false
+		end
+	end
+	return true
+end
 
 local ById: { [string]: Milestone } = {}
 for _, milestone in Milestones do
+	assert(ById[milestone.id] == nil, `duplicate milestone {milestone.id}`)
 	ById[milestone.id] = milestone
+	local cosmetic = milestone.reward.cosmetic
+	local def = if cosmetic then Cosmetics.ById[cosmetic] else nil
+	if def and def.record then
+		assert(
+			def.milestone == milestone.id,
+			`{cosmetic} names milestone {def.milestone}, not {milestone.id}`
+		)
+		assert(
+			sameRecord(milestone, def.record),
+			`{milestone.id}: requirements differ from {cosmetic}'s record`
+		)
+	end
 	table.freeze(milestone.reward)
 	table.freeze(milestone)
 end
@@ -150,7 +194,7 @@ return table.freeze({
 	Milestones = table.freeze(Milestones),
 	ById = table.freeze(ById),
 	Rank = table.freeze({ Scale = 120, Exponent = 1.55, Max = 60 }),
-	-- how a requirement reads on the Outfitter and the Ledger (%d is the goal)
+	-- how a requirement reads on the Outfitter and the Service Record (%d is the goal)
 	StatText = table.freeze({
 		victories = "%d last stops reached",
 		longVictories = "%d Long Line finish",
