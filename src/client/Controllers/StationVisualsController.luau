@@ -132,34 +132,68 @@ local function startTelegraph(part: BasePart)
 		{ part = part, at = at, base = part.Color, cracks = cracks, dust = dust, rumbled = false }
 end
 
+-- Lamps and lights are scanned when the stop arrives and picked up as they replicate later (a far
+-- yard lamp, its light or its flame can land after the scan): each one is counted once.
+local lampOf: { [BasePart]: Lamp } = {}
+local counted: { [Light]: boolean } = {}
+local lateAdded: RBXScriptConnection? = nil
+
+local function addLight(d: Instance)
+	if
+		d:IsA("Light")
+		and d.Name ~= "DangerLight"
+		and d.Parent
+		and d.Parent:IsA("BasePart")
+		and not counted[d]
+	then
+		counted[d] = true
+		table.insert(stationLights, d)
+	end
+end
+
+local function addLamp(d: Instance): Lamp?
+	if not (d:IsA("BasePart") and (d.Name == "YardLamp" or d.Name == "HangingLantern")) then
+		return nil
+	end
+	local known = lampOf[d]
+	if known then
+		if known.flame == nil then
+			known.flame = GasFlame.find(d, known.seed)
+		end
+		return nil
+	end
+	local light = d:FindFirstChildOfClass("PointLight")
+	if light == nil then
+		return nil
+	end
+	local lamp = {
+		light = light,
+		glass = d,
+		base = light.Brightness,
+		color = d.Color,
+		seed = #lamps * 1.37,
+		flame = GasFlame.find(d, #lamps * 1.37),
+	}
+	table.insert(lamps, lamp)
+	lampOf[d] = lamp
+	return lamp
+end
+
 local function findLamps(model: Model)
 	table.clear(stationLights)
+	table.clear(counted)
 	table.clear(dimmed)
 	for _, d in model:GetDescendants() do
-		if d:IsA("Light") and d.Name ~= "DangerLight" and d.Parent and d.Parent:IsA("BasePart") then
-			table.insert(stationLights, d)
-		end
+		addLight(d)
 	end
 	table.clear(lamps)
+	table.clear(lampOf)
 	failing = nil
 	local yard: { Lamp } = {}
 	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") and (d.Name == "YardLamp" or d.Name == "HangingLantern") then
-			local light = d:FindFirstChildOfClass("PointLight")
-			if light then
-				local lamp = {
-					light = light,
-					glass = d,
-					base = light.Brightness,
-					color = d.Color,
-					seed = #lamps * 1.37,
-					flame = GasFlame.find(d, #lamps * 1.37),
-				}
-				table.insert(lamps, lamp)
-				if d.Name == "YardLamp" then
-					table.insert(yard, lamp)
-				end
-			end
+		local lamp = addLamp(d)
+		if lamp and lamp.glass.Name == "YardLamp" then
+			table.insert(yard, lamp)
 		end
 	end
 	local pool = if #yard > 0 then yard else lamps
@@ -170,6 +204,17 @@ local function findLamps(model: Model)
 		end
 		failing = pool[h % #pool + 1]
 	end
+	if lateAdded then
+		lateAdded:Disconnect()
+	end
+	-- a late lamp joins the breathing and the phone light budget; the failing lamp stays the scan's pick
+	lateAdded = model.DescendantAdded:Connect(function(d: Instance)
+		addLight(d)
+		addLamp(d)
+		if d.Parent then
+			addLamp(d.Parent)
+		end
+	end)
 end
 
 local function budgetLights(now: number)
