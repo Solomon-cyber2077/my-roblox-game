@@ -325,7 +325,7 @@ local function onFx(kind: string, data: { [string]: any }?)
 		audio("Purchase")
 	end
 	-- "RunSummary" (brass, XP, rank-ups) is no longer shown at run end: the one end screen is the
-	-- run ticket (UI/RunCard). UI/Summary is kept for when the payout gets a home again.
+	-- run ticket (UI/RunCard).
 end
 
 local ALERT_KINDS: { [string]: Color3 } = {

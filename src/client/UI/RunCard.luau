@@ -2,7 +2,7 @@
 --[[
 	The end-of-run screen: one stamped run ticket (UI/RunTicket, data from Logic/RunTicketModel),
 	shown once per run when it ends, win or wipe, even at stop 1. It replaced the old run card and
-	the run receipt (UI/Summary, no longer shown). The ticket sits centred on a dim backdrop.
+	the old run receipt. The ticket sits centred on a dim backdrop.
 
 	AGAIN (gamepad A) readies this player for another run with the same crew (Logic/Again: pressed
 	during RunEnd it waits for the hall, then the hall holds its countdown until the crew is ready
