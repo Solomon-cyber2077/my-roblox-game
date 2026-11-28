@@ -129,7 +129,6 @@ local function patchBreach(player: Player, id: string)
 	train = nextTrain
 	closeBreach(id)
 	publish(true)
-	notifyAll("Crew", `{player.DisplayName} patched a leak.`)
 end
 
 local function openBreach()
@@ -618,7 +617,6 @@ function TrainService.RepairHull(player: Player)
 	end
 	train = nextTrain
 	publish(true)
-	notifyAll("Upgrade", `{player.DisplayName} repaired the hull (+{hull.RepairAmount}%).`)
 end
 
 function TrainService.FireFlare(player: Player)

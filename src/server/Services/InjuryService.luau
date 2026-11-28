@@ -163,8 +163,16 @@ function InjuryService.Tear(player: Player, arm: Injury.Arm)
 			`No arms left. Get back aboard within {Config.ReturnSeconds}s. A crewmate's Tonic or the crew chest can help.`
 		)
 	elseif not toldArm[player] then
-		toldArm[player] = true -- said once a session; the empty sleeve says it after that
-		NetService.Fire("Notify", player, "Warning", "You lost an arm. You carry less; a Tonic restores it.")
+		toldArm[player] = true
+		-- said the first time a player ever loses an arm; the empty sleeve says it after that
+		if Registry.TutorialService.Once(player, "ArmLost") then
+			NetService.Fire(
+				"Notify",
+				player,
+				"Warning",
+				"You lost an arm. You carry less; a Tonic restores it."
+			)
+		end
 	end
 end
 
@@ -239,8 +247,7 @@ local function complete(heal: Heal)
 		spent = Registry.InventoryService.Consume(heal.provider, Config.HealItem)
 	end
 	if not spent then
-		publish(patient)
-		NetService.Fire("Notify", patient, "Warning", "The Tonic is gone.")
+		publish(patient) -- the Tonic leaving the belt says it
 		return
 	end
 	local humanoid = humanoidOf(patient)

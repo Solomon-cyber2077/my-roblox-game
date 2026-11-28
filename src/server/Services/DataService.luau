@@ -81,6 +81,7 @@ local function defaultProfile(): Profile
 		settings = {},
 		npcs = NpcSave.defaults(),
 		tutorialRuns = 0,
+		seenHints = {},
 		telemetry = { visits = 0, onboarding = false, steps = {}, funnels = {}, cohorts = {} },
 	}
 end
@@ -124,6 +125,7 @@ local function publish(player: Player)
 		equipped = profile.equipped,
 		milestones = profile.milestones,
 		stats = profile.stats,
+		seenHints = profile.seenHints,
 		saving = if session.online then "Online" else "Offline",
 	})
 end

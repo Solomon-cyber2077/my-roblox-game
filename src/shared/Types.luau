@@ -217,6 +217,8 @@ export type Profile = {
 	settings: { [string]: any },
 	npcs: { [string]: NpcProgress }, -- Logic/NpcSave
 	tutorialRuns: number, -- tutorial runs completed (Logic/Tutorial); 0 for a new player
+	-- hints and teaching warnings this player has seen, shown once ever (TutorialService.Once); old saves start empty
+	seenHints: { [string]: boolean },
 	telemetry: TelemetryProfile, -- Services/TelemetryService
 }
 

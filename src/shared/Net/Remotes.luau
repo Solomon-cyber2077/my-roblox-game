@@ -60,6 +60,8 @@ local Remotes: { [string]: RemoteDef } = {
 	Ping = { direction = "ToServer", args = {}, rate = 1 / 3, burst = 1 },
 	-- an INVITE button opened Roblox's invite prompt: "depot" or "runcard" (telemetry only)
 	Invited = { direction = "ToServer", args = { "id" }, rate = 2, burst = 3 },
+	-- a tutorial prompt was shown: saved, so it never shows again (TutorialService; Config/Tutorial Prompts)
+	HintSeen = { direction = "ToServer", args = { "id" }, rate = 2, burst = 4 },
 	SetRunTier = { direction = "ToServer", args = { "tier" }, rate = 4, burst = 4 }, -- host only
 	CastVote = { direction = "ToServer", args = { "option" }, rate = 4, burst = 4 },
 	-- the stop-five cash-out: no payload, the server checks the offer (Logic/CashOut)

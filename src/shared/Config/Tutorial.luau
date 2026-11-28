@@ -37,9 +37,9 @@ export type PostGrab = { immunity: number, stagger: boolean }
 	  Grabbed     a Hollow seizes you
 	  Cruise      the train is running between stops
 	  Leak        a steam leak opens aboard
-	  Exhausted   you sprint your breath out
 	  Junction    the vote for the next stop opens
-	  Carrying    your backpack holds something
+	  Full        your backpack is full
+	  (Exhausted, the old stamina prompt's moment, was cut: the bar and the panting say it)
 ]]
 -- touch: the wording on a phone or tablet (the keys in `text` mean nothing there)
 -- inline: drawn on its own screen from tier 1 up to `tier`, because the HUD slot is out of sight at that moment
@@ -187,7 +187,7 @@ return table.freeze({
 		{
 			id = "Drop",
 			tier = 1,
-			when = "Carrying",
+			when = "Full", -- the first time the backpack is full (clutter list E2)
 			text = "Right-click an item in your backpack to drop it.",
 			touch = "Press and hold an item in your backpack to drop it.",
 		},
@@ -236,12 +236,6 @@ return table.freeze({
 			tier = 3,
 			when = "Leak",
 			text = "A steam leak! Patch it with a part before it drains the hull.",
-		},
-		{
-			id = "Stamina",
-			tier = 3,
-			when = "Exhausted",
-			text = "Out of breath. Let the bar refill before you sprint again.",
 		},
 		{
 			id = "Voting",
