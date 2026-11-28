@@ -188,6 +188,16 @@ local function weightedKind(rng: Rng.Rng, list: { Biomes.Weighted }): string
 end
 
 -- Places `count` props from `listOf(biome)` on one side, spaced and clear of reservations.
+-- Whether a part carries something living (a light, smoke, fire or sparks): atmosphere, never hidden.
+local function alive(part: BasePart): boolean
+	for _, child in part:GetChildren() do
+		if child:IsA("Light") or child:IsA("ParticleEmitter") or child:IsA("Fire") or child:IsA("Smoke") then
+			return true
+		end
+	end
+	return false
+end
+
 local function placeProps(
 	model: Model,
 	x0: number,
@@ -248,7 +258,26 @@ local function placeProps(
 			lights = lights,
 			far = far,
 		}
-		Props.build(kind, model, CFrame.new(x - x0, groundTop, z) * Kit.angles(0, yaw, 0), ctx)
+		-- built aside first, so its micro detail can be marked: the small pieces of a far prop, and every
+		-- other weed and small rock near the line (by place, not the chunk's Rng, so a rebuilt chunk is the same)
+		local holder = Instance.new("Model")
+		Props.build(kind, holder, CFrame.new(x - x0, groundTop, z) * Kit.angles(0, yaw, 0), ctx)
+		local weed = not far
+			and Tuning.Landscape.NearWeeds[kind] == true
+			and (math.floor(x) + math.floor(z)) % 2 == 0
+		for _, part in holder:GetDescendants() do
+			if part:IsA("BasePart") and not alive(part) then
+				local small = math.max(part.Size.X, part.Size.Y, part.Size.Z)
+					< Tuning.Landscape.FarDetailUnder
+				if weed or (far and small) then
+					part:AddTag("Detail")
+				end
+			end
+		end
+		for _, child in holder:GetChildren() do
+			child.Parent = model
+		end
+		holder:Destroy()
 	end
 end
 

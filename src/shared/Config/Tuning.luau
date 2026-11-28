@@ -896,6 +896,11 @@ local Tuning = {
 	-- engine's graphics level as before.
 	Landscape = {
 		PerformanceDensity = 0.5,
+		-- Performance also hides (Detail, Controllers/DetailController) the small pieces of far props, those
+		-- under this many studs on their longest side (windows, fence rails, branches), and every other
+		-- weed and small rock in the near bands; nothing that lights, smokes or burns
+		FarDetailUnder = 2,
+		NearWeeds = { grass = true, reeds = true, boulder = true },
 	},
 	-- The crew's carried lantern: one PointLight whose reach is the readability floor
 	-- (Visibility.Radius) for every cosmetic, plus the bearer's own forward cone (client only).
