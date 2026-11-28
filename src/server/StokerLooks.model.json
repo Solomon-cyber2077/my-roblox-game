@@ -59,18 +59,18 @@
    "name": "head",
    "className": "SurfaceAppearance",
    "properties": {
-    "ColorMap": "rbxassetid://70566477812151",
-    "NormalMap": "rbxassetid://73745746100843",
-    "RoughnessMap": "rbxassetid://134884969941604"
+    "ColorMap": "rbxassetid://111440008254012",
+    "NormalMap": "rbxassetid://92663478678527",
+    "RoughnessMap": "rbxassetid://108857152617073"
    }
   },
   {
    "name": "jaw",
    "className": "SurfaceAppearance",
    "properties": {
-    "ColorMap": "rbxassetid://114176753212872",
-    "NormalMap": "rbxassetid://74852805228137",
-    "RoughnessMap": "rbxassetid://73296207417166"
+    "ColorMap": "rbxassetid://72806972362914",
+    "NormalMap": "rbxassetid://115959563051827",
+    "RoughnessMap": "rbxassetid://76555329751380"
    }
   },
   {
