@@ -91,6 +91,9 @@ local BACK_Z = 72 -- inner face of the back wall
 local FRONT_Z = -46 -- inner face of the far wall across the display road
 local EDGE_Z = -21 -- platform edge
 local TRACK_Z = -28
+-- the display train sits 2 studs toward -x so the column at x = 33 falls between TRAIN and OUT on the
+-- tender's lettering as seen from the spawn, not in front of the R
+local DISPLAY_X = -2
 local SPRING = 22 -- height where the roof arch springs from the walls
 local RISE = 24
 local WALL_TOP = 36
@@ -394,7 +397,7 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 			Enum.Material.Metal
 		)
 	end
-	local display = TrainBuilder.build(at(0, 0, TRACK_Z), model)
+	local display = TrainBuilder.build(at(DISPLAY_X, 0, TRACK_Z), model)
 	display.model.Name = "DisplayTrain"
 	-- seen from the platform, the display train's cabin lamps need no shadows, and its little
 	-- table and desk lamps none at all: the ceiling globes light its windows
@@ -420,7 +423,7 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 	local function gapBarrier(x0: number, x1: number, z0: number, z1: number)
 		local barrier = block(
 			Vector3.new(x1 - x0, GAP_TOP - GAP_BOTTOM, z1 - z0),
-			at((x0 + x1) / 2, (GAP_TOP + GAP_BOTTOM) / 2, TRACK_Z + (z0 + z1) / 2),
+			at(DISPLAY_X + (x0 + x1) / 2, (GAP_TOP + GAP_BOTTOM) / 2, TRACK_Z + (z0 + z1) / 2),
 			Color3.new(),
 			nil,
 			{ transparency = 1, shadow = false }
@@ -2246,7 +2249,7 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 	resident("TeaRoom", 109.5, 50, 90, 1)
 	resident("Outfitter", 52, 39.6, 0, 1)
 	resident("TicketClerk", 34, 68.2 + 6.5, 0, 1)
-	kitHead(resident("Guard", -96 + 2.4, TRACK_Z + 1.5, 90), Passengers.KitHeads.Guard) -- over the end balustrade, looking down the line
+	kitHead(resident("Guard", DISPLAY_X - 96 + 2.4, TRACK_Z + 1.5, 90), Passengers.KitHeads.Guard) -- over the end balustrade, looking down the line
 	local superintendent = resident("LineMastery", -44.5, 37, 18)
 	-- he says what the board is to anyone who comes close
 	local card = Instance.new("BillboardGui")
