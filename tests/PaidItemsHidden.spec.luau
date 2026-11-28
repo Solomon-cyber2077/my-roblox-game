@@ -22,9 +22,8 @@ describe("Robux items before the Official Release", function()
 			end
 		end
 		expect(prices.lantern_founder).toBe(249)
-		expect(prices.trail_wraith).toBe(149)
 		expect(prices.livery_midnight).toBe(299)
-		expect(#Cosmetics.All - #Cosmetics.List).toBe(3)
+		expect(#Cosmetics.All - #Cosmetics.List).toBe(2)
 	end)
 
 	it("still look up by id, so nothing that names one breaks", function()

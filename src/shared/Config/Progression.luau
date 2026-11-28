@@ -86,7 +86,7 @@ local Milestones: { Milestone } = {
 		description = "Board in the final two seconds of a departure.",
 		stat = "clutchBoards",
 		goal = 1,
-		reward = { cosmetic = "trail_cinder" },
+		reward = { brass = 150 },
 	},
 	{
 		id = "Collector",
@@ -122,7 +122,6 @@ local Milestones: { Milestone } = {
 	},
 	-- the record: the status items, earned and never sold
 	record("DeepLine", "Deep Line", "Reach stop 8 in a single Relief.", "hat_lampcap"),
-	record("ClutchHand", "Clutch Hand", "Board in the final two seconds five times.", "trail_brass"),
 	record("AuroraWatch", "Aurora Watch", "Ride a line to its last stop three times.", "lantern_aurora"),
 	record("Stationmaster", "Stationmaster", "Ride a line to its last stop five times.", "hat_topper"),
 	record("RoyalRoad", "Royal Road", "Finish the Long Line and depart 50 stops in all.", "livery_royal"),

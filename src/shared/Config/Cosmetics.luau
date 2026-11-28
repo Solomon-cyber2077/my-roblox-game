@@ -15,7 +15,7 @@
 	  npc         granted for finishing that resident's errand chain (Config/Npcs)
 ]]
 
-export type Category = "Lantern" | "Headwear" | "Trail" | "Livery" | "Uniform"
+export type Category = "Lantern" | "Headwear" | "Livery" | "Uniform"
 export type Rarity = "Standard" | "Fine" | "Rare" | "Legendary"
 
 -- A lifetime stat (Config/Progression.Stats) reaching a goal.
@@ -209,54 +209,6 @@ local Catalog: { CosmeticDef } = {
 		look = { style = "TopHat", primary = { 26, 24, 26 }, secondary = { 132, 46, 52 } },
 	},
 
-	-- Trails: emitted from the feet while moving.
-	{
-		id = "trail_none",
-		name = "No Trail",
-		category = "Trail",
-		rarity = "Standard",
-		description = "Leave no trace.",
-		default = true,
-		look = { style = "None" },
-	},
-	{
-		id = "trail_cinder",
-		name = "Cinder Steps",
-		category = "Trail",
-		rarity = "Rare",
-		description = "Earned by boarding in the last two seconds of a departure.",
-		milestone = "LastSecondHero",
-		look = { style = "Cinder", color = { 255, 120, 50 }, color2 = { 120, 40, 20 } },
-	},
-	{
-		id = "trail_steam",
-		name = "Steam Wake",
-		category = "Trail",
-		rarity = "Fine",
-		description = "White steam puffs from your boots as you walk.",
-		brass = 900,
-		look = { style = "Steam", color = { 236, 236, 236 }, color2 = { 180, 180, 186 } },
-	},
-	{
-		id = "trail_brass",
-		name = "Brass Sparks",
-		category = "Trail",
-		rarity = "Rare",
-		description = "Your hobnails throw gold sparks.",
-		milestone = "ClutchHand",
-		record = { { stat = "clutchBoards", goal = 5 } },
-		look = { style = "Sparks", color = { 255, 214, 120 }, color2 = { 201, 160, 82 } },
-	},
-	{
-		id = "trail_wraith",
-		name = "Wraith Mist",
-		category = "Trail",
-		rarity = "Legendary",
-		description = "A thin mist follows your steps.",
-		robux = { productId = nil, price = 149 },
-		look = { style = "Mist", color = { 190, 220, 255 }, color2 = { 120, 140, 200 } },
-	},
-
 	-- Liveries: the train's paint for the whole crew (see CosmeticService for who chooses).
 	{
 		id = "livery_heritage",
@@ -409,7 +361,7 @@ return table.freeze({
 	All = table.freeze(Catalog),
 	ById = table.freeze(ById),
 	Defaults = table.freeze(Defaults),
-	Categories = table.freeze({ "Lantern", "Headwear", "Trail", "Livery", "Uniform" }),
+	Categories = table.freeze({ "Lantern", "Headwear", "Livery", "Uniform" }),
 	RarityOrder = table.freeze({ Standard = 1, Fine = 2, Rare = 3, Legendary = 4 }),
 	DailySpecialCount = 3,
 	DailySpecialDiscount = 0.2,
