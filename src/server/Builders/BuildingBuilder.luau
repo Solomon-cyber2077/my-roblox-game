@@ -79,6 +79,12 @@ function BuildingBuilder.build(
 	): BasePart
 		return Kit.block(parent, size, cf, color, { material = mat or M.SmoothPlastic, collide = collide })
 	end
+	-- Micro detail the Performance setting hides (Controllers/DetailController): trims, sills, frames, pots.
+	-- Walls, doors, windows, boards, locks and anything that is cover or blocks a Hollow's sight never are.
+	local function detail(part: BasePart): BasePart
+		part:AddTag("Detail")
+		return part
+	end
 
 	-- walls ------------------------------------------------------------------------------------
 	for _, piece in plan.walls do
@@ -178,7 +184,9 @@ function BuildingBuilder.build(
 				material = M.Metal,
 				collide = false,
 			})
-			block(Vector3.new(1.1, 1.2, 1.1), at(0, y + 2.9, ridge), rgb(150, 118, 60), M.Metal, false) -- the bell
+			detail(
+				block(Vector3.new(1.1, 1.2, 1.1), at(0, y + 2.9, ridge), rgb(150, 118, 60), M.Metal, false)
+			) -- the bell
 			for g = 0, 1 do
 				local cf = at(0, y + 5.25 + g * 0.03, ridge) * Kit.angles(0, g * 90, 0)
 				Kit.wedge(parent, Vector3.new(1.0, 2.0, 1.6), cf * CFrame.new(0, 0, -0.8), roofColor, {
@@ -202,24 +210,35 @@ function BuildingBuilder.build(
 					Kit.shade(wallColor, 0.85),
 					wallMaterial
 				)
-				Kit.post(
-					parent,
-					1.4,
-					1,
-					at(x, top + rise + 3.7, ridge + half * 0.3),
-					rgb(150, 80, 60),
-					{ material = M.Brick }
+				detail(
+					Kit.post(
+						parent,
+						1.4,
+						1,
+						at(x, top + rise + 3.7, ridge + half * 0.3),
+						rgb(150, 80, 60),
+						{ material = M.Brick }
+					)
 				)
 			end
 		end
 	else
 		for _, side in { -1, 1 } do
-			block(Vector3.new(2 * ox + 1, 1.6, 0.8), at(0, top + 0.8, side * (oz + 0.1)), trim, wallMaterial)
-			block(
-				Vector3.new(0.8, 1.6, 2 * oz - 0.6),
-				at(side * (ox + 0.1), top + 0.8, 0),
-				trim,
-				wallMaterial
+			detail(
+				block(
+					Vector3.new(2 * ox + 1, 1.6, 0.8),
+					at(0, top + 0.8, side * (oz + 0.1)),
+					trim,
+					wallMaterial
+				)
+			)
+			detail(
+				block(
+					Vector3.new(0.8, 1.6, 2 * oz - 0.6),
+					at(side * (ox + 0.1), top + 0.8, 0),
+					trim,
+					wallMaterial
+				)
 			)
 		end
 		block(Vector3.new(3, 2.6, 2.4), at(ox * 0.4, top + 1.3, oz * 0.4), rgb(110, 110, 112), M.Metal) -- a water tank
@@ -282,20 +301,24 @@ function BuildingBuilder.build(
 			-- a frame proud of the outside face, and the leaves hung open against the wall
 			local out = door.outward * (Buildings.Wall / 2 + 0.15)
 			for _, side in { -1, 1 } do
+				detail(
+					block(
+						Vector3.new(0.5, Buildings.DoorHeight, 0.3),
+						base * CFrame.new(side * (w / 2 + 0.25), Buildings.DoorHeight / 2, out),
+						trim,
+						M.Wood,
+						false
+					)
+				)
+			end
+			detail(
 				block(
-					Vector3.new(0.5, Buildings.DoorHeight, 0.3),
-					base * CFrame.new(side * (w / 2 + 0.25), Buildings.DoorHeight / 2, out),
+					Vector3.new(w + 1.0, 0.6, 0.3),
+					base * CFrame.new(0, Buildings.DoorHeight + 0.3, out),
 					trim,
 					M.Wood,
 					false
 				)
-			end
-			block(
-				Vector3.new(w + 1.0, 0.6, 0.3),
-				base * CFrame.new(0, Buildings.DoorHeight + 0.3, out),
-				trim,
-				M.Wood,
-				false
 			)
 			local leaves: { number } = if door.front
 				then { -1, 1 }
@@ -361,19 +384,23 @@ function BuildingBuilder.build(
 		local base = at(window.x, 0, window.z) * along
 		local out = window.outward * (Buildings.Wall / 2 + 0.12)
 		local w = window.width
-		block(
-			Vector3.new(w + 0.8, 0.35, 0.25),
-			base * CFrame.new(0, sill - 0.17, out),
-			trim,
-			M.Concrete,
-			false
+		detail(
+			block(
+				Vector3.new(w + 0.8, 0.35, 0.25),
+				base * CFrame.new(0, sill - 0.17, out),
+				trim,
+				M.Concrete,
+				false
+			)
 		)
-		block(
-			Vector3.new(w + 0.8, 0.45, 0.25),
-			base * CFrame.new(0, head + 0.22, out),
-			trim,
-			M.Concrete,
-			false
+		detail(
+			block(
+				Vector3.new(w + 0.8, 0.45, 0.25),
+				base * CFrame.new(0, head + 0.22, out),
+				trim,
+				M.Concrete,
+				false
+			)
 		)
 		if window.glass == "Glass" then
 			local pane = block(
@@ -385,12 +412,14 @@ function BuildingBuilder.build(
 			)
 			pane.Transparency = 0.55
 			table.insert(glass, pane)
-			block(
-				Vector3.new(0.15, head - sill, 0.25),
-				base * CFrame.new(0, (sill + head) / 2, 0),
-				Kit.shade(trim, 0.6),
-				M.Wood,
-				false
+			detail(
+				block(
+					Vector3.new(0.15, head - sill, 0.25),
+					base * CFrame.new(0, (sill + head) / 2, 0),
+					Kit.shade(trim, 0.6),
+					M.Wood,
+					false
+				)
 			)
 		elseif window.glass == "Boarded" then
 			for i = 0, 2 do
