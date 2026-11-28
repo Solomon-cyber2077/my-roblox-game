@@ -241,13 +241,36 @@ function CarBoardingUi.mount(gui: ScreenGui)
 		end
 	end)
 
+	-- The Get out prompt's door marker for a car, if it has streamed in.
+	local function exitDoor(index: number): BasePart?
+		for _, p in prompts do
+			if p:GetAttribute("Action") == "CarExit" and p:GetAttribute("Car") == index then
+				local door = p.Parent
+				return if door and door:IsA("BasePart") then door else nil
+			end
+		end
+		return nil
+	end
+
 	-- Boarding and getting out move the body through the wall; bring the camera round behind it.
-	local function cameraBehind()
+	-- Aboard, it looks back toward the door from the far side, so the Get out prompt (hidden by the
+	-- engine while off screen) shows at once. Set once: the player's own turning takes over after.
+	local function cameraBehind(boarded: number?)
 		task.wait(0.25)
 		local character = Players.LocalPlayer.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local camera = Workspace.CurrentCamera
-		if root and camera then
+		if root == nil or camera == nil then
+			return
+		end
+		local door = if boarded then exitDoor(boarded) else nil
+		local away = if door then root.Position - door.Position else Vector3.zero
+		away = Vector3.new(away.X, 0, away.Z)
+		if away.Magnitude > 0.1 then
+			local target = root.Position + Vector3.new(0, 1.5, 0)
+			local eye = target + away.Unit * (Tuning.Cars.CameraZoom - 0.5) + Vector3.new(0, 0.5, 0)
+			camera.CFrame = CFrame.lookAt(eye, target)
+		else
 			local eye = root.CFrame * Vector3.new(0, 2, Tuning.Cars.CameraZoom - 0.5)
 			camera.CFrame = CFrame.lookAt(eye, root.Position + Vector3.new(0, 1.5, 0))
 		end
@@ -276,7 +299,7 @@ function CarBoardingUi.mount(gui: ScreenGui)
 			end
 			lastCar = mine
 			if not member then
-				task.spawn(cameraBehind)
+				task.spawn(cameraBehind, mine)
 			end
 		end
 		local cars = State.Get({ "lobby", "cars" }) or {}
