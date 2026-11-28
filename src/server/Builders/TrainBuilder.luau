@@ -1828,10 +1828,10 @@ function TrainBuilder.applyLivery(model: Model, look: { [string]: any })
 						part:SetAttribute("OriginalLiveryMaterial", part.Material.Name)
 						part:SetAttribute("OriginalLiveryReflectance", part.Reflectance)
 					end
-					part.Material = if look.rarity == "Legendary"
+					part.Material = if look.gilded == true
 						then Enum.Material.Metal
 						else (Enum.Material :: any)[part:GetAttribute("OriginalLiveryMaterial") :: string]
-					part.Reflectance = if look.rarity == "Legendary"
+					part.Reflectance = if look.gilded == true
 						then 0.18
 						else part:GetAttribute("OriginalLiveryReflectance") :: number
 				end

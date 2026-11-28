@@ -54,7 +54,8 @@ function Preview.build(def: Cosmetics.CosmeticDef): Model?
 	local model = Kit.model("LiveryPreview")
 	local body, trim, roof, accent =
 		Kit.rgb(look.body), Kit.rgb(look.trim), Kit.rgb(look.roof), Kit.rgb(look.accent)
-	local tier = Cosmetics.RarityOrder[def.rarity]
+	local gilded = look.gilded == true
+	local tier = Cosmetics.OriginOrder[def.origin or "Bought"] -- earned and founder liveries carry a second stripe
 	local chassis = Kit.block(model, Vector3.new(3.8, 0.18, 1.1), CFrame.new(0, -0.5, 0), DARK, METAL)
 	model.PrimaryPart = chassis
 	local shell = Kit.block(
@@ -62,9 +63,9 @@ function Preview.build(def: Cosmetics.CosmeticDef): Model?
 		Vector3.new(3.5, 1.15, 1),
 		CFrame.new(0, 0.16, 0),
 		body,
-		{ material = if tier == 4 then Enum.Material.Metal else Enum.Material.Wood, collide = false }
+		{ material = if gilded then Enum.Material.Metal else Enum.Material.Wood, collide = false }
 	)
-	if tier == 4 then
+	if gilded then
 		shell.Reflectance = 0.12
 	end
 	Kit.block(model, Vector3.new(3.85, 0.16, 1.2), CFrame.new(0, 0.84, 0), roof, METAL)
@@ -129,7 +130,7 @@ function Preview.build(def: Cosmetics.CosmeticDef): Model?
 				METAL
 			)
 		end
-		if tier == 4 then
+		if gilded then
 			local crest = Kit.ball(model, 0.14, CFrame.new(1.45, 0.77, side * 0.58), trim, METAL)
 			crest:SetAttribute("CycleA", trim)
 			crest:SetAttribute("CycleB", Kit.rgb(look.lamp))
