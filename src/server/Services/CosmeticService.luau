@@ -31,7 +31,7 @@ local function selectionSignature(player: Player): string
 	local profile = DataService.GetProfile(player)
 	local equippedItems: { [string]: string } = if profile then profile.equipped else {}
 	local parts = {}
-	for _, category in { "Lantern", "Headwear", "Trail", "Livery", "Uniform" } do
+	for _, category in { "Lantern", "Headwear", "Livery", "Uniform" } do
 		if category == "Uniform" then
 			local chosen = if type(equippedItems.Uniform) == "string" then equippedItems.Uniform else nil
 			parts[#parts + 1] = category
@@ -258,25 +258,6 @@ function CosmeticService.Apply(player: Player)
 		if model then
 			attach(model, head)
 			model.Parent = folder
-		end
-	end
-
-	local trail = equipped(player, "Trail")
-	for _, footName in { "LeftFoot", "RightFoot", "Left Leg", "Right Leg" } do
-		local foot = character:FindFirstChild(footName) :: BasePart?
-		if foot then
-			local existing = foot:FindFirstChild("TrailAttachment")
-			if existing then
-				existing:Destroy()
-			end
-			local emitter = CosmeticModels.trail(trail.look)
-			if emitter then
-				local attachment = Instance.new("Attachment")
-				attachment.Name = "TrailAttachment"
-				attachment.Position = Vector3.new(0, -foot.Size.Y / 2, 0)
-				attachment.Parent = foot
-				emitter.Parent = attachment
-			end
 		end
 	end
 end

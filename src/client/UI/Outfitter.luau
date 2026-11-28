@@ -6,7 +6,7 @@ local ClothingRules = require(game:GetService("ReplicatedStorage").Shared.Logic.
 
 	Flow: category tab -> item grid -> preview + action. Every card in the grid is a locker
 	tag: a thumbnail of the thing itself (the lantern or the hat turning on a milliner's
-	dummy, or the paint and trail colours as swatches) over a card-stock label, a rarity
+	dummy, or the paint colours as swatches) over a card-stock label, a rarity
 	notch down its edge, a lamp lit when it is equipped. The action button always
 	says exactly what will happen: BUY 600, EQUIP, EQUIPPED, RANK 15, EARN IT
 	(milestone and charter items show their unlock path), ROBUX 149, or COMING
@@ -226,7 +226,7 @@ function Outfitter.mount(gui: ScreenGui)
 		if model then
 			model.Parent = view
 			motions[model] = CosmeticMotion.bind(model)
-			if animate and def.category ~= "Trail" then
+			if animate then
 				rotatingModels[model] = model:GetPivot()
 			end
 		end
@@ -541,7 +541,6 @@ function Outfitter.mount(gui: ScreenGui)
 			for model, update in motions do
 				if model.Parent then
 					update(spin / 0.8)
-					CosmeticPreview.step(model, spin / 0.8)
 				else
 					motions[model] = nil
 				end

@@ -9,11 +9,11 @@ local Catalog = require(Shared.Logic.Catalog)
 local Economy = require(Shared.Logic.Economy)
 local Milestones = require(Shared.Logic.Milestones)
 
-local STATUS = { "hat_lampcap", "trail_brass", "lantern_aurora", "hat_topper", "livery_royal" }
-local KEEP_PRICE = { "lantern_signal", "hat_conductor", "hat_goggles", "trail_steam" }
+local STATUS = { "hat_lampcap", "lantern_aurora", "hat_topper", "livery_royal" }
+local KEEP_PRICE = { "lantern_signal", "hat_conductor", "hat_goggles" }
 
 describe("Line Mastery record", function()
-	it("takes the Brass price off the five status items and gates them by record", function()
+	it("takes the Brass price off the four status items and gates them by record", function()
 		for _, id in STATUS do
 			local def = Cosmetics.ById[id]
 			expect(def.brass).toBe(nil)
@@ -62,7 +62,7 @@ describe("Line Mastery record", function()
 	it("grants each record milestone once", function()
 		local stats = { victories = 5, bestStation = 8, clutchBoards = 5 }
 		local first = Milestones.newlyCompleted(stats, 1, {})
-		for _, id in { "DeepLine", "ClutchHand", "AuroraWatch", "Stationmaster" } do
+		for _, id in { "DeepLine", "AuroraWatch", "Stationmaster" } do
 			expect(table.find(first, id) ~= nil).toBe(true)
 		end
 		local claimed = {}
