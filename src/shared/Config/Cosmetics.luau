@@ -16,7 +16,8 @@
 ]]
 
 export type Category = "Lantern" | "Headwear" | "Livery" | "Uniform"
-export type Rarity = "Standard" | "Fine" | "Rare" | "Legendary"
+-- Where an item comes from, shown on its locker tag; derived from its unlock path below.
+export type Origin = "Issued" | "Bought" | "Earned" | "Founder"
 
 -- A lifetime stat (Config/Progression.Stats) reaching a goal.
 export type Requirement = { stat: string, goal: number }
@@ -25,7 +26,7 @@ export type CosmeticDef = {
 	id: string,
 	name: string,
 	category: Category,
-	rarity: Rarity,
+	origin: Origin?, -- set from the unlock path when the catalog loads
 	description: string,
 	default: boolean?,
 	brass: number?,
@@ -44,7 +45,6 @@ local Catalog: { CosmeticDef } = {
 		id = "lantern_brakeman",
 		name = "Brakeman's Lamp",
 		category = "Lantern",
-		rarity = "Standard",
 		description = "The lamp every Hand starts with.",
 		default = true,
 		look = {
@@ -58,7 +58,6 @@ local Catalog: { CosmeticDef } = {
 		id = "lantern_signal",
 		name = "Signal Green",
 		category = "Lantern",
-		rarity = "Fine",
 		description = "Green, like a clear signal.",
 		brass = 600,
 		look = {
@@ -72,7 +71,6 @@ local Catalog: { CosmeticDef } = {
 		id = "lantern_ember",
 		name = "Ember Lamp",
 		category = "Lantern",
-		rarity = "Fine",
 		description = "Earned by stokers who fed the firebox 100 coal.",
 		milestone = "Stoker",
 		look = {
@@ -87,7 +85,6 @@ local Catalog: { CosmeticDef } = {
 		id = "lantern_curio",
 		name = "Shambles Lantern",
 		category = "Lantern",
-		rarity = "Rare",
 		description = "A gilded lantern with fine filigree work.",
 		milestone = "Collector",
 		look = {
@@ -102,7 +99,6 @@ local Catalog: { CosmeticDef } = {
 		id = "lantern_aurora",
 		name = "Ogleforth Lamp",
 		category = "Lantern",
-		rarity = "Legendary",
 		description = "The flame shifts from teal to violet.",
 		milestone = "AuroraWatch",
 		record = { { stat = "victories", goal = 3 } },
@@ -119,7 +115,6 @@ local Catalog: { CosmeticDef } = {
 		id = "lantern_founder",
 		name = "Founder's Lantern",
 		category = "Lantern",
-		rarity = "Legendary",
 		description = "For the first crews to ride the line.",
 		gamePass = { id = nil, price = 249 },
 		look = {
@@ -137,7 +132,6 @@ local Catalog: { CosmeticDef } = {
 		id = "hat_none",
 		name = "Bare Head",
 		category = "Headwear",
-		rarity = "Standard",
 		description = "Go bareheaded.",
 		default = true,
 		look = { style = "None" },
@@ -146,7 +140,6 @@ local Catalog: { CosmeticDef } = {
 		id = "hat_conductor",
 		name = "Conductor's Cap",
 		category = "Headwear",
-		rarity = "Fine",
 		description = "A navy wool cap with a brass badge.",
 		brass = 400,
 		look = { style = "Conductor", primary = { 34, 42, 66 }, secondary = { 201, 160, 82 } },
@@ -155,7 +148,6 @@ local Catalog: { CosmeticDef } = {
 		id = "hat_signalman",
 		name = "Signalman's Cap",
 		category = "Headwear",
-		rarity = "Rare",
 		description = "Earned by firing a flare that brought someone home.",
 		milestone = "NoOneLeftBehind",
 		look = {
@@ -169,7 +161,6 @@ local Catalog: { CosmeticDef } = {
 		id = "hat_clerk",
 		name = "Clerk's Punch Cap",
 		category = "Headwear",
-		rarity = "Rare",
 		description = "Mabel's spare cap, with her ticket punch pinned on.",
 		npc = "Mabel",
 		look = {
@@ -183,7 +174,6 @@ local Catalog: { CosmeticDef } = {
 		id = "hat_goggles",
 		name = "Stoker's Goggles",
 		category = "Headwear",
-		rarity = "Fine",
 		description = "Soot-proof brass goggles.",
 		brass = 750,
 		look = { style = "Goggles", primary = { 92, 64, 40 }, secondary = { 201, 160, 82 } },
@@ -192,7 +182,6 @@ local Catalog: { CosmeticDef } = {
 		id = "hat_lampcap",
 		name = "Miner's Lamp Cap",
 		category = "Headwear",
-		rarity = "Rare",
 		description = "A hard cap with a lamp on the front.",
 		milestone = "DeepLine",
 		record = { { stat = "bestStation", goal = 8 } },
@@ -202,7 +191,6 @@ local Catalog: { CosmeticDef } = {
 		id = "hat_topper",
 		name = "Stationmaster's Topper",
 		category = "Headwear",
-		rarity = "Legendary",
 		description = "A tall silk hat. Hard to miss.",
 		milestone = "Stationmaster",
 		record = { { stat = "victories", goal = 5 } },
@@ -214,7 +202,6 @@ local Catalog: { CosmeticDef } = {
 		id = "livery_heritage",
 		name = "Teak",
 		category = "Livery",
-		rarity = "Standard",
 		description = "Varnished mahogany, gilt lining and deep green doors, just as she left the works in 1872.",
 		default = true,
 		look = {
@@ -229,7 +216,6 @@ local Catalog: { CosmeticDef } = {
 		id = "livery_smokebox",
 		name = "Smokebox Black",
 		category = "Livery",
-		rarity = "Fine",
 		description = "For crews who reached Crew Rank 10.",
 		milestone = "OldHand",
 		look = {
@@ -244,7 +230,6 @@ local Catalog: { CosmeticDef } = {
 		id = "livery_royal",
 		name = "Royal Blue",
 		category = "Livery",
-		rarity = "Rare",
 		description = "Deep blue, lined in white metal.",
 		milestone = "RoyalRoad",
 		record = { { stat = "longVictories", goal = 1 }, { stat = "stationsDeparted", goal = 50 } },
@@ -260,7 +245,6 @@ local Catalog: { CosmeticDef } = {
 		id = "livery_crimson",
 		name = "Charter Crimson",
 		category = "Livery",
-		rarity = "Rare",
 		description = "Earned by private-server owners with five Charter Stamps.",
 		charterStamps = 5,
 		look = {
@@ -275,10 +259,10 @@ local Catalog: { CosmeticDef } = {
 		id = "livery_terminus",
 		name = "World's End Gold",
 		category = "Livery",
-		rarity = "Legendary",
 		description = "Only for crews who rode a line to its last stop.",
 		milestone = "EndOfTheLine",
 		look = {
+			gilded = true, -- metal trim and shell
 			body = { 176, 136, 62 },
 			trim = { 40, 34, 28 },
 			roof = { 70, 58, 42 },
@@ -290,10 +274,10 @@ local Catalog: { CosmeticDef } = {
 		id = "livery_midnight",
 		name = "Midnight Mail",
 		category = "Livery",
-		rarity = "Legendary",
 		description = "Indigo with silver lining, in night-mail colours.",
 		robux = { productId = nil, price = 299 },
 		look = {
+			gilded = true, -- metal trim and shell
 			body = { 26, 24, 54 },
 			trim = { 196, 204, 220 },
 			roof = { 30, 30, 40 },
@@ -312,7 +296,6 @@ for _, recipe in CrewClothing.List do
 		id = recipe.id,
 		name = recipe.name,
 		category = "Uniform",
-		rarity = if recipe.starter then "Standard" else "Rare",
 		description = "What every Hand wears on their first run.",
 		default = if recipe.starter then true else nil,
 		milestone = if recipe.record then recipe.id else nil,
@@ -324,7 +307,11 @@ end
 local ById: { [string]: CosmeticDef } = {}
 local Defaults: { [string]: string } = {}
 for _, def in Catalog do
-	def.look.rarity = def.rarity
+	def.origin = if def.default
+		then "Issued"
+		elseif def.robux or def.gamePass then "Founder"
+		elseif def.milestone or def.record or def.npc or def.charterStamps then "Earned"
+		else "Bought"
 	assert(ById[def.id] == nil, `duplicate cosmetic id {def.id}`)
 	assert(
 		def.record == nil or (def.milestone ~= nil and def.brass == nil),
@@ -362,7 +349,7 @@ return table.freeze({
 	ById = table.freeze(ById),
 	Defaults = table.freeze(Defaults),
 	Categories = table.freeze({ "Lantern", "Headwear", "Livery", "Uniform" }),
-	RarityOrder = table.freeze({ Standard = 1, Fine = 2, Rare = 3, Legendary = 4 }),
+	OriginOrder = table.freeze({ Issued = 1, Bought = 2, Earned = 3, Founder = 4 }),
 	DailySpecialCount = 3,
 	DailySpecialDiscount = 0.2,
 })

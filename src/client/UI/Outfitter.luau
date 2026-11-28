@@ -6,8 +6,8 @@ local ClothingRules = require(game:GetService("ReplicatedStorage").Shared.Logic.
 
 	Flow: category tab -> item grid -> preview + action. Every card in the grid is a locker
 	tag: a thumbnail of the thing itself (the lantern or the hat turning on a milliner's
-	dummy, or the paint colours as swatches) over a card-stock label, a rarity
-	notch down its edge, a lamp lit when it is equipped. The action button always
+	dummy, or the paint colours as swatches) over a card-stock label stamped with where
+	it comes from (issued, bought, earned, founder), a lamp lit when it is equipped. The action button always
 	says exactly what will happen: BUY 600, EQUIP, EQUIPPED, RANK 15, EARN IT
 	(milestone and charter items show their unlock path), ROBUX 149, or COMING
 	SOON for paid items whose product id is not bound yet. Purchases are
@@ -143,15 +143,15 @@ function Outfitter.mount(gui: ScreenGui)
 	})
 	previewName.ZIndex = 33
 	previewName.Parent = preview
-	local previewRarity = Ui.text({
+	local previewOrigin = Ui.text({
 		Text = "",
 		Font = Theme.Font.bodyBold,
 		TextSize = 13,
 		Position = UDim2.fromOffset(14, 236),
 		Size = UDim2.new(1, -28, 0, 16),
 	})
-	previewRarity.ZIndex = 33
-	previewRarity.Parent = preview
+	previewOrigin.ZIndex = 33
+	previewOrigin.Parent = preview
 	local previewDesc = Ui.text({
 		Text = "",
 		TextSize = 15,
@@ -302,8 +302,8 @@ function Outfitter.mount(gui: ScreenGui)
 		end
 		setPreview(def)
 		previewName.Text = string.upper(def.name)
-		previewRarity.Text = string.upper(def.rarity)
-		previewRarity.TextColor3 = Theme.Rarity[def.rarity]
+		previewOrigin.Text = string.upper(def.origin or "")
+		previewOrigin.TextColor3 = Theme.Color.boneDim
 		previewDesc.Text = def.description
 		local unlockText = if canUse(profile.owned or {}, def.id)
 			then "In your locker"
@@ -341,7 +341,8 @@ function Outfitter.mount(gui: ScreenGui)
 			end
 		end
 		table.sort(items, function(a, b)
-			local ra, rb = Cosmetics.RarityOrder[a.rarity], Cosmetics.RarityOrder[b.rarity]
+			local ra, rb =
+				Cosmetics.OriginOrder[a.origin or "Bought"], Cosmetics.OriginOrder[b.origin or "Bought"]
 			if ra ~= rb then
 				return ra < rb
 			end
@@ -375,7 +376,7 @@ function Outfitter.mount(gui: ScreenGui)
 				0
 			)
 			outline.Parent = cardButton
-			-- the thumbnail, the card-stock label under it, the rarity notch down the left edge
+			-- the thumbnail, the card-stock label under it
 			local thumb = Ui.new("ViewportFrame", {
 				Size = UDim2.new(1, 0, 0, 62),
 				BackgroundTransparency = 1,
@@ -399,14 +400,6 @@ function Outfitter.mount(gui: ScreenGui)
 				Parent = cardButton,
 			})
 			Ui.corner().Parent = label
-			Ui.new("Frame", {
-				Size = UDim2.new(0, 4, 1, -12),
-				Position = UDim2.fromOffset(4, 6),
-				BackgroundColor3 = Theme.Rarity[def.rarity],
-				BorderSizePixel = 0,
-				ZIndex = 36,
-				Parent = cardButton,
-			})
 			if equipped then
 				local lamp = Ui.new("Frame", {
 					Size = UDim2.fromOffset(10, 10),
@@ -477,16 +470,16 @@ function Outfitter.mount(gui: ScreenGui)
 			})
 			tag.ZIndex = 35
 			tag.Parent = label
-			local rarity = Ui.text({
-				Text = string.upper(def.rarity),
+			local origin = Ui.text({
+				Text = string.upper(def.origin or ""),
 				Font = Theme.Font.body,
 				TextSize = 12,
 				Color = Theme.Color.inkSoft,
 				Position = UDim2.fromOffset(14, 22),
 				Size = UDim2.new(1, -20, 0, 14),
 			})
-			rarity.ZIndex = 35
-			rarity.Parent = label
+			origin.ZIndex = 35
+			origin.Parent = label
 			cardButton.Activated:Connect(function()
 				selectedId = def.id
 				renderGrid()

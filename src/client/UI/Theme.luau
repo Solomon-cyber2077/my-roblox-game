@@ -154,13 +154,6 @@ Theme.Portrait = table.freeze({
 -- Rim thickness of the panel and card nine-slices on screen (fraction of the 64px source border).
 Theme.Slice = table.freeze({ panel = 0.22, panelLarge = 0.3, card = 0.35 })
 
-Theme.Rarity = table.freeze({
-	Standard = Color3.fromRGB(160, 150, 134),
-	Fine = Color3.fromRGB(132, 190, 128),
-	Rare = Color3.fromRGB(224, 162, 74),
-	Legendary = Color3.fromRGB(232, 182, 84),
-})
-
 Theme.Status = table.freeze({
 	Aboard = { text = "ABOARD", color = Color3.fromRGB(132, 190, 128) },
 	Afield = { text = "AFIELD", color = Color3.fromRGB(224, 162, 74) },
