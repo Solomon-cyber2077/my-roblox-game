@@ -126,7 +126,7 @@ local function spawnPickup(itemId: string, position: Vector3, floorY: number?): 
 			NetService.Fire("Fx", player, "Found", { items = { itemId } })
 			Registry.TelemetryService.Looted(player)
 		else
-			NetService.Fire("Notify", player, "Warning", "Your backpack is full.")
+			NetService.Fire("Notify", player, "Warning", "Backpack full: 1 item left on the ground.")
 		end
 	end)
 	return true
@@ -220,7 +220,7 @@ function LootService.Activate(built: StationBuilder.Built, plan: LayoutGen.Plan)
 				handle.model:Destroy()
 				NetService.Fire("Fx", player, "Found", { items = { itemId } })
 			else
-				NetService.Fire("Notify", player, "Warning", "Your backpack is full.")
+				NetService.Fire("Notify", player, "Warning", "Backpack full: 1 item left on the ground.")
 			end
 		end)
 	end

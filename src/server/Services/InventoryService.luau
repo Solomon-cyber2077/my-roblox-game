@@ -254,7 +254,9 @@ function InventoryService.Use(player: Player, slot: number)
 			{ position = root.Position, radius = Tuning.Tools.FlashRadius, count = stunned }
 		)
 	elseif def.use == "Rescue" then
-		NetService.Fire("Notify", player, "Info", "Fire flares at the signal mast on the brake van.")
+		if Registry.TutorialService.Once(player, "Flares") then
+			NetService.Fire("Notify", player, "Info", "Fire flares at the signal mast on the brake van.")
+		end
 	end
 end
 

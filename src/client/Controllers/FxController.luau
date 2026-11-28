@@ -193,11 +193,11 @@ local function onFx(kind: string, data: { [string]: any }?)
 	end
 	if kind == "Deposit" then
 		-- coal shows as "+X" on the HUD's coal gauge (UI/Hud), for every crewmate's delivery
-		if (d.parts or 0) > 0 then
+		-- parts count on screen only while a breakdown stop still wants them; otherwise the bin's sound
+		-- says it, and relic Brass shows once, in the stop's total at departure (clutter list D1, A4)
+		local emergency = Registry.StateController.Get({ "run", "station", "emergency" })
+		if (d.parts or 0) > 0 and emergency and (emergency.found or 0) < (emergency.needed or 0) then
 			Overlay.popup(`+{d.parts} PARTS`, Theme.Color.parts)
-		end
-		if (d.relicBrass or 0) > 0 then
-			Overlay.popup(`+{d.relicBrass} BRASS BANKED`, Theme.Color.go)
 		end
 		audio("Deposit")
 		-- and what was delivered: coal poured into the bunker, parts tipped into the bin
@@ -334,10 +334,11 @@ local ALERT_KINDS: { [string]: Color3 } = {
 }
 
 local function onNotify(kind: string, text: string)
-	-- an alert is said once: the big centre line for the crew, the feed for everyone else
+	-- an alert is said once: the big centre line for the crew, the feed for everyone else; a stop's pay is
+	-- only its popup and ring below (clutter list A3)
 	if ALERT_KINDS[kind] and Session.isMember() then
 		Overlay.alert(string.upper(text), ALERT_KINDS[kind], 2.6)
-	else
+	elseif kind ~= "Banked" then
 		Overlay.feed(kind, text)
 	end
 	-- a stop's pay banked as the train leaves: a "+12 BRASS" that rises up the screen and the till's
@@ -380,6 +381,8 @@ local function onPhase(phase: string?)
 	local station = Registry.StateController.Get({ "run", "station" })
 	if phase == "Arrival" then
 		local sub: { string } = {}
+		local profile = Registry.StateController.GetPrivate({ "profile" })
+		local runs = if profile and profile.stats then profile.stats.runs or 0 else 0
 		-- the station info carries no stop number; the run's nextStop is this stop while it docks (as on
 		-- the HUD ticket)
 		local run = Registry.StateController.Get({ "run" })
@@ -391,7 +394,9 @@ local function onPhase(phase: string?)
 			local tier = math.clamp(station.tier, 0, 3)
 			table.insert(sub, `DANGER {string.rep("●", tier)}{string.rep("○", 3 - tier)}`)
 		end
-		Overlay.title(string.upper(station and station.name or "STATION"), table.concat(sub, "  ·  "), 2)
+		-- after a first run the departure board has said it: the name alone (clutter list D3)
+		local subtitle = if runs == 0 then table.concat(sub, "  ·  ") else ""
+		Overlay.title(string.upper(station and station.name or "STATION"), subtitle, 2)
 		audio("Brakes")
 	elseif phase == "Dwell" then
 		audio("DoorsOpen")

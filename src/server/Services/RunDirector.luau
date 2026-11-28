@@ -509,7 +509,7 @@ Enter.Dwell = function()
 end
 
 Enter.LastCall = function()
-	NetService.FireAll("Notify", "LastCall", "Last call! The train leaves in 15 seconds.")
+	-- the big LAST CALL alert and the whistle say it (FxController); no feed line (clutter list A1)
 end
 
 -- The actual departure: the end of the Last Call grace (at once when there is none).
@@ -557,7 +557,6 @@ Exit.Departure = function(nextPhase)
 		if ok then
 			Registry.TrainService.SpendParts(village.needed)
 			Registry.TrainService.SetIntegrity(Difficulty.Breakdown.VillageRestore)
-			NetService.FireAll("Notify", "Upgrade", "Repairs made. The train runs again.")
 		else
 			NetService.FireAll("Notify", "Alarm", "Not enough parts. The crew will have to patch her aboard.")
 		end
@@ -740,7 +739,6 @@ function RunDirector.ShortenStop(_player: Player): (boolean, string?)
 	StateService.Set({ "run", "station" }, info)
 	StateService.Set({ "run", "phaseEndsAt" }, state.endsAt)
 	Registry.HazardDirector.CancelTimedEvents()
-	NetService.FireAll("Notify", "Warning", "The departure bell has been rung.")
 	return true, branch
 end
 

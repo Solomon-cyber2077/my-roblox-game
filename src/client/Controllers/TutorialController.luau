@@ -1,8 +1,10 @@
 --!strict
 --[[
 	The tutorial's prompts (Config/Tutorial Prompts, a rough draft the owner edits there): short
-	contextual lines in the HUD's tutorial slot (UI/Hud), each shown once per run when its moment
-	first comes, on runs of its tier (run.tutorial, the crew's tier from TutorialService). The
+	contextual lines in the HUD's tutorial slot (UI/Hud), each shown when its moment first comes, on a
+	tutorial run of its tier or later (run.tutorial, the crew's tier from TutorialService), and then never
+	again for that player: profile.seenHints, saved through the HintSeen remote. A player who has already
+	walked and sprinted before the run starts never gets the movement prompt. The
 	skill check's prompt sits under the check itself (UI/Struggle) on every grab, from the first
 	run: the slot is out of the player's eye then. The vote's sits on the ballot (UI/RouteVote).
 
@@ -18,6 +20,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
+local Net = require(script.Parent.Parent.Net)
 local Difficulty = require(Shared.Config.Difficulty)
 local Tuning = require(Shared.Config.Tuning)
 local Tutorial = require(Shared.Logic.Tutorial)
@@ -43,6 +46,17 @@ local showing: { id: string, left: number }? = nil
 local restUntil = 0
 local offSince: number? = nil -- os.clock() you stepped off the train at this stop
 local lastStop = 0
+local movedAndSprinted = false -- this session, before the movement prompt came up
+
+-- Seen before (saved), so never shown again.
+local function hintSeen(id: string): boolean
+	local profile = Registry.StateController.GetPrivate({ "profile" })
+	return profile ~= nil and profile.seenHints ~= nil and profile.seenHints[id] == true
+end
+
+local function markSeen(id: string)
+	Net.Fire("HintSeen", id)
+end
 
 local function keyName(): string
 	local last = UserInputService:GetLastInputType()
@@ -140,9 +154,9 @@ local function happening(when: string, run: any): boolean
 		return Registry.MovementController.IsExhausted()
 	elseif when == "Junction" then
 		return phase == "Junction"
-	elseif when == "Carrying" then
+	elseif when == "Full" then
 		local inv = Registry.StateController.GetPrivate({ "inventory" })
-		return inv ~= nil and inv.items ~= nil and #inv.items > 0
+		return inv ~= nil and inv.items ~= nil and inv.capacity ~= nil and #inv.items >= inv.capacity
 	elseif when == "Stalked" then
 		-- a Hollow holding the Stalk freeze or slipping between cover within 1.2r (Logic/Tells)
 		local character = Players.LocalPlayer.Character
@@ -171,6 +185,11 @@ local function happening(when: string, run: any): boolean
 end
 
 local function step(dt: number)
+	if not movedAndSprinted and Registry.MovementController.IsSprinting() then
+		local character = Players.LocalPlayer.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		movedAndSprinted = humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0.1
+	end
 	local run = Registry.StateController.Get({ "run" }) or {}
 	local tier = run.tutorial or 0
 	if not Session.isRunActive() or not Session.isMember() or tier < 1 then
@@ -202,13 +221,18 @@ local function step(dt: number)
 	Struggle.coach(if grabbed then textOf("SkillCheck") else "")
 	for _, prompt in T.Prompts do
 		if
-			prompt.tier == tier
+			prompt.tier <= tier
 			and not prompt.inline
 			and not seen[prompt.id]
+			and not hintSeen(prompt.id)
 			and happening(prompt.when, run)
 		then
 			seen[prompt.id] = true
-			table.insert(queue, prompt.id)
+			if prompt.id == "Move" and movedAndSprinted then
+				markSeen(prompt.id) -- they already know (clutter list E1)
+			else
+				table.insert(queue, prompt.id)
+			end
 		end
 	end
 	local shown = slotShown()
@@ -224,6 +248,7 @@ local function step(dt: number)
 	elseif #queue > 0 and shown and os.clock() >= restUntil then
 		local id = table.remove(queue, 1) :: string
 		showing = { id = id, left = T.PromptSeconds }
+		markSeen(id)
 		if label then
 			label.Text = textOf(id)
 		end

@@ -125,8 +125,6 @@ local function complete(rq: NpcQuest.RunQuest)
 				if credit.story then
 					NetService.Fire("Notify", player, "Info", credit.story)
 				end
-			else
-				NetService.Fire("Notify", player, "Info", `Lent {def.name} a hand.`)
 			end
 		end
 	end

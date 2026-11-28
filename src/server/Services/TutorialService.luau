@@ -20,6 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Difficulty = require(Shared.Config.Difficulty)
+local TutorialConfig = require(Shared.Config.Tutorial)
 local Routes = require(Shared.Logic.Routes)
 local RunRules = require(Shared.Logic.RunRules)
 local Tutorial = require(Shared.Logic.Tutorial)
@@ -177,9 +178,36 @@ function TutorialService.DevSetRuns(player: Player, arg: string)
 	onChatted(player, `/tutorial {arg}`)
 end
 
+-- A hint or teaching warning shown the first time only (the tutorial's prompts, and the ArmLost,
+-- ForceLock and Flares warnings; the clutter list of 2026-11-28): true the first time `id` comes up for this player, which saves it; false after.
+-- A profile that did not load shows it every time and saves nothing.
+function TutorialService.Once(player: Player, id: string): boolean
+	local profile = DataService.GetProfile(player)
+	if profile == nil then
+		return true
+	end
+	if profile.seenHints[id] then
+		return false
+	end
+	DataService.Update(player, function(p)
+		p.seenHints[id] = true
+	end)
+	return true
+end
+
 function TutorialService.Init() end
 
 function TutorialService.Start()
+	-- the client shows a tutorial prompt and says so; only real prompt ids are saved
+	local promptIds: { [string]: boolean } = {}
+	for _, prompt in TutorialConfig.Prompts do
+		promptIds[prompt.id] = true
+	end
+	NetService.Handle("HintSeen", function(player, id: string)
+		if promptIds[id] then
+			TutorialService.Once(player, id)
+		end
+	end)
 	Registry.RunDirector.PhaseChanged:Connect(function(phase: string, previous: string)
 		if phase == "RunEnd" then
 			Safe.call("TutorialService.countRun", countRun)

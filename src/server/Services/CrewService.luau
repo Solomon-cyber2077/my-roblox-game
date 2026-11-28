@@ -565,7 +565,6 @@ function CrewService.CreditGrasp(player: Player): boolean
 		member.clutchCounted = true
 		member.tally.clutchBoards += 1
 		NetService.FireAll("Fx", "Clutch", { userId = player.UserId })
-		NetService.FireAll("Notify", "Crew", `{player.DisplayName} made it!`)
 	end
 	publish(member)
 	return true
@@ -723,7 +722,6 @@ function CrewService.SpawnPendingJoiners()
 			publish(member)
 			Registry.InventoryService.Reset(player)
 			task.spawn(CrewService.LoadCharacterAt, player, Registry.StationService.StragglerSpawn())
-			NetService.FireAll("Notify", "Crew", `{player.DisplayName} is running for the train!`)
 			Registry.TelemetryService.RunJoined(player)
 		end
 	end

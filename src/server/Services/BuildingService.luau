@@ -136,7 +136,9 @@ local function force(player: Player, state: Active, lock: BuildingBuilder.Lock, 
 		return
 	end
 	if not takeParts(player, Buildings.ForceCost) then
-		NetService.Fire("Notify", player, "Warning", "Forcing the lock takes a part.")
+		if Registry.TutorialService.Once(player, "ForceLock") then
+			NetService.Fire("Notify", player, "Warning", "Forcing the lock takes a part.")
+		end
 		return
 	end
 	open(state, lock, p)
