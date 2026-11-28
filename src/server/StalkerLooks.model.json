@@ -5,7 +5,7 @@
    "name": "head",
    "className": "SurfaceAppearance",
    "properties": {
-    "ColorMap": "rbxassetid://138576579037625",
+    "ColorMap": "rbxassetid://96047444628550",
     "RoughnessMap": "rbxassetid://98021532985007"
    }
   },
@@ -13,7 +13,7 @@
    "name": "jaw",
    "className": "SurfaceAppearance",
    "properties": {
-    "ColorMap": "rbxassetid://126782591064875",
+    "ColorMap": "rbxassetid://93032947672105",
     "RoughnessMap": "rbxassetid://98021532985007"
    }
   },

@@ -22,25 +22,25 @@ export type Piece = {
 }
 
 local StalkerMeshes: { [string]: Piece } = {
-	head = {
-		id = 118041040690112,
-		texture = 138576579037625,
-		size = { 0.79, 1.554, 1.096 },
-		center = { -0.011, 0.022, -0.026 },
-		perf = 137807005369790,
-		perfTexture = 112785085952315,
-		perfSize = { 0.74, 1.548, 1.101 },
-		perfCenter = { 0.013, 0.018, -0.023 },
+	head = { -- toned down 2026-11-28 (owner passed): shorter face and chin, softer brow, fewer marks
+		id = 98747138869209,
+		texture = 96047444628550,
+		size = { 0.79, 1.554, 1.061 },
+		center = { -0.011, 0.022, -0.008 },
+		perf = 127284209926872,
+		perfTexture = 117763189394349,
+		perfSize = { 0.746, 1.548, 1.073 },
+		perfCenter = { 0.01, 0.018, -0.009 },
 	},
 	jaw = {
-		id = 115341817124769,
-		texture = 126782591064875,
-		size = { 0.447, 0.388, 0.488 },
-		center = { 0, 0.206, -0.068 },
-		perf = 75314125633979,
-		perfTexture = 136513793666145,
-		perfSize = { 0.437, 0.393, 0.494 },
-		perfCenter = { 0.004, 0.21, -0.061 },
+		id = 77775949877973,
+		texture = 93032947672105,
+		size = { 0.447, 0.336, 0.488 },
+		center = { 0, 0.231, -0.068 },
+		perf = 111710042614524,
+		perfTexture = 80637291207491,
+		perfSize = { 0.444, 0.341, 0.49 },
+		perfCenter = { -0.001, 0.238, -0.063 },
 	},
 	torso = {
 		id = 102236891740741,
