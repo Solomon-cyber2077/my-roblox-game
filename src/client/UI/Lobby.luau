@@ -16,6 +16,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Foley = require(Shared.Config.Foley)
 local Premise = require(Shared.Config.Premise)
+local Stations = require(Shared.Config.Stations)
 local Tuning = require(Shared.Config.Tuning)
 local Rank = require(Shared.Logic.Rank)
 local RunRules = require(Shared.Logic.RunRules)
@@ -34,6 +35,20 @@ local Ui = require(script.Parent.Ui)
 local Lobby = {}
 
 local PANEL_W, PANEL_H = 360, 124 -- the departure panel
+
+local destinationNames = {}
+for _, id in Stations.Order do
+	table.insert(destinationNames, Stations.List[id].name)
+end
+table.insert(destinationNames, Stations.List.EmergencyVillage.name)
+local destinationRows = {}
+for first = 1, #destinationNames, 3 do
+	table.insert(
+		destinationRows,
+		table.concat(destinationNames, "  ·  ", first, math.min(first + 2, #destinationNames))
+	)
+end
+local DESTINATIONS = table.concat(destinationRows, "\n")
 
 function Lobby.mount(gui: ScreenGui)
 	local State = Registry.StateController
@@ -532,13 +547,25 @@ function Lobby.mount(gui: ScreenGui)
 			Font = Theme.Font.display,
 			TextSize = 46,
 			Color = Theme.Color.white,
-			Position = UDim2.fromOffset(236, 136),
-			Size = UDim2.new(0, 628, 1, -156),
+			Position = UDim2.fromOffset(236, 130),
+			Size = UDim2.fromOffset(628, 112),
 			XAlign = Enum.TextXAlignment.Center,
 			YAlign = Enum.TextYAlignment.Top,
 			Wrapped = true,
 		});
 		(boardRows :: TextLabel).Parent = surface
+		local destinations = Ui.text({
+			Text = DESTINATIONS,
+			Font = Theme.Font.display,
+			TextSize = 29,
+			Color = Theme.Color.white,
+			Position = UDim2.fromOffset(236, 249),
+			Size = UDim2.fromOffset(628, 139),
+			XAlign = Enum.TextXAlignment.Center,
+			YAlign = Enum.TextYAlignment.Top,
+			Wrapped = true,
+		})
+		destinations.Parent = surface
 		boardGui = surface
 	end)
 
