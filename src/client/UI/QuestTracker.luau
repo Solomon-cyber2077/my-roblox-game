@@ -339,6 +339,7 @@ function QuestTracker.mount(gui: ScreenGui)
 			}).Parent =
 				body
 		end
+		local compact = #entries >= 3
 		for i, entry in entries do
 			local done = entry.status == "Done"
 			local failed = entry.status == "Failed"
@@ -367,25 +368,32 @@ function QuestTracker.mount(gui: ScreenGui)
 				Parent = item,
 			})
 			Ui.list(Enum.FillDirection.Vertical, 2).Parent = lines
-			Ui.text({
+			local title = Ui.text({
 				Text = `{entry.title}{if entry.helper then "  (lending a hand)" else ""}`,
 				Font = Theme.Font.bodyBold,
 				TextSize = 32,
 				Color = if failed then Theme.Color.inkSoft else Theme.Color.ink,
 				LayoutOrder = 1,
-				Size = UDim2.new(1, if done then -110 else 0, 0, 42),
-			}).Parent =
-				lines
+				Size = UDim2.new(1, if done then -110 else 0, 0, if compact then 24 else 42),
+			})
+			title.TextScaled = true
+			Ui.new("UITextSizeConstraint", { MaxTextSize = if compact then 24 else 32, Parent = title })
+			title.Parent = lines
 			local line = Ui.text({
 				Text = `{entry.text}  — {entry.name}`,
 				Font = Theme.Font.hand,
 				TextSize = 28,
 				Color = Theme.Color.inkSoft,
 				Wrapped = true,
-				Size = UDim2.fromScale(1, 0),
+				Size = UDim2.new(1, 0, 0, if compact then 34 else 0),
 				LayoutOrder = 2,
 			})
-			line.AutomaticSize = Enum.AutomaticSize.Y
+			if compact then
+				line.TextScaled = true
+				Ui.new("UITextSizeConstraint", { MaxTextSize = 28, Parent = line })
+			else
+				line.AutomaticSize = Enum.AutomaticSize.Y
+			end
 			line.Parent = lines
 			if done then
 				local mark = Stamp.word({
