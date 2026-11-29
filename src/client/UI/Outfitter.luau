@@ -552,15 +552,14 @@ function Outfitter.mount(gui: ScreenGui)
 	-- require from there gets its own copy, so it asks this one to open
 	local bridge = Instance.new("BindableEvent")
 	bridge.Name = "OpenOutfitter"
-	bridge.Event:Connect(function()
-		modal:open()
-	end)
+	bridge.Event:Connect(Outfitter.open)
 	bridge.Parent = gui
 end
 
 function Outfitter.open()
 	if modal then
 		modal:open()
+		Net.Fire("FeatureSeen", "outfitter")
 		return
 	end
 	local playerGui = Players.LocalPlayer and Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")

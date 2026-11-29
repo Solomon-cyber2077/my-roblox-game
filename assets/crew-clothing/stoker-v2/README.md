@@ -12,6 +12,6 @@ Validation (2026-10-27): all seven uploaded assets fetched successfully in the r
 
 Full `lune run check` passed: 556 tests and visual audit clean.
 
-Hat-free follow-up (2026-10-27): rebuilt and played the isolated pilot. All six remaining asset loads and Visual.Preload succeeded. Apply/Restore, original hat/hair/face accessory identity, head/face, joints and part properties passed. Front screenshot showed clean/worn clothes and torso gear with no generated hats. The existing wrong-type asset warning remains. See HANDOFF.md for the final full-check result.
+Hat-free follow-up (2026-10-27): rebuilt and played the isolated pilot. All six remaining asset loads and Visual.Preload succeeded. Apply/Restore, original hat/hair/face accessory identity, head/face, joints and part properties passed. Front screenshot showed clean/worn clothes and torso gear without hats. The existing wrong-type asset warning remains.
 
 Remaining release acceptance: torso gear fit during running/crouching/seated poses and arm movement, followed by multiplayer checks. Hats are excluded. Source before/after renders are retained above; Blender previews do not replace these engine checks.

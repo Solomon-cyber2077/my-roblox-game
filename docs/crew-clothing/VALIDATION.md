@@ -15,7 +15,7 @@ Implementation spans all six design steps, but the feature is **not release comp
 
 - Blender exports and renders succeeded. One accessory per recipe, 440–616 triangles against limits of three accessories / 1,500 triangles. Headless geometry evidence does not establish Roblox fit.
 - Studio start/console/screenshot/stop with feature gated: lobby loads, avatar intact, no new clothing errors. Existing warnings: unpublished DataStores/telemetry and wrong-type sound asset 203785492.
-- Full check result is recorded in HANDOFF.md after the final run. Pure tests cover recipe rejection, migration, developer gate, free catalog entries, record thresholds/idempotence and wear resets. They do not execute Roblox content loading or rendering.
+- Run the full check with `lune run check`. Pure tests cover recipe rejection, migration, developer gate, free catalog entries, record thresholds/idempotence and wear resets. They do not execute Roblox content loading or rendering.
 
 ## HUMAN pending: asset upload and engine acceptance
 

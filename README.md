@@ -1,20 +1,17 @@
 # Last Train Out
 
-A co-op Roblox game for 1 to 4 players. The crew rides the last train across a dead country. At every stop
-they have a few minutes to strip the station for coal and parts while fog, collapsing floors and Hollows close
-in from the far edge, and anyone not aboard when the train pulls out is left behind. Ten generated stops, then
-the Terminus.
+One to four players ride the Relief out of Coldharbour Depot. At each stop, leave the train to look
+for coal, parts and valuables. Be aboard when the bell rings. If a Hollow grabs you, struggle free
+or have a crewmate pull you loose.
 
-Everything is built with [Rojo](https://rojo.space/): every model is made from primitives at runtime and every
-rule and number lives in this repository. The production blueprint (state machines, difficulty curves,
-monetization and the backlog) is the
-Last Train Out blueprint doc. The current design and implementation draft (prompts 0-10, gates, budget) is [docs/FINAL-DESIGN.md](docs/FINAL-DESIGN.md).
+[Stoat](docs/FINAL-DESIGN.md) describes the routes, stops and train systems. The project uses
+[Rojo](https://rojo.space/) to sync the repository with Roblox Studio.
 
 ## Folder layout
 
 | Folder | Shows up in Studio as | Holds |
 | --- | --- | --- |
-| `src/server` | ServerScriptService.Server | `Services/`: 19 services, booted in order by `init.server.luau`. `Builders/`: the train and its interior, stations and their dressing, Depot Hall and Hollows, built from primitives |
+| `src/server` | ServerScriptService.Server | `Services/`: services, booted in order by `init.server.luau`. `Builders/`: the train and its interior, stations and their dressing, Depot Hall and Hollows, built from primitives |
 | `src/client` | StarterPlayer.StarterPlayerScripts.Client | `Controllers/`: state mirror, camera and the train camera, movement, the crew's and the Hollows' animation, grabs, scenery, atmosphere, audio and effects. `Animation/`: the bodies as pure pose math (R6 crew, Hollows with IK). `Scenery/`: the chunked landscape (biomes, props, layers, set pieces, sinkholes), the sky and the stations' fog. `UI/`: HUD, modals and prompts |
 | `src/shared` | ReplicatedStorage.Shared | `Config/`: every tunable number. `Logic/`: pure game rules, unit-tested. `Net/`, `Types`, `Util/`, `Visual/` |
 | `tests` | Not synced | Lune specs for `src/shared` |
@@ -41,23 +38,15 @@ Last Train Out blueprint doc. The current design and implementation draft (promp
    ```
    lune run check
    ```
-5. Save a version:
-   ```
-   git add .
-   git commit -m "Describe what you changed"
-   git push
-   ```
+5. Review the changed files and commit the ones that belong to the change.
 
-## bot playtests
+## Playtest simulator
 
-Eight bot personas (kids, a veteran, a parent, a streamer, a lore hunter, a grinder) play whole runs on PC
-and mobile device profiles. They run headless on the game's own rules in `src/shared`, across this PC and
-the Zenbook. Each persona has its own skill, timing, greed, caution and patience. Each device has its own
-input lag, ping and screen awareness.
+The simulator runs crew and device profiles against the shared game rules. Use the results to
+check reproducible cases between playtests with people.
 
-Pieces: `.lune/playtest.luau` (runner),
-`.lune/lib/PlaytestSim.luau` (the play model), `.lune/lib/Personas.luau` and `.lune/playtest-report.luau`.
-These are simulated players: use them between human playtests, not instead of the last one.
+The runner is `.lune/playtest.luau`. The play model, profiles and reporting live in
+`.lune/lib/PlaytestSim.luau`, `.lune/lib/Personas.luau` and `.lune/playtest-report.luau`.
 
 ## Playing
 
@@ -87,7 +76,7 @@ blood red.
 | `lune run preview <biome> <out.json> [seed] [odometer]` | Exports a stretch of the journey (train, landscape, set pieces, and the sky the client would draw) as JSON, for viewing outside Roblox. `--hour=26` sets the time of night, `--dread=0.6` a Hollow's nearness, `--omen=Blink@0.35` an omen part-way through, `--flash=1` lightning. `--ride=12 --fps=24` exports twelve seconds at cruise with a sky frame per 1/24 s (`--hours=19.5:22` sweeps the hour, `--omen=Blink@3,Eye@9` starts omens at those seconds). `Gallery` as the biome lays every prop in a row |
 | `node tools/preview/render.mjs <out.json> <out.png>` | Draws a preview export with three.js in headless Chromium (`npm install` in `tools/preview` once). `--cam=ahead` (or `station`, `far`, `wide`, `behind`, or `x,y,z:x,y,z`), `--video=12` renders a ride to MP4 with ffmpeg. An approximation of Roblox's lighting for judging mood and layout, not a pixel match |
 | `lune run test` | The unit tests only. `lune run test Ledger` runs the specs whose file name contains `Ledger` |
-| `lune run report` | Prints the difficulty and hazard tables the blueprint quotes |
+| `lune run report` | Prints the difficulty and hazard tables |
 
 ## Studio developer console
 
