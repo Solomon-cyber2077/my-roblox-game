@@ -218,6 +218,7 @@ function Overlay.mount(gui: ScreenGui)
 
 	slate = Ui.new("CanvasGroup", {
 		Name = "Slate",
+		ZIndex = 61, -- above the run ticket
 		Size = UDim2.fromOffset(280, 36),
 		Position = SLATE_HIDDEN,
 		AnchorPoint = Vector2.new(0.5, 0),
