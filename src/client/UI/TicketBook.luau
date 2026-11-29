@@ -25,6 +25,7 @@ local Stamp = require(script.Parent.Stamp)
 local Theme = require(script.Parent.Theme)
 local Ticket = require(script.Parent.Ticket)
 local Ui = require(script.Parent.Ui)
+local Net = require(script.Parent.Parent.Net)
 
 local TicketBook = {}
 
@@ -405,8 +406,12 @@ local function renderTabs()
 	for i, entry in TABS do
 		local style: Ui.ButtonStyle = if entry.id == current then "Paper" else "Secondary"
 		local button = Ui.button(entry.label, style, function()
+			local openedRecord = current ~= "Record" and entry.id == "Record"
 			current = entry.id
 			render()
+			if openedRecord then
+				Net.Fire("FeatureSeen", "ledger")
+			end
 		end, { Size = UDim2.fromOffset(180, 34), LayoutOrder = i, TextSize = 16 })
 		button.ZIndex = 34
 		button:SetAttribute("Inert", entry.id == current)
@@ -449,7 +454,13 @@ function TicketBook.mount(gui: ScreenGui)
 		ZIndex = 32,
 		Parent = modal.body,
 	})
-	modal.onOpen = render
+	modal.onOpen = function()
+		render()
+		Net.Fire("FeatureSeen", "ticket_book")
+		if current == "Record" then
+			Net.Fire("FeatureSeen", "ledger")
+		end
+	end
 	Registry.StateController.Observe("public", { "run", "log" }, function()
 		if modal:isOpen() and current == "Run" then
 			render()
