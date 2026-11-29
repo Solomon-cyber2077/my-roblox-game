@@ -41,5 +41,5 @@ return table.freeze({
 	NotRecalled = "CREW LOST",
 
 	-- a brass plaque on a lamp post at every station (Builders/StationDressing)
-	Plaque = "FOR THE HANDS WHO DID NOT RETURN",
+	Plaque = "KEPT LIT BY THOSE WHO WENT BEFORE", -- matches the baked plaque art (owner 11-28: the old line removed)
 })
