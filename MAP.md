@@ -6,21 +6,21 @@ Your own notes can go above or below the rbxmap block.
 _309 scripts. `~` = automatic description (add a header comment or .rbxmap/descriptions.json to replace it). Rebuilt by rbxmap; edit outside the markers._
 
 - ReplicatedFirst > LoadingScreen (LocalScript) — `src/first/LoadingScreen.client.luau` — The first thing a player sees: a plain dark screen, a moving bar and one tip, in place of Roblox's loader, until the state, character, camer…
-- ReplicatedStorage > Shared > Config > Audio (ModuleScript) — `src/shared/Config/Audio.luau` — Sound cues. Every id is from Roblox's licensed audio library (Pro Sound Effects and Roblox's own uploads), so they are cleared for use in an…
-- ReplicatedStorage > Shared > Config > AudioPriority (ModuleScript) — `src/shared/Config/AudioPriority.luau` — The mix's priority table (docs/FINAL-DESIGN.md Design step 7, Milestone 1 part). Data read by Controllers/AudioController.
+- ReplicatedStorage > Shared > Config > Audio (ModuleScript) — `src/shared/Config/Audio.luau` — Sound cues. Every id is from Roblox's licensed audio catalog (Pro Sound Effects and Roblox's own uploads), so they are cleared for use in an…
+- ReplicatedStorage > Shared > Config > AudioPriority (ModuleScript) — `src/shared/Config/AudioPriority.luau` — The mix's priority table. Data read by Controllers/AudioController.
 - ReplicatedStorage > Shared > Config > Buildings (ModuleScript) — `src/shared/Config/Buildings.luau` — Enterable buildings at the stops: a school, a cottage hospital, a railway hotel, a sorting office and the smaller places every station has (…
 - ReplicatedStorage > Shared > Config > Cosmetics (ModuleScript) — `src/shared/Config/Cosmetics.luau` — Cosmetic catalog. Every item is visual only; nothing here changes a number that affects play (monetization rule M1 in the production bluepri…
 - ReplicatedStorage > Shared > Config > CrewClothing (ModuleScript) — `src/shared/Config/CrewClothing.luau` — ~ functions: recipe
 - ReplicatedStorage > Shared > Config > Difficulty (ModuleScript) — `src/shared/Config/Difficulty.luau` — Difficulty curve constants. Each pair is { atD0, atD1 } and is interpolated linearly by the station difficulty D in [0, 1].
-- ReplicatedStorage > Shared > Config > Downed (ModuleScript) — `src/shared/Config/Downed.luau` — Downed (docs/direction/2026-10-29-downed-sol-final-pass.md, numbers from docs/direction/2026-10-30-downed-direction.md): when a lethal Hollo…
-- ReplicatedStorage > Shared > Config > Experiments (ModuleScript) — `src/shared/Config/Experiments.luau` — The experiments (docs/FINAL-DESIGN.md A.4 and Design step 10). Rules in Logic/Experiments.
+- ReplicatedStorage > Shared > Config > Downed (ModuleScript) — `src/shared/Config/Downed.luau` — Downed: when a lethal Hollo…
+- ReplicatedStorage > Shared > Config > Experiments (ModuleScript) — `src/shared/Config/Experiments.luau` — The experiments. Rules in Logic/Experiments.
 - ReplicatedStorage > Shared > Config > FaceKit (ModuleScript) — `src/shared/Config/FaceKit.luau` — Sculpted heads and hands for the kit figures (tools/faces/build.py; Builders/FaceKit wears them): four base heads (male/female, young/old),…
 - ReplicatedStorage > Shared > Config > Foley (ModuleScript) — `src/shared/Config/Foley.luau` — Foley numbers: the small sounds of a body moving and handling things, beside the footsteps (Tuning.Footsteps).
 - ReplicatedStorage > Shared > Config > Grabs (ModuleScript) — `src/shared/Config/Grabs.luau` — How each kind of Hollow holds its prey. A strike that lands seizes the target; the victim fights free by mashing the struggle key (Logic/Gra…
 - ReplicatedStorage > Shared > Config > HallProps (ModuleScript) — `src/shared/Config/HallProps.luau` — The Depot hall's lived-in props as Blender meshes (tools/hallwear/build.py: one mesh and one baked texture each), uploaded through Studio's…
 - ReplicatedStorage > Shared > Config > Haul (ModuleScript) — `src/shared/Config/Haul.luau` — Physical recovery feeds existing Crew Rank XP, never a spendable balance.
-- ReplicatedStorage > Shared > Config > Injury (ModuleScript) — `src/shared/Config/Injury.luau` — Recoverable arm loss (docs/direction/limb-loss-final-pass-2026-10-28.md).
-- ReplicatedStorage > Shared > Config > InteriorLight (ModuleScript) — `src/shared/Config/InteriorLight.luau` — The interior lighting lock (docs/FINAL-DESIGN.md Design step 6, B.3): one warm amber estate recipe for the Depot Hall and the train's interi…
+- ReplicatedStorage > Shared > Config > Injury (ModuleScript) — `src/shared/Config/Injury.luau` — Recoverable arm loss.
+- ReplicatedStorage > Shared > Config > InteriorLight (ModuleScript) — `src/shared/Config/InteriorLight.luau` — The interior lighting lock: one warm amber estate recipe for the Depot Hall and the train's interi…
 - ReplicatedStorage > Shared > Config > Items (ModuleScript) — `src/shared/Config/Items.luau` — Item definitions. `value` is the item's worth in coal-equivalent units and is only used to balance loot tables (see tests/Loot.spec.luau).
 - ReplicatedStorage > Shared > Config > Loot (ModuleScript) — `src/shared/Config/Loot.luau` — Containers, loot tables and zone scaling. Zone rule (design pillar 2): for any container kind, the expected value of a search is 1x near the…
 - ReplicatedStorage > Shared > Config > Mystery (ModuleScript) — `src/shared/Config/Mystery.luau` — The mystery ticket: a sealed line whose station is real but unnamed until the train arrives (Logic/Mystery).
@@ -30,21 +30,21 @@ _309 scripts. `~` = automatic description (add a header comment or .rbxmap/descr
 - ReplicatedStorage > Shared > Config > Outfits (ModuleScript) — `src/shared/Config/Outfits.luau` — Period dress for the people of the line (LORE.md section 6, 1884-1892), as data that Builders/OutfitKit turns into a figure.
 - ReplicatedStorage > Shared > Config > Paintings (ModuleScript) — `src/shared/Config/Paintings.luau` — The rendered oil paintings (Blender, `tools/paintings/`): image asset ids, 0 until uploaded.
 - ReplicatedStorage > Shared > Config > Passengers (ModuleScript) — `src/shared/Config/Passengers.luau` — The Depot's passive people: travellers and well-wishers who wait in the hall while the Hands come and go.
-- ReplicatedStorage > Shared > Config > Premise (ModuleScript) — `src/shared/Config/Premise.luau` — The premise in words (docs/FINAL-DESIGN.md B.3 Narrative, Design step 8; LORE.md section 0).
+- ReplicatedStorage > Shared > Config > Premise (ModuleScript) — `src/shared/Config/Premise.luau` — The premise in words.
 - ReplicatedStorage > Shared > Config > Progression (ModuleScript) — `src/shared/Config/Progression.luau` — Crew Rank curve and Line Mastery milestones. XP needed to reach rank L: XP(L) = round(120 * (L - 1) ^ 1.55), capped at rank 60.
 - ReplicatedStorage > Shared > Config > Settings (ModuleScript) — `src/shared/Config/Settings.luau` — Player preferences. Values are stable save keys, not translated UI labels.
 - ReplicatedStorage > Shared > Config > Signage (ModuleScript) — `src/shared/Config/Signage.luau` — The period signage remade as meshes (tools/signage): posters, bills, notices, plaques, chalk, framed texts and the stones that carry a lore…
 - ReplicatedStorage > Shared > Config > StationKit (ModuleScript) — `src/shared/Config/StationKit.luau` — The stations' Blender kit (tools/stationkit/build_kit.py -> assets/stationkit/StationKit.fbx, sizes and centres from StationKit.json).
 - ReplicatedStorage > Shared > Config > Stations (ModuleScript) — `src/shared/Config/Stations.luau` — Station archetypes. Lengths and depths are multiples of the 12-stud tile.
 - ReplicatedStorage > Shared > Config > Surfaces (ModuleScript) — `src/shared/Config/Surfaces.luau` — Surface treatments that let hazards and obstacles read inside the lantern pool on a dim screen (docs/visibility).
-- ReplicatedStorage > Shared > Config > Telemetry (ModuleScript) — `src/shared/Config/Telemetry.luau` — Telemetry vocabulary (docs/FINAL-DESIGN.md Design step 0).
+- ReplicatedStorage > Shared > Config > Telemetry (ModuleScript) — `src/shared/Config/Telemetry.luau` — Telemetry vocabulary.
 - ReplicatedStorage > Shared > Config > TimedEvents (ModuleScript) — `src/shared/Config/TimedEvents.luau` — Timed events at a stop (Logic/TimedEventSchedule plans them; the server's Events/TimedEventDirector runs them).
-- ReplicatedStorage > Shared > Config > TrainShell (ModuleScript) — `src/shared/Config/TrainShell.luau` — The train's Blender exterior, as uploaded (generated by tools/trainshell/gen_config.py from assets/train/asset_ids.json; do not edit by hand…
+- ReplicatedStorage > Shared > Config > TrainShell (ModuleScript) — `src/shared/Config/TrainShell.luau` — The train's Blender exterior, as uploaded (built by tools/trainshell/gen_config.py from assets/train/asset_ids.json; do not edit by hand…
 - ReplicatedStorage > Shared > Config > TreeCrowns (ModuleScript) — `src/shared/Config/TreeCrowns.luau` — Blender crowns for the station trees (tools/trees/build.py: one mesh each, no texture), uploaded under the owner's account.
 - ReplicatedStorage > Shared > Config > Tuning (ModuleScript) — `src/shared/Config/Tuning.luau` — Every gameplay constant that is not part of a curve lives here. Curves that scale with difficulty live in Config/Difficulty.
 - ReplicatedStorage > Shared > Config > Tutorial (ModuleScript) — `src/shared/Config/Tutorial.luau` — The tutorial: a player's first Runs runs (profile.tutorialRuns counts them; Logic/Tutorial).
 - ReplicatedStorage > Shared > Config > Upgrades (ModuleScript) — `src/shared/Config/Upgrades.luau` — Train upgrades bought with parts at the Workshop car. They last for one run.
-- ReplicatedStorage > Shared > Logic > Again (ModuleScript) — `src/shared/Logic/Again.luau` — AGAIN and DEPOT on the run card (docs/FINAL-DESIGN.md Design step 5). Pure: LobbyService keeps one card per ended run and asks this module.
+- ReplicatedStorage > Shared > Logic > Again (ModuleScript) — `src/shared/Logic/Again.luau` — AGAIN and DEPOT on the run card. Pure: LobbyService keeps one card per ended run and asks this module.
 - ReplicatedStorage > Shared > Logic > Breakdown (ModuleScript) — `src/shared/Logic/Breakdown.luau` — A breakdown (Difficulty.Breakdown): the hull drains to its floor (Difficulty.Hull.Floor) while the train runs.
 - ReplicatedStorage > Shared > Logic > BuildingGen (ModuleScript) — `src/shared/Logic/BuildingGen.luau` — Lays out and furnishes one enterable building (Config/Buildings).
 - ReplicatedStorage > Shared > Logic > CameraClearance (ModuleScript) — `src/shared/Logic/CameraClearance.luau` — Pure clearance rules for the lobby idle view.
@@ -58,20 +58,20 @@ _309 scripts. `~` = automatic description (add a header comment or .rbxmap/descr
 - ReplicatedStorage > Shared > Logic > CrewClothing (ModuleScript) — `src/shared/Logic/CrewClothing.luau` — ~ functions: finite, positiveInteger, available, canWear
 - ReplicatedStorage > Shared > Logic > CrewQueue (ModuleScript) — `src/shared/Logic/CrewQueue.luau` — The cross-server crew queue's protocol (Services/MatchmakingService; crew rule in Logic/Matchmaking).
 - ReplicatedStorage > Shared > Logic > DeathCause (ModuleScript) — `src/shared/Logic/DeathCause.luau` — Why a crew member went down. The server tags the character where the harm happens (`LastDamageSource` + `LastDamageAt`, cleared on every spa…
-- ReplicatedStorage > Shared > Logic > DepartureBell (ModuleScript) — `src/shared/Logic/DepartureBell.luau` — The departure bell (docs/FINAL-DESIGN.md Design step 4). Pure: RunDirector.ShortenStop counts the crew and asks this module.
+- ReplicatedStorage > Shared > Logic > DepartureBell (ModuleScript) — `src/shared/Logic/DepartureBell.luau` — The departure bell. Pure: RunDirector.ShortenStop counts the crew and asks this module.
 - ReplicatedStorage > Shared > Logic > DepartureSchedule (ModuleScript) — `src/shared/Logic/DepartureSchedule.luau` — When a stop's departure warnings fire. Pure: the client's DepartureClock feeds it run.station (dwell, startedAt, departAt) and the server cl…
 - ReplicatedStorage > Shared > Logic > DifficultyModel (ModuleScript) — `src/shared/Logic/DifficultyModel.luau` — Station difficulty and every hazard parameter derived from it.
-- ReplicatedStorage > Shared > Logic > Doors (ModuleScript) — `src/shared/Logic/Doors.luau` — Door-forcing (docs/FINAL-DESIGN.md Design step 2).
+- ReplicatedStorage > Shared > Logic > Doors (ModuleScript) — `src/shared/Logic/Doors.luau` — Door-forcing.
 - ReplicatedStorage > Shared > Logic > Downed (ModuleScript) — `src/shared/Logic/Downed.luau` — Downed rules (Config/Downed). Pure, so the server (when built) and the simulator (`lune run downed`, lib/LimbSim) run the same transitions.
 - ReplicatedStorage > Shared > Logic > Economy (ModuleScript) — `src/shared/Logic/Economy.luau` — End-of-run payout. Brass is the only soft currency and it only buys cosmetics.
-- ReplicatedStorage > Shared > Logic > Experiments (ModuleScript) — `src/shared/Logic/Experiments.luau` — Crew-randomized experiments (Config/Experiments, docs/FINAL-DESIGN.md A.4). Pure.
+- ReplicatedStorage > Shared > Logic > Experiments (ModuleScript) — `src/shared/Logic/Experiments.luau` — Crew-randomized experiments (Config/Experiments). Pure.
 - ReplicatedStorage > Shared > Logic > Foley (ModuleScript) — `src/shared/Logic/Foley.luau` — Which handling sound an item makes (Config/Audio). Pure, for the client's FxController.
 - ReplicatedStorage > Shared > Logic > Footsteps (ModuleScript) — `src/shared/Logic/Footsteps.luau` — Footsteps as pure rules: which surface a foot comes down on, how often a step falls at a speed, and which recording plays (Config/Audio Step…
 - ReplicatedStorage > Shared > Logic > Grab (ModuleScript) — `src/shared/Logic/Grab.luau` — The rules of a grab (Config/Grabs), pure so the server and the specs agree.
 - ReplicatedStorage > Shared > Logic > GrimeLevel (ModuleScript) — `src/shared/Logic/GrimeLevel.luau` — Pure cosmetic progression and per-spawn variation for Hollow decorations.
 - ReplicatedStorage > Shared > Logic > HazardSchedule (ModuleScript) — `src/shared/Logic/HazardSchedule.luau` — Deterministic hazard timeline for one station stop. t is seconds since the doors opened (dwell start).
 - ReplicatedStorage > Shared > Logic > HollowBudget (ModuleScript) — `src/shared/Logic/HollowBudget.luau` — How many Hollows one stop holds (Difficulty.Threat).
-- ReplicatedStorage > Shared > Logic > HollowMotion (ModuleScript) — `src/shared/Logic/HollowMotion.luau` — The Hollows' body language as numbers (docs/FINAL-DESIGN.md Design step 3).
+- ReplicatedStorage > Shared > Logic > HollowMotion (ModuleScript) — `src/shared/Logic/HollowMotion.luau` — The Hollows' body language as numbers.
 - ReplicatedStorage > Shared > Logic > HollowSpeed (ModuleScript) — `src/shared/Logic/HollowSpeed.luau` — One speed policy shared by live pursuit and the endpoint checks.
 - ReplicatedStorage > Shared > Logic > HullTier (ModuleScript) — `src/shared/Logic/HullTier.luau` — How damaged the hull is, for its effects (Controllers/HullController, Difficulty.Hull.Tiers): 0 sound 1 below Creak (75%): the train creaks,…
 - ReplicatedStorage > Shared > Logic > HuntedCue (ModuleScript) — `src/shared/Logic/HuntedCue.luau` — The hunted cue (Tuning.HuntedCue, UI/HuntedCue).
@@ -97,14 +97,14 @@ _309 scripts. `~` = automatic description (add a header comment or .rbxmap/descr
 - ReplicatedStorage > Shared > Logic > Omens (ModuleScript) — `src/shared/Logic/Omens.luau` — Omens and storms in the night sky, scheduled from the run seed and the server clock so every client sees the same bolt, the same blink and t…
 - ReplicatedStorage > Shared > Logic > Passenger (ModuleScript) — `src/shared/Logic/Passenger.luau` — What one of the Depot's passive people does next (Config/Passengers), as pure rules that Services/PassengerService acts on: walk to another…
 - ReplicatedStorage > Shared > Logic > Payroll (ModuleScript) — `src/shared/Logic/Payroll.luau` — ~ functions: hasCarrier, new, join, leave
-- ReplicatedStorage > Shared > Logic > RailingGrasp (ModuleScript) — `src/shared/Logic/RailingGrasp.luau` — The railing grasp's rules (docs/FINAL-DESIGN.md Design step 4).
+- ReplicatedStorage > Shared > Logic > RailingGrasp (ModuleScript) — `src/shared/Logic/RailingGrasp.luau` — The railing grasp's rules.
 - ReplicatedStorage > Shared > Logic > Rank (ModuleScript) — `src/shared/Logic/Rank.luau` — Crew Rank from lifetime XP: XP(L) = round(Scale * (L - 1) ^ Exponent), up to Max.
 - ReplicatedStorage > Shared > Logic > Rescue (ModuleScript) — `src/shared/Logic/Rescue.luau` — The bounded crew rescue (Config/Injury Rescue). Pure, so the server (Services/HollowService, the only judge) and the specs agree.
 - ReplicatedStorage > Shared > Logic > ResidentWalk (ModuleScript) — `src/shared/Logic/ResidentWalk.luau` — A resident's stroll (Config/Npcs `walk`): pure rules, run by NpcService.
 - ReplicatedStorage > Shared > Logic > Retry (ModuleScript) — `src/shared/Logic/Retry.luau` — Runs a call that may throw (a DataStore request) up to `tries` times, waiting baseDelay, 2 * baseDelay, 4 * baseDelay ... between attempts.
 - ReplicatedStorage > Shared > Logic > RouteGen (ModuleScript) — `src/shared/Logic/RouteGen.luau` — Junction options for each leg. Deterministic from the run seed, so every client can show the same cards before the server even sends them.
-- ReplicatedStorage > Shared > Logic > RouteModel (ModuleScript) — `src/shared/Logic/RouteModel.luau` — A run's length and Brass as the route model counts them (docs/FINAL-DESIGN.md B.4, Design step 10), from the shipped modules.
-- ReplicatedStorage > Shared > Logic > Routes (ModuleScript) — `src/shared/Logic/Routes.luau` — Route length (docs/FINAL-DESIGN.md Design step 10). Pure.
+- ReplicatedStorage > Shared > Logic > RouteModel (ModuleScript) — `src/shared/Logic/RouteModel.luau` — A run's length and Brass as the route model counts them, from the shipped modules.
+- ReplicatedStorage > Shared > Logic > Routes (ModuleScript) — `src/shared/Logic/Routes.luau` — Route length. Pure.
 - ReplicatedStorage > Shared > Logic > RunLog (ModuleScript) — `src/shared/Logic/RunLog.luau` — The run's ticket book as data. Pure: RunDirector builds an entry when the ballot closes (Cruise), reveals it at Arrival if it was sealed, re…
 - ReplicatedStorage > Shared > Logic > RunRules (ModuleScript) — `src/shared/Logic/RunRules.luau` — The run state machine as data and pure functions. RunDirector owns the clock and the side effects; this module owns the rules.
 - ReplicatedStorage > Shared > Logic > RunTicketModel (ModuleScript) — `src/shared/Logic/RunTicketModel.luau` — The end-of-run ticket's data: one hero line for how the run ended, this player's own cause (Logic/DeathCause), at most three supporting stat…
@@ -112,15 +112,15 @@ _309 scripts. `~` = automatic description (add a header comment or .rbxmap/descr
 - ReplicatedStorage > Shared > Logic > SaveLock (ModuleScript) — `src/shared/Logic/SaveLock.luau` — Whether a session may write a stored profile.
 - ReplicatedStorage > Shared > Logic > SeatStep (ModuleScript) — `src/shared/Logic/SeatStep.luau` — Walk-on seats (hall and train): a seat takes you only when you step up onto its cushion, not when you brush its side walking past (owner's p…
 - ReplicatedStorage > Shared > Logic > Settings (ModuleScript) — `src/shared/Logic/Settings.luau` — ~ functions: clamp, valid, read, autoGraphics
-- ReplicatedStorage > Shared > Logic > Sighting (ModuleScript) — `src/shared/Logic/Sighting.luau` — Stop 1's scripted sighting on a first run (docs/FINAL-DESIGN.md Design step 5; Config/Tutorial Sighting).
+- ReplicatedStorage > Shared > Logic > Sighting (ModuleScript) — `src/shared/Logic/Sighting.luau` — Stop 1's scripted sighting on a first run. See Config/Tutorial Sighting.
 - ReplicatedStorage > Shared > Logic > SkillCheck (ModuleScript) — `src/shared/Logic/SkillCheck.luau` — Breaking a Hollow's hold with skill checks (Config/Difficulty SkillCheck).
-- ReplicatedStorage > Shared > Logic > Stalk (ModuleScript) — `src/shared/Logic/Stalk.luau` — The Stalk state's rules (docs/FINAL-DESIGN.md Design step 2).
+- ReplicatedStorage > Shared > Logic > Stalk (ModuleScript) — `src/shared/Logic/Stalk.luau` — The Stalk state's rules.
 - ReplicatedStorage > Shared > Logic > StationReach (ModuleScript) — `src/shared/Logic/StationReach.luau` — How far the loot is from the train, on foot.
 - ReplicatedStorage > Shared > Logic > StopBank (ModuleScript) — `src/shared/Logic/StopBank.luau` — Stop rewards, banked once (launch hardening step 2).
 - ReplicatedStorage > Shared > Logic > TearFeedback (ModuleScript) — `src/shared/Logic/TearFeedback.luau` — The shape of the moment an arm comes away (Config/Injury Tear), as pure numbers so the client (Controllers/InjuryController, Controllers/Aud…
 - ReplicatedStorage > Shared > Logic > Telemetry (ModuleScript) — `src/shared/Logic/Telemetry.luau` — Telemetry rules (Config/Telemetry). Pure: Services/TelemetryService builds the calls, this module buckets the numbers, names the device and…
-- ReplicatedStorage > Shared > Logic > TelemetrySink (ModuleScript) — `src/shared/Logic/TelemetrySink.luau` — The durable playtest sink (Design step 0, Gate G1): every telemetry call is also kept as a record in a DataStore, one key per player per ser…
-- ReplicatedStorage > Shared > Logic > Tells (ModuleScript) — `src/shared/Logic/Tells.luau` — A stalking Hollow's tells on the local player's side (docs/FINAL-DESIGN.md Design step 2).
+- ReplicatedStorage > Shared > Logic > TelemetrySink (ModuleScript) — `src/shared/Logic/TelemetrySink.luau` — The durable playtest sink: every telemetry call is also kept as a record in a DataStore, one key per player per ser…
+- ReplicatedStorage > Shared > Logic > Tells (ModuleScript) — `src/shared/Logic/Tells.luau` — A stalking Hollow's tells on the local player's side.
 - ReplicatedStorage > Shared > Logic > Threat (ModuleScript) — `src/shared/Logic/Threat.luau` — How hard a stop leans on the crew, by its number in the run and the crew's tutorial tier (Config/Difficulty Threat and PostGrab, Config/Tuto…
 - ReplicatedStorage > Shared > Logic > Threshold (ModuleScript) — `src/shared/Logic/Threshold.luau` — The train's door threshold as one player feels it (Controllers/ThresholdController).
 - ReplicatedStorage > Shared > Logic > TicketModel (ModuleScript) — `src/shared/Logic/TicketModel.luau` — What a paper ticket says, as data. Pure: UI/Ticket draws it, the junction ballot (UI/RouteVote) and later the station board feed it.
@@ -184,7 +184,7 @@ _309 scripts. `~` = automatic description (add a header comment or .rbxmap/descr
 - ServerScriptService > Server > Services > CrewService (ModuleScript) — `src/server/Services/CrewService.luau` — The crew: who is on the run, where they are, and how they leave it.
 - ServerScriptService > Server > Services > DataService (ModuleScript) — `src/server/Services/DataService.luau` — Player profiles with session locking. A profile is loaded with UpdateAsync, which stamps a lock { job, time } and a session id that stays af…
 - ServerScriptService > Server > Services > DevService (ModuleScript) — `src/server/Services/DevService.luau` — Studio-only developer console. In a live server this service does nothing and the Dev remote does not exist.
-- ServerScriptService > Server > Services > GraspService (ModuleScript) — `src/server/Services/GraspService.luau` — The railing grasp (docs/FINAL-DESIGN.md Design step 4; rules in Logic/RailingGrasp).
+- ServerScriptService > Server > Services > GraspService (ModuleScript) — `src/server/Services/GraspService.luau` — The railing grasp.
 - ServerScriptService > Server > Services > HaulService (ModuleScript) — `src/server/Services/HaulService.luau` — ~ Uses Particles, Players, ProximityPrompt, RunService; functions: root, alive, distance, prompt
 - ServerScriptService > Server > Services > HazardDirector (ModuleScript) — `src/server/Services/HazardDirector.luau` — Runs one station's hazard timeline from Logic/HazardSchedule: collapse telegraphs, then slab collapses Hollow spawn attempts at the fog fron…
 - ServerScriptService > Server > Services > HollowService (ModuleScript) — `src/server/Services/HollowService.luau` — Hollows: what claws up out of the ground at the fog front, climbs over a station's edge from the dark beneath it, or sits slumped in an aban…
@@ -205,7 +205,7 @@ _309 scripts. `~` = automatic description (add a header comment or .rbxmap/descr
 - ServerScriptService > Server > Services > ShopService (ModuleScript) — `src/server/Services/ShopService.luau` — The Outfitter. Brass purchases and equipping go through Logic/Catalog checks.
 - ServerScriptService > Server > Services > StateService (ModuleScript) — `src/server/Services/StateService.luau` — The single authoritative copy of replicated game state.
 - ServerScriptService > Server > Services > StationService (ModuleScript) — `src/server/Services/StationService.luau` — The moving world. A station is one welded assembly riding a PrismaticConstraint along the track.
-- ServerScriptService > Server > Services > TelemetryService (ModuleScript) — `src/server/Services/TelemetryService.luau` — Telemetry (docs/FINAL-DESIGN.md Design step 0, A.4). The only caller of AnalyticsService.
+- ServerScriptService > Server > Services > TelemetryService (ModuleScript) — `src/server/Services/TelemetryService.luau` — Telemetry. The only caller of AnalyticsService.
 - ServerScriptService > Server > Services > TrainService (ModuleScript) — `src/server/Services/TrainService.luau` — The train: its shared stores (through Logic/Ledger), coal burn per leg, hull breaches, the workshop, the signal mast, doors, livery and its…
 - ServerScriptService > Server > Services > TutorialService (ModuleScript) — `src/server/Services/TutorialService.luau` — The tutorial's bookkeeping (Logic/Tutorial, Config/Tutorial).
 - ServerScriptService > Server > Services > WorldService (ModuleScript) — `src/server/Services/WorldService.luau` — World setup that must exist before anything else: collision groups and character loading policy.
@@ -213,8 +213,8 @@ _309 scripts. `~` = automatic description (add a header comment or .rbxmap/descr
 - StarterPlayer > StarterPlayerScripts > Client (LocalScript) — `src/client/init.client.luau` — Client bootstrap: controllers start in two passes (Init, then Start) in the order below, after the state mirror is wired, so every controlle…
 - StarterPlayer > StarterPlayerScripts > Client > Animation > CrewPoses (ModuleScript) — `src/client/Animation/CrewPoses.luau` — The crew's bodies in motion: blocky R6 characters animated procedurally, as pure CFrame math (CharacterAnimator plays it on every client).
 - StarterPlayer > StarterPlayerScripts > Client > Animation > HollowPoses (ModuleScript) — `src/client/Animation/HollowPoses.luau` — The Hollows' bodies in motion, as pure CFrame math (no services): HollowAnimator plays it on every client, and the audit poses rigs headless…
-- StarterPlayer > StarterPlayerScripts > Client > Camera > IdleClearance (ModuleScript) — `src/client/Camera/IdleClearance.luau` — Clearance for the lobby idle view (docs/direction/2026-10-23_lobby-idle-final.md, design step 3).
-- StarterPlayer > StarterPlayerScripts > Client > Camera > IdleOrbit (ModuleScript) — `src/client/Camera/IdleOrbit.luau` — The lobby idle view's slow turn (docs/direction/2026-10-23_lobby-idle-final.md, design step 4).
+- StarterPlayer > StarterPlayerScripts > Client > Camera > IdleClearance (ModuleScript) — `src/client/Camera/IdleClearance.luau` — Clearance for the lobby idle view.
+- StarterPlayer > StarterPlayerScripts > Client > Camera > IdleOrbit (ModuleScript) — `src/client/Camera/IdleOrbit.luau` — The lobby idle view's slow turn.
 - StarterPlayer > StarterPlayerScripts > Client > Camera > TrainFraming (ModuleScript) — `src/client/Camera/TrainFraming.luau` — Keep both the train and the moon in frame, including on narrow screens.
 - StarterPlayer > StarterPlayerScripts > Client > Controllers > AtmosphereController (ModuleScript) — `src/client/Controllers/AtmosphereController.luau` — Per-frame controller for time of day and weather: applies Sky.compose results to Lighting, Atmosphere and ClockTime, plus fog, rain and storms. Cannot override the lobby's brightness, exposure or ambient (those are in Scenery/Sky.luau).
 - StarterPlayer > StarterPlayerScripts > Client > Controllers > AudioController (ModuleScript) — `src/client/Controllers/AudioController.luau` — Plays cues from Config/Audio. One-shots are pooled per cue; spatial cues are parented to a throwaway attachment at the world position.
@@ -234,7 +234,7 @@ _309 scripts. `~` = automatic description (add a header comment or .rbxmap/descr
 - StarterPlayer > StarterPlayerScripts > Client > Controllers > HullController (ModuleScript) — `src/client/Controllers/HullController.luau` — The hull's effects as it fails (Logic/HullTier, Difficulty.Hull.Tiers), always on during a run: below 75% the train creaks now and then, and…
 - StarterPlayer > StarterPlayerScripts > Client > Controllers > InjuryController (ModuleScript) — `src/client/Controllers/InjuryController.luau` — Limb loss on the client (Config/Injury; the server's InjuryService and HollowService judge everything).
 - StarterPlayer > StarterPlayerScripts > Client > Controllers > LeakController (ModuleScript) — `src/client/Controllers/LeakController.luau` — The leak alert, with Broken Things Markers on (UI/BrokenThingMarkers.visible): a plate in the HUD's leak slot (UI/Hud: it yields to every mo…
-- StarterPlayer > StarterPlayerScripts > Client > Controllers > LobbyIdleController (ModuleScript) — `src/client/Controllers/LobbyIdleController.luau` — The Depot Hall idle view (docs/direction/2026-10-23_lobby-idle-final.md). Off unless Tuning.LobbyIdle.Enabled.
+- StarterPlayer > StarterPlayerScripts > Client > Controllers > LobbyIdleController (ModuleScript) — `src/client/Controllers/LobbyIdleController.luau` — The Depot Hall idle view. Off unless Tuning.LobbyIdle.Enabled.
 - StarterPlayer > StarterPlayerScripts > Client > Controllers > LobbyIdleInput (ModuleScript) — `src/client/Controllers/LobbyIdleInput.luau` — Input observation for the lobby-idle feature.
 - StarterPlayer > StarterPlayerScripts > Client > Controllers > LobbyShellController (ModuleScript) — `src/client/Controllers/LobbyShellController.luau` — Reusable Blender castings and small procedural surface maps.
 - StarterPlayer > StarterPlayerScripts > Client > Controllers > LobbyStorm (ModuleScript) — `src/client/Controllers/LobbyStorm.luau` — The storm outside the Depot Hall's back windows (the panes are tagged "StormWindow" by Builders/LobbyBuilder).
@@ -265,7 +265,7 @@ _309 scripts. `~` = automatic description (add a header comment or .rbxmap/descr
 - StarterPlayer > StarterPlayerScripts > Client > Scenery > Heavens (ModuleScript) — `src/client/Scenery/Heavens.luau` — The sky objects the engine does not draw for us: the moon, the glow of fires on the horizon, the TallOnes and the lightning.
 - StarterPlayer > StarterPlayerScripts > Client > Scenery > Land (ModuleScript) — `src/client/Scenery/Land.luau` — The landscape's chunk layers. Each layer tiles land x in fixed-length chunks and keeps the chunks inside its window (world x, relative to th…
 - StarterPlayer > StarterPlayerScripts > Client > Scenery > Life (ModuleScript) — `src/client/Scenery/Life.luau` — Life over the landscape: flocks of crows wheeling above the fields.
-- StarterPlayer > StarterPlayerScripts > Client > Scenery > Props (ModuleScript) — `src/client/Scenery/Props.luau` — The landscape's prop library, built from primitives through Visual/Kit.
+- StarterPlayer > StarterPlayerScripts > Client > Scenery > Props (ModuleScript) — `src/client/Scenery/Props.luau` — The landscape's set of props, built from primitives through Visual/Kit.
 - StarterPlayer > StarterPlayerScripts > Client > Scenery > Sky (ModuleScript) — `src/client/Scenery/Sky.luau` — Holds the fixed lobby brightness, exposure and ambient values (LOBBY table used by Sky.compose); global lobby lighting lives here. Make the lobby darker or brighter here. Also sky colors, moon and omens as data.
 - StarterPlayer > StarterPlayerScripts > Client > Scenery > StationFog (ModuleScript) — `src/client/Scenery/StationFog.luau` — The fog at a stop, drawn on the client from the front HazardSchedule computes (no network traffic).
 - StarterPlayer > StarterPlayerScripts > Client > Scenery > StationSnow (ModuleScript) — `src/client/Scenery/StationSnow.luau` — A thin sheet of snow over a docked station whose country has snow in it (a biome with snow-capped peaks: Mountain, Highland), client side on…
