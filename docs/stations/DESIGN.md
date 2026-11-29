@@ -118,7 +118,7 @@ else. **Edge:** marked like a station's.
 Station pieces are built from primitives through `Visual/Kit`, `StructureKit` and
 `StationDressing`; the Blender kit (lamp post, fence and rail pieces, crate, sign, wall and roof
 modules) is exported as FBX with a config of mesh ids that falls back to primitives while the ids
-are empty. Budgets per station are in HANDOFF.md.
+are empty. Run `lune run audit` to check station budgets.
 
 ## Sources
 - Kyneton station, goods shed and water tower (Victorian Heritage Database): https://vhd.heritagecouncil.vic.gov.au/places/635/download-report
