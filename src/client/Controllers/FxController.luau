@@ -323,9 +323,19 @@ local function onFx(kind: string, data: { [string]: any }?)
 		local def = Cosmetics.ById[d.id or ""]
 		Overlay.alert(`ADDED: {string.upper(def and def.name or "ITEM")}`, Theme.Color.brassLight, 2)
 		audio("Purchase")
+	elseif kind == "RunSummary" and d.milestones then
+		local State = Registry.StateController
+		local runId = State.Get({ "run", "runId" })
+		for index, name in d.milestones do
+			if index > 1 then
+				task.wait(3.25)
+				if State.Get({ "run", "runId" }) ~= runId or State.Get({ "run", "phase" }) ~= "RunEnd" then
+					break
+				end
+			end
+			Overlay.slate(name)
+		end
 	end
-	-- "RunSummary" (brass, XP, rank-ups) is no longer shown at run end: the one end screen is the
-	-- run ticket (UI/RunCard).
 end
 
 local ALERT_KINDS: { [string]: Color3 } = {
