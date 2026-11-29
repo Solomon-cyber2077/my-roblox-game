@@ -298,14 +298,6 @@ local function positionTick()
 								member.clutchCounted = true
 								member.tally.clutchBoards += 1
 								NetService.FireAll("Fx", "Clutch", { userId = player.UserId })
-								NetService.FireAll(
-									"Notify",
-									"Crew",
-									`{player.DisplayName} made it with {string.format(
-										"%.1f",
-										math.max(remaining, 0)
-									)}s to spare!`
-								)
 							end
 						end
 						member.status = nextStatus
