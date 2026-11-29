@@ -61,6 +61,7 @@ type Lamp = {
 local lamps: { Lamp } = {}
 local failing: Lamp? = nil
 local guttering = false -- the failing lamp is in a fit right now (its sputter plays as one starts)
+local lampClockStartedAt = os.clock()
 local SOOT = Color3.fromRGB(26, 20, 14)
 
 -- On a phone (the Performance setting) only the lamps nearest the camera stay lit (Logic/LightBudget,
@@ -189,6 +190,7 @@ local function findLamps(model: Model)
 	table.clear(lamps)
 	table.clear(lampOf)
 	failing = nil
+	guttering = false
 	local yard: { Lamp } = {}
 	for _, d in model:GetDescendants() do
 		local lamp = addLamp(d)
@@ -207,12 +209,16 @@ local function findLamps(model: Model)
 	if lateAdded then
 		lateAdded:Disconnect()
 	end
-	-- a late lamp joins the breathing and the phone light budget; the failing lamp stays the scan's pick
+	-- Keep the scan's pick while it is streamed in. A late lamp can take over if none is present.
 	lateAdded = model.DescendantAdded:Connect(function(d: Instance)
 		addLight(d)
-		addLamp(d)
+		local lamp = addLamp(d)
 		if d.Parent then
-			addLamp(d.Parent)
+			lamp = addLamp(d.Parent) or lamp
+		end
+		if lamp and (failing == nil or not failing.glass:IsDescendantOf(model)) then
+			failing = lamp
+			guttering = false
 		end
 	end)
 end
@@ -343,7 +349,8 @@ function StationVisualsController.Start()
 	RunService.RenderStepped:Connect(function(dt: number)
 		local now = Session.now()
 		if station and station.Parent then
-			updateLamps(now)
+			-- Noise needs a small elapsed value to preserve changes between frames.
+			updateLamps(os.clock() - lampClockStartedAt)
 			budgetLights(os.clock())
 		end
 		-- telegraph pulses
