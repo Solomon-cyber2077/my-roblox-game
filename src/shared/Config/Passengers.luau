@@ -177,9 +177,9 @@ Passengers.People = table.freeze({
 			prop = "Reticule",
 		},
 		lines = {
-			"Oh... you're one of the Hands. My boy's a Hand. Was. Is. Red scarf, you'd know him.",
-			"I keep his supper warm. Silly, isn't it.",
-			"If you see that scarf out there... just tell me. Don't tell me anything else.",
+			"One of the Hands, my son, he works the line. I'm looking for him.",
+			"He wore a red scarf anyone would recognise.",
+			"If you happen to see the scarf, would you tell me?",
 		},
 	},
 	{
