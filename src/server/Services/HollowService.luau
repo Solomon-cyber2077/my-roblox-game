@@ -222,6 +222,12 @@ local rescueTick: (hollow: any) -> ()
 local finishHold: (hollow: any) -> ()
 local sightParams = RaycastParams.new()
 sightParams.FilterType = Enum.RaycastFilterType.Exclude
+-- a Hollow's eyes: the same rays, cast in their own collision group, which alone also stops at sight-only
+-- cover (overgrowth players walk through: Tuning.SightCover, Builders/VillageDress). The floor, room and
+-- reach checks keep sightParams, so a Hollow never stands on a hedge or is held off by one.
+local eyeParams = RaycastParams.new()
+eyeParams.FilterType = Enum.RaycastFilterType.Exclude
+eyeParams.CollisionGroup = Tuning.SightCover.Eyes
 local roomParams = OverlapParams.new()
 roomParams.FilterType = Enum.RaycastFilterType.Exclude
 roomParams.RespectCanCollide = true
@@ -270,11 +276,20 @@ local function refreshSightFilter()
 		end
 	end
 	sightParams.FilterDescendantsInstances = filter
+	eyeParams.FilterDescendantsInstances = filter
 	roomParams.FilterDescendantsInstances = filter
 end
 
--- True when nothing solid stands between the two points (walls, doors, crates).
+-- True when a Hollow at `from` can see `to`: nothing solid between and no sight-only cover either
+-- (walls, doors, crates, a hedge).
 local function clearBetween(from: Vector3, to: Vector3): boolean
+	local origin = from + Vector3.new(0, 1.5, 0)
+	return Workspace:Raycast(origin, (to + Vector3.new(0, 1, 0)) - origin, eyeParams) == nil
+end
+
+-- True when nothing solid stands between the two points: whether a strike can land. A hedge does not
+-- stop an arm.
+local function reachBetween(from: Vector3, to: Vector3): boolean
 	local origin = from + Vector3.new(0, 1.5, 0)
 	return Workspace:Raycast(origin, (to + Vector3.new(0, 1, 0)) - origin, sightParams) == nil
 end
@@ -1255,7 +1270,7 @@ local function resolveStrike(hollow: Hollow)
 	if flat.Magnitude > H.StopShort + 1 and hollow.root.CFrame.LookVector:Dot(flat.Unit) < 0.1 then
 		return miss()
 	end
-	if not clearBetween(hollow.root.Position, root.Position) then
+	if not reachBetween(hollow.root.Position, root.Position) then
 		return miss()
 	end
 	if not seize(hollow, target) then
@@ -1393,6 +1408,61 @@ local function shadowPoint(hollow: Hollow, preyAt: Vector3): Vector3?
 				local distance = (point - hollow.root.Position).Magnitude
 				if distance < bestDistance then
 					best, bestDistance = point, distance
+				end
+			end
+		end
+	end
+	return best
+end
+
+-- A remade stop (Tuning.StationRemake): cover all round, so the stalk is more patient and waits at cover.
+local function remadeStop(): boolean
+	local cfg = Tuning.StationRemake
+	if not (cfg.Enabled and cfg.Parts.Grounds) then
+		return false
+	end
+	local plan = StationService.Plan()
+	return plan ~= nil and cfg.Archetypes[plan.archetype] == true
+end
+
+-- The corners of the remade stop's sight-only cover (Tuning.SightCover: thickets, hedges, the grounds'
+-- sheds, walls and trunks): a stalker waits at the edge of one, in the band, out of the lamps, where it
+-- still sees its prey, before it tries open ground.
+local LURK = { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }
+local function lurkPoint(hollow: Hollow, preyAt: Vector3): Vector3?
+	local near, far = Stalk.band()
+	local best: Vector3? = nil
+	local bestDistance = math.huge
+	for _, box in CollectionService:GetTagged(Tuning.SightCover.Group) do
+		if box:IsA("BasePart") then
+			local size = box.Size
+			local reach = math.max(size.X, size.Z) / 2 + 1.5
+			local d = flat(box.Position - preyAt).Magnitude
+			if d >= near - reach and d <= far + reach then
+				for _, c in LURK do
+					local q = (box.CFrame * CFrame.new(
+						c[1] * (size.X / 2 + 1.5),
+						0,
+						c[2] * (size.Z / 2 + 1.5)
+					)).Position
+					local qd = flat(q - preyAt).Magnitude
+					if qd >= near and qd <= far then
+						local ground =
+							Workspace:Raycast(q + Vector3.yAxis * 10, -Vector3.yAxis * 30, sightParams)
+						if
+							ground
+							and ground.Normal.Y > 0.6
+							and math.abs(ground.Position.Y - preyAt.Y) < 8
+						then
+							local point = ground.Position
+							if not inLampPool(point) and clearBetween(point, preyAt) then
+								local distance = (point - hollow.root.Position).Magnitude
+								if distance < bestDistance then
+									best, bestDistance = point, distance
+								end
+							end
+						end
+					end
 				end
 			end
 		end
@@ -1830,7 +1900,8 @@ local function think(hollow: Hollow)
 		end
 
 		-- Prowl -> Stalk, or straight to Hunt (Logic/Stalk)
-		local settings = Stalk.settings((params :: Types.HazardParams).difficulty)
+		local remade = remadeStop()
+		local settings = Stalk.settings((params :: Types.HazardParams).difficulty, remade)
 		if hollow.state ~= "Stalk" and hollow.state ~= "Hunt" then
 			local stalker = hollow.model:GetAttribute("StalkWanderer") == true
 			-- the giant Brute never stalks: watching it does nothing (B8)
@@ -1907,8 +1978,14 @@ local function think(hollow: Hollow)
 				if clock - run.searchAt >= Tuning.Stalk.ShadowRetry then
 					run.searchAt = clock
 					local point = run.point
-					if point == nil or not Stalk.inBand((point - bestRoot.Position).Magnitude) then
-						run.point = shadowPoint(hollow, bestRoot.Position)
+					-- on a remade stop, prey that slipped behind cover is looked for again from a new corner
+					if
+						point == nil
+						or not Stalk.inBand((point - bestRoot.Position).Magnitude)
+						or (remade and not bestVisible)
+					then
+						run.point = (if remade then lurkPoint(hollow, bestRoot.Position) else nil)
+							or shadowPoint(hollow, bestRoot.Position)
 					end
 				end
 				local point = run.point

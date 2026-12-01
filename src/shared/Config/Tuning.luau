@@ -921,6 +921,126 @@ local Tuning = {
 		(RadiusMin..RadiusMax); the ambient floors scale with it.
 	]]
 	-- A stop on a phone (the Performance setting): small decor left out, lit lamps capped near the camera.
+	-- The station remake (B12, Jan 1 build): dead villages dressed in the Blender village kit
+	-- (Config/VillageKit, Builders/VillageDress, Logic/VillageGround) over the layout as it is. Nothing
+	-- players touch moves; off, the stops are exactly as before.
+	StationRemake = {
+		Enabled = true,
+		-- which parts of the remake are on. The test release opens with the trees and the cover; the
+		-- buildings, the yard (surfaces, weeds, canopy trim) and the stalking grounds follow later.
+		Parts = {
+			Trees = true, -- the layout's trees drawn as the kit's dead and dying ones
+			Cover = true, -- hedges, thickets and saplings, with their sight-only boxes
+			Grounds = false, -- the stalking grounds (ruins, well yards, copses, wall and fence runs) and the patient stalk
+			Buildings = false, -- the kit over every building (windows, roofs, chimneys, landmarks)
+			Yard = false, -- yard surfaces, seam plates, verge weeds and the canopy's valance
+		} :: { [string]: boolean },
+		-- the stops remade so far: all eleven since step 5 (the Halt in full; the others' landmark buildings
+		-- still to get pieces of their own)
+		Archetypes = {
+			Halt = true,
+			CoalYard = true,
+			EmergencyVillage = true,
+			Infirmary = true,
+			Market = true,
+			Minehead = true,
+			PostTown = true,
+			RailwayHotel = true,
+			Schoolhouse = true,
+			SignalWorks = true,
+			Viaduct = true,
+		} :: { [string]: boolean },
+		MudSeeds = 0.05, -- chance a grass tile is a wet hollow (its neighbours go to mud with it)
+		WeedSpacing = 5, -- studs between weed clumps along a path's edge or a wall's foot
+		WallWeeds = 0.55, -- chance of a clump at each step along a wall's foot
+		WeedClear = 4, -- studs kept clear of every container's search spot
+		WeedCap = 160, -- clumps at most a stop (Quality only; Performance hides them)
+		IvyCorner = 0.4, -- the chance of ivy at each corner of a building (Quality only)
+		IvyFoot = 0.45, -- the chance of ivy along the foot of a front or back wall, for each 20 studs of it
+		-- the layout's trees, dressed as the kit's dead and dying ones (their trunks still collide as before)
+		Trees = {
+			Oak = { "OakDeadA", "OakDeadB", "OakStag" },
+			Poplar = { "PoplarDead" },
+			Elm = { "OakStag", "OakDeadA" },
+			Pine = { "PineDead", "PineDying" },
+			Birch = { "BirchDead" },
+			DeadTree = { "Snag", "Snag", "OakDeadB" },
+		} :: { [string]: { string } },
+		-- overgrowth players push through and Hollows cannot see through (Tuning.SightCover)
+		GardenHedge = 0.3, -- the chance of a hedge along each edge where rough grass meets a path or cobbles
+		HedgeCap = 12,
+		HedgeIn = 2.1, -- studs in from the grass tile's edge to the hedge's middle
+		Thickets = 0.25, -- the chance of a bramble thicket on each rough-grass tile
+		ThicketCap = 8,
+		Saplings = 0.8, -- the chance of saplings (one to three) on each rough-grass tile (Quality only)
+		SaplingCap = 16, -- was 40: the grounds' copses stand where the saplings did (Quality triangles for them)
+		CoverClear = 6, -- studs kept clear between cover and every search spot, door and loose item
+		PropClear = 5, -- studs kept clear between cover and any other prop's middle
+		-- the stalking grounds (owner 11-18, 11-21: "abundant rather than one tree here and another there"):
+		-- clusters of cover on the rough grass, placed so each yard tile has cover in the Stalker's band in as
+		-- many directions as the layout allows (Logic/VillageGround.grounds); sight boxes as the hedges'
+		Grounds = {
+			-- one per cluster, in a seeded order (36 a stop, about 150 to 175 pieces): copses most, ranges of
+			-- outbuildings, walls and fences gone over; the ruin and the well yard once each (landmarks). Fewer
+			-- entries thin the grounds out (the phone cost scales with the count)
+			Kinds = {
+				"Ruin",
+				"WellYard",
+				"Copse",
+				"WallRun",
+				"Copse",
+				"Range",
+				"Copse",
+				"FenceRun",
+				"Copse",
+				"WallRun",
+				"Copse",
+				"WallRun",
+				"Copse",
+				"Range",
+				"Copse",
+				"FenceRun",
+				"Copse",
+				"WallRun",
+				"Copse",
+				"WallRun",
+				"Copse",
+				"Range",
+				"Copse",
+				"FenceRun",
+				"Copse",
+				"WallRun",
+				"Copse",
+				"WallRun",
+				"Copse",
+				"Range",
+				"Copse",
+				"FenceRun",
+				"Copse",
+				"WallRun",
+				"Copse",
+				"WallRun",
+			},
+			Clear = 2, -- studs between one cluster's pieces and another's
+			WallClear = 4, -- studs between any piece and a building's walls
+			YardLamp = 14, -- studs: a yard gas lamp's pool (a ceiling lamp's is Tuning.Stalk.LampPool)
+			EdgeClear = 12, -- studs a cluster's middle keeps from the sinkhole edge's stops (it stays in view)
+			Sectors = 8, -- directions round a tile the cover is spread over
+		},
+		-- a more patient stalk while the stop is remade (Logic/Stalk.settings), D0 -> D1 as Difficulty.Stalk:
+		-- with cover all round, the Stalker waits and follows longer before it commits
+		Stalk = {
+			MinStalkSeconds = { 7, 3 }, -- was 4, 1.5
+			MaxStalkSeconds = { 20, 10 }, -- was 12, 6
+			BackTurnedSeconds = { 4, 1.8 }, -- was 2.5, 1
+		},
+	},
+	-- Sight-only cover (the station remake's hedges and thickets): non-colliding parts in their own
+	-- collision group, which every ray in the game passes through except a Hollow's eyes (HollowService).
+	SightCover = {
+		Group = "SightCover",
+		Eyes = "HollowEyes",
+	},
 	StationPhone = {
 		DetailUnder = 1, -- studs: plain, non-colliding station parts smaller than this become Detail
 		LightCap = 14, -- lit station lamps kept on, the nearest to the camera

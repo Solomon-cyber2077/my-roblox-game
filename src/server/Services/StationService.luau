@@ -25,6 +25,7 @@ local Types = require(Shared.Types)
 
 local StationBuilder = require(script.Parent.Parent.Builders.StationBuilder)
 local StationKit = require(script.Parent.Parent.Builders.StationKit)
+local VillageDress = require(script.Parent.Parent.Builders.VillageDress)
 
 type Mode = "Arriving" | "Docked" | "Departing"
 
@@ -109,6 +110,7 @@ function StationService.Init() end
 
 function StationService.Start()
 	task.spawn(StationKit.Preload) -- the Blender kit's meshes, for the stops to come
+	task.spawn(VillageDress.Preload) -- the station remake's kit (Tuning.StationRemake; off: loads nothing)
 	RunService.Heartbeat:Connect(step)
 end
 

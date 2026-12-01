@@ -78,11 +78,17 @@ function StationSnow.dress(model: Model, archetype: string, parent: Instance): n
 			local normal = part.CFrame:VectorToWorldSpace(Vector3.new(0, s.Z, -s.Y) / slope)
 			if s.X >= MIN_ROOF and slope >= MIN_ROOF and normal.Y > 0.3 then
 				local tilt = CFrame.Angles(-math.atan2(s.Y, s.Z), 0, 0)
+				-- a remade roof (Builders/VillageDress) has its slates over the wedge: the snow goes on
+				-- them, out to the verges
+				local over = part:GetAttribute("SnowLift")
+				local wide = part:GetAttribute("SnowWidth")
+				local lift = if typeof(over) == "number" then over else 0
+				local width = if typeof(wide) == "number" then wide else s.X
 				sheet(
 					parent,
 					part,
-					Vector3.new(s.X - 0.3, THICK, slope - 0.4),
-					part.CFrame * tilt * CFrame.new(0, LIFT + THICK / 2, 0)
+					Vector3.new(width - 0.3, THICK, slope - 0.4),
+					part.CFrame * tilt * CFrame.new(0, LIFT + lift + THICK / 2, 0)
 				)
 				count += 1
 			end
