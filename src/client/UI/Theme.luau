@@ -15,7 +15,7 @@ local Theme = {}
 Theme.Color = table.freeze({
 	-- dark material
 	steel = Color3.fromRGB(44, 25, 19), -- warm worn leather beneath panel art
-	steelLight = Color3.fromRGB(38, 34, 32), -- raised iron, warm in the lamp
+	steelLight = Color3.fromRGB(60, 36, 25), -- raised walnut in the lamp (was a flat charcoal grey: owner, 12-01, chips, held slot, chest rows)
 	steelLine = Color3.fromRGB(78, 64, 50), -- engraved rule (blackened brass)
 	leather = Color3.fromRGB(52, 16, 15), -- oxblood
 	lacquer = Color3.fromRGB(18, 44, 40), -- bottle green

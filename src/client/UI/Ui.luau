@@ -115,20 +115,55 @@ function Ui.pressInk(l: TextLabel, card: Color3)
 	end
 	lip.TextColor3 = card:Lerp(Color3.new(1, 1, 1), 0.4)
 	lip.TextTransparency = 0.55
+	lip.TextStrokeTransparency = 1
+	-- plain text only: a coloured <font> tag copied into the lip printed a dark second phrase under the
+	-- title, and a lip that kept its old size or face while the title scaled read as a clear overlap (owner, 12-01)
+	lip.RichText = false
 	lip.ZIndex = l.ZIndex - 1
 	local function follow()
-		lip.Text = l.Text
+		lip.Text = l.ContentText
 		lip.TextSize = l.TextSize
+		lip.TextScaled = l.TextScaled
+		lip.TextWrapped = l.TextWrapped
+		lip.TextTruncate = l.TextTruncate
+		lip.FontFace = l.FontFace
+		lip.TextXAlignment = l.TextXAlignment
+		lip.TextYAlignment = l.TextYAlignment
 		lip.Size = l.Size
 		lip.AnchorPoint = l.AnchorPoint
 		lip.Position = l.Position + UDim2.fromOffset(0, 1)
-		lip.Visible = l.Visible
+		lip.Rotation = l.Rotation
+		lip.Visible = l.Visible and l.TextTransparency < 0.9
+		if lip.Parent ~= l.Parent then
+			lip.Parent = l.Parent
+		end
 	end
-	for _, prop in { "Text", "TextSize", "Size", "Position", "AnchorPoint", "Visible" } do
+	for _, prop in
+		{
+			"Text",
+			"ContentText",
+			"TextSize",
+			"TextScaled",
+			"TextWrapped",
+			"TextTruncate",
+			"FontFace",
+			"TextXAlignment",
+			"TextYAlignment",
+			"Size",
+			"Position",
+			"AnchorPoint",
+			"Rotation",
+			"Visible",
+			"TextTransparency",
+			"Parent",
+		}
+	do
 		l:GetPropertyChangedSignal(prop):Connect(follow)
 	end
+	l.Destroying:Connect(function()
+		lip:Destroy()
+	end)
 	follow()
-	lip.Parent = l.Parent
 end
 
 function Ui.stroke(color: Color3?, thickness: number?, transparency: number?): UIStroke

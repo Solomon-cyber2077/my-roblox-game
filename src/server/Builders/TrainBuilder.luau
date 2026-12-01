@@ -1095,6 +1095,19 @@ function TrainBuilder.build(origin: CFrame, parent: Instance?): Built
 		endWall(x1 - WALL_T / 2, frontGangway, -1)
 		roofOver(x0, x1)
 		ceiling(x0, x1)
+		if x0 == -90 then
+			-- the guard's van wears its own roof mesh with no clerestory inside it: a jump up through the
+			-- ceiling's opening put the head through that roof (owner, 12-01), so the opening is lidded
+			-- with an unseen board at the ceiling line
+			local lid = Kit.block(
+				model,
+				Vector3.new(x1 - x0 - 2 * WALL_T, 0.4, 2 * OPEN + 0.4),
+				at((x0 + x1) / 2, CEIL_BOTTOM + 0.2, 0),
+				C.ceiling,
+				{ material = Enum.Material.SmoothPlastic, transparency = 1, shadow = false }
+			)
+			lid.Name = "VanCeilingLid"
+		end
 		racks(x0, x1, lining.bareSide)
 		if lining.carpet then
 			-- a red runner down the aisle, its gilt borders woven a hair proud of the pile. It is

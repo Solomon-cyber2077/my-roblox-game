@@ -52,6 +52,19 @@ describe("TouchAction", function()
 		expect(TouchAction.release(s)).toBe("door")
 	end)
 
+	it("lets an urgent prompt keep the button and its hold", function()
+		local s = TouchAction.new()
+		local leak: any = entry("leak", 2)
+		leak.urgent = true
+		TouchAction.show(s, leak)
+		TouchAction.press(s, 10)
+		expect(TouchAction.show(s, entry("seat"))).toBe(nil) -- a seat in range does not cut the patch off
+		expect((TouchAction.target(s) :: any).id).toBe("leak")
+		expect(TouchAction.release(s)).toBe("leak")
+		TouchAction.hide(s, "leak")
+		expect((TouchAction.target(s) :: any).id).toBe("seat")
+	end)
+
 	it("keeps the label short enough for a phone", function()
 		expect(TouchAction.label("Search", "Crate")).toBe("SEARCH CRATE")
 		expect(TouchAction.label("Open", "")).toBe("OPEN")

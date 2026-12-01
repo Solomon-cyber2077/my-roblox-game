@@ -132,6 +132,8 @@ function ActionButton.mount(gui: ScreenGui)
 				action = prompt.ActionText,
 				object = prompt.ObjectText,
 				hold = prompt.HoldDuration,
+				urgent = prompt:GetAttribute("Action") == "Breach"
+					or prompt:GetAttribute("Action") == "Repair",
 			}))
 			refresh()
 			local hidden: RBXScriptConnection? = nil
@@ -150,19 +152,22 @@ function ActionButton.mount(gui: ScreenGui)
 		end
 	)
 
+	local pressing: InputObject? = nil
 	button.InputBegan:Connect(function(input)
-		if input.UserInputType ~= Enum.UserInputType.Touch then
+		if input.UserInputType ~= Enum.UserInputType.Touch or not TouchButtons.freshPress(input) then
 			return
 		end
+		pressing = input
 		local id = TouchAction.press(state, os.clock())
 		if id ~= nil then
 			(id :: ProximityPrompt):InputHoldBegin()
 		end
 	end)
 	button.InputEnded:Connect(function(input)
-		if input.UserInputType ~= Enum.UserInputType.Touch then
+		if input ~= pressing then
 			return
 		end
+		pressing = nil
 		endHold(TouchAction.release(state))
 	end)
 

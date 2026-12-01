@@ -750,7 +750,7 @@ function Hud.mount(gui: ScreenGui)
 				Name = "Tick",
 				Size = UDim2.new(0, 1, 1, 0),
 				Position = UDim2.fromScale(q / 4, 0),
-				BackgroundColor3 = Color3.fromRGB(58, 58, 64),
+				BackgroundColor3 = Theme.Color.steelLine,
 				BorderSizePixel = 0,
 				Parent = meter,
 			})
@@ -1405,6 +1405,18 @@ function Hud.mount(gui: ScreenGui)
 		end
 		return Enum.ContextActionResult.Pass
 	end, false, Enum.KeyCode.E)
+	-- touch: with a tool in hand, a tap on the world uses it, as E does on a keyboard (owner, 12-01: "the player
+	-- has to click that item on the hot bar to use it rather than the screen itself"). A drag to steer or look is
+	-- not a tap, and a tap on any button is the button's
+	UserInputService.TouchTapInWorld:Connect(function(_, processedByUI)
+		if processedByUI or not container.Visible or handSlot == nil then
+			return
+		end
+		local inv = State.GetPrivate({ "inventory" })
+		if inv and inv.items and Inventory.canUseHand(inv, handSlot, promptOnE()) then
+			Net.Fire("UseItem", handSlot)
+		end
+	end)
 	ContextActionService:BindAction("LTO_DropLast", function(_, inputState)
 		if inputState == Enum.UserInputState.Begin and container.Visible then
 			local inv = State.GetPrivate({ "inventory" })

@@ -31,6 +31,8 @@ local TouchCluster = {}
 
 TouchCluster.Size = 60
 TouchCluster.Gap = 12
+-- LOOK sits a little further from RUN than the other buttons: a thumb sliding off RUN to steer landed on it (owner, 12-01)
+TouchCluster.LookGap = 20
 TouchCluster.ActionWidth = 176
 
 function TouchCluster.jump(
@@ -51,7 +53,7 @@ end
 function TouchCluster.place(jump: Rect): Cluster
 	local s, g = TouchCluster.Size, TouchCluster.Gap
 	local run = { x = jump.x + jump.w - s, y = jump.y - g - s, w = s, h = s }
-	local look = { x = run.x - g - s, y = run.y, w = s, h = s }
+	local look = { x = run.x - TouchCluster.LookGap - s, y = run.y, w = s, h = s }
 	local ping = { x = look.x - g - s, y = run.y, w = s, h = s }
 	local action = {
 		x = jump.x - g - TouchCluster.ActionWidth,

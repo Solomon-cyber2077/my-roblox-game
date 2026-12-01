@@ -15,7 +15,7 @@ return {
 		Visibility = tostring(Tuning.Visibility.Default), -- studs, as a string like every save key
 		Ambience = "Full", -- the drone and ambience volume (AmbienceLevels)
 		Motion = "Full", -- Reduced holds the death witness view still (Controllers/DeathCamController)
-		Camera = "Locked", -- Locked: third person at Tuning.Camera.LockZoom, body faces the view; Free: zoom in and out
+		Camera = "Locked", -- Locked: third person within Tuning.Camera.LockZoomMin..LockZoomMax, body faces the view; Free: zoom to first person
 	},
 	-- the Ambience group's volume for each choice (AudioController); warnings, cues and footsteps
 	-- are not in it, so they stay at full

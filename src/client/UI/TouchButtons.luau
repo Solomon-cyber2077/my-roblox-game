@@ -13,6 +13,7 @@
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -59,6 +60,34 @@ function TouchButtons.apply()
 				UDim2.fromOffset(r.x - parent.AbsolutePosition.X, r.y - parent.AbsolutePosition.Y)
 		end
 	end
+end
+
+-- When each finger went down. A thumb already steering or turning the camera that slides across a button
+-- (or a world chip that walks under it) reaches that button's InputBegan too; only a touch that started there
+-- is a press (owner, 12-01: walking past the workbench while dragging opened it).
+local touchStarts: { [InputObject]: number } = {}
+UserInputService.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch and touchStarts[input] == nil then
+		touchStarts[input] = os.clock()
+	end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	touchStarts[input] = nil
+end)
+
+-- Whether this input, arriving at a button's InputBegan, is a fresh press rather than a drag passing over.
+-- Mouse and gamepad presses always are.
+function TouchButtons.freshPress(input: InputObject): boolean
+	if input.UserInputType ~= Enum.UserInputType.Touch then
+		return true
+	end
+	local started = touchStarts[input]
+	if started == nil then
+		-- the button heard it first, the same frame the finger went down
+		touchStarts[input] = os.clock()
+		return true
+	end
+	return os.clock() - started < 0.12
 end
 
 return TouchButtons
