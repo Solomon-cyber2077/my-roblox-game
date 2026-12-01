@@ -9,7 +9,7 @@
 	the humanoid as subject, zoom clamped to Tuning.Camera and a close start,
 	so a camera left Scriptable by anything (a test command, a plugin) can
 	never stick. With the Camera setting Locked (the default) the zoom is pinned at
-	Tuning.Camera.LockZoom: third person, no pinch or wheel zoom, never first person, and the
+	Tuning.Camera.LockZoomMin..LockZoomMax: third person, pinch or wheel zoom within it, never first person, and the
 	body turns to face where the camera looks (AutoRotate off while it does), as in Evade.
 	The facing pauses, holding the body still, through a LOOK glance, a Hollow's grip, the
 	train camera, spectating, a seat and the lobby idle orbit; it hands AutoRotate back when
@@ -67,12 +67,12 @@ local function ownHumanoid(): Humanoid?
 	return character and character:FindFirstChildOfClass("Humanoid")
 end
 
--- The zoom range the Camera setting allows: one distance when Locked, else MinZoom..MaxZoom.
+-- The zoom range the Camera setting allows: LockZoomMin..LockZoomMax (third person) when Locked, else MinZoom..MaxZoom.
 local function zoomRange(): (number, number)
 	if Players.LocalPlayer:GetAttribute("Camera") == "Free" then
 		return CAM.MinZoom, CAM.MaxZoom
 	end
-	return CAM.LockZoom, CAM.LockZoom
+	return CAM.LockZoomMin, CAM.LockZoomMax
 end
 
 local function applyZoom()

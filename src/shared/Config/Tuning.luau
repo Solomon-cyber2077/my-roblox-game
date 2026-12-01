@@ -420,7 +420,11 @@ local Tuning = {
 		MinZoom = 0.5, -- first person
 		MaxZoom = 30,
 		StartZoom = 11, -- close third person on every spawn
-		LockZoom = 10, -- the Camera setting's Locked distance (both PC and touch): no zoom, no first person
+		LockZoom = 10, -- the Camera setting's Locked resting distance (both PC and touch); never first person
+		-- Locked still zooms, between these (owner, 12-01: "while in third person locked, players should be able to
+		-- zoom in and out"): close enough to read the shoulder, never into first person
+		LockZoomMin = 5,
+		LockZoomMax = 18,
 		StartPitch = 12, -- degrees the view looks down on a spawn, set behind the body so play starts facing forward
 		FaceTurnRate = 18, -- Locked: how fast the body turns to the view (gap closes by 1 - e^(-rate*dt))
 		SwayRoll = 0.35, -- degrees of roll at cruise while aboard

@@ -4,7 +4,9 @@
 	ProximityPromptService shows for touch and the thumb's presses, and does what it returns.
 
 	One button, labelled for the one prompt in range: the most recently shown one that is still shown
-	(the engine's own choice, one prompt per input at a time). A tap triggers a prompt with no hold; a
+	(the engine's own choice, one prompt per input at a time), except that an urgent prompt (a steam leak,
+	a breakdown repair) outranks the rest: a seat or a pickup shown beside a leak took the button from it
+	and cut its patch off mid-hold (owner, 12-01). A tap triggers a prompt with no hold; a
 	prompt whose server rule needs a hold (HoldDuration > 0) is held for that long. The hold is cancelled
 	when its prompt goes (out of range, used up, destroyed) or another takes its place. Keyboard E and
 	gamepad X keep driving the same prompts, so every input meets the same server checks.
@@ -18,7 +20,7 @@
 	  label(action, object)  the button's words, upper case, kept short for a phone
 ]]
 
-export type Entry = { id: any, action: string, object: string, hold: number }
+export type Entry = { id: any, action: string, object: string, hold: number, urgent: boolean? }
 export type State = { shown: { Entry }, holding: any?, holdStartedAt: number? }
 
 local MAX_LABEL = 18 -- characters; past this the object name is dropped
@@ -39,6 +41,11 @@ local function indexOf(state: State, id: any): number?
 end
 
 function TouchAction.target(state: State): Entry?
+	for i = #state.shown, 1, -1 do
+		if state.shown[i].urgent then
+			return state.shown[i]
+		end
+	end
 	return state.shown[#state.shown]
 end
 

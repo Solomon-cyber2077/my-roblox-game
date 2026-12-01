@@ -28,6 +28,7 @@ local zoneFrame: Frame
 local greatFrame: Frame
 local hitFlash: Frame -- a hit: the zone's place flashes bone-white (the zone itself is cleared at once)
 local hitMark: Frame -- and the marker jolts up where it struck
+local barRim: UIStroke -- the bar's rim: lights up on every verdict so a hit reads at a glance (owner, 12-01)
 local title: TextLabel
 local keyLabel: TextLabel
 local keyScale: UIScale
@@ -135,7 +136,8 @@ function Struggle.mount(gui: ScreenGui, press: () -> ())
 		Parent = root,
 	})
 	Ui.corner(5).Parent = bar
-	Ui.stroke(INK, 1, 0.3).Parent = bar
+	barRim = Ui.stroke(INK, 1, 0.3)
+	barRim.Parent = bar
 	zoneFrame = Ui.new("Frame", {
 		Name = "Zone",
 		BackgroundColor3 = ZONE,
@@ -352,7 +354,7 @@ function Struggle.hit(great: boolean)
 	hitFlash.Position = zoneFrame.Position
 	hitFlash.Size = zoneFrame.Size
 	hitFlash.BackgroundTransparency = if great then 0 else 0.15
-	Ui.tween(hitFlash, { BackgroundTransparency = 1 }, TweenInfo.new(0.25, Enum.EasingStyle.Quad))
+	Ui.tween(hitFlash, { BackgroundTransparency = 1 }, TweenInfo.new(0.45, Enum.EasingStyle.Quad))
 	local x = needle.Position.X.Offset
 	hitMark.Position = UDim2.fromOffset(x, -9)
 	hitMark.Size = UDim2.new(0, 5, 1, 14)
@@ -372,9 +374,19 @@ end
 
 -- A check's verdict flashes where the grip's name was.
 function Struggle.result(result: string)
-	verdictUntil = os.clock() + 0.6
-	verdict.Text = string.upper(result)
+	verdictUntil = os.clock() + 0.9
+	-- the whole bar's rim lights: bone-gold for a hit, red for a miss, then settles back
+	local hit = result ~= "Miss"
+	barRim.Color = if hit then GREAT else Theme.Color.signal
+	barRim.Thickness = if result == "Great" then 4 else 3
+	barRim.Transparency = 0
+	Ui.tween(
+		barRim,
+		{ Color = INK, Thickness = 1, Transparency = 0.3 },
+		TweenInfo.new(0.6, Enum.EasingStyle.Quad)
+	)
 	title.TextTransparency = 1
+	verdict.Text = string.upper(result)
 	verdict.TextColor3 = if result == "Great"
 		then Theme.Color.go
 		elseif result == "Good" then GREAT

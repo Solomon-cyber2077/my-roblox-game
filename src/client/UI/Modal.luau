@@ -55,8 +55,10 @@ function Modal.new(gui: ScreenGui, titleText: string, size: Vector2): Modal
 	if backdrop == nil then
 		backdrop = Ui.new("TextButton", {
 			Name = "Backdrop",
-			Size = UDim2.new(1, 0, 1, 80),
-			Position = UDim2.fromOffset(0, -60),
+			-- well past every edge: the HUD's UIScale (about 0.7 on a phone) shrinks a screen-sized frame toward
+			-- the top left, which left the dim over only part of the screen (owner, 12-01)
+			Size = UDim2.fromScale(4, 4),
+			Position = UDim2.fromScale(-1, -1),
 			BackgroundColor3 = Color3.new(0.05, 0.015, 0.015), -- the carriage after dark, moon-red at the edges
 			BackgroundTransparency = 0.25,
 			Text = "",

@@ -13,6 +13,7 @@ local TweenService = game:GetService("TweenService")
 
 local Registry = require(script.Parent.Parent.Registry)
 local Theme = require(script.Parent.Theme)
+local TouchButtons = require(script.Parent.TouchButtons)
 local Ui = require(script.Parent.Ui)
 
 local Prompts = {}
@@ -36,19 +37,21 @@ local function wireTaps(chip: TextButton, prompt: ProximityPrompt, inputType: En
 	if not (tappable(prompt, inputType) and prompt.ClickablePrompt) then
 		return
 	end
+	local pressing: InputObject? = nil
 	chip.InputBegan:Connect(function(input)
 		if
-			input.UserInputType == Enum.UserInputType.Touch
-			or input.UserInputType == Enum.UserInputType.MouseButton1
+			(
+				input.UserInputType == Enum.UserInputType.Touch
+				or input.UserInputType == Enum.UserInputType.MouseButton1
+			) and TouchButtons.freshPress(input)
 		then
+			pressing = input
 			prompt:InputHoldBegin()
 		end
 	end)
 	chip.InputEnded:Connect(function(input)
-		if
-			input.UserInputType == Enum.UserInputType.Touch
-			or input.UserInputType == Enum.UserInputType.MouseButton1
-		then
+		if input == pressing then
+			pressing = nil
 			prompt:InputHoldEnd()
 		end
 	end)
