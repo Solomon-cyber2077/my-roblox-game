@@ -19,6 +19,8 @@ local Ledger = {}
 
 local modal: Modal.Modal
 
+local CLAIMED_FILL = Color3.fromRGB(73, 46, 22)
+
 local STAT_LABELS = {
 	{ key = "runs", label = "Runs" },
 	{ key = "victories", label = "Last stops reached" },
@@ -107,8 +109,8 @@ function Ledger.mount(gui: ScreenGui)
 			local value, goal = Milestones.progress(values, rank, milestone.id)
 			local row = Ui.new("Frame", {
 				Size = UDim2.new(1, -8, 0, 64),
-				BackgroundColor3 = if claimed then Theme.Color.steelLight else Theme.Color.steel,
-				BackgroundTransparency = 0.15,
+				BackgroundColor3 = if claimed then CLAIMED_FILL else Theme.Color.steel,
+				BackgroundTransparency = if claimed then 0 else 0.15,
 				LayoutOrder = i,
 				ZIndex = 32,
 				Parent = list,
@@ -118,7 +120,7 @@ function Ledger.mount(gui: ScreenGui)
 				Text = string.upper(milestone.name),
 				Font = Theme.Font.display,
 				TextSize = 17,
-				Color = if claimed then Theme.Color.go else Theme.Color.white,
+				Color = if claimed then Theme.Color.brassLight else Theme.Color.white,
 				Position = UDim2.fromOffset(12, 6),
 				Size = UDim2.new(1, -150, 0, 20),
 			})
@@ -136,7 +138,7 @@ function Ledger.mount(gui: ScreenGui)
 			local meter, setMeter = Ui.meter({
 				Size = UDim2.new(1, -160, 0, 6),
 				Position = UDim2.fromOffset(12, 48),
-				FillColor = if claimed then Theme.Color.go else Theme.Color.brass,
+				FillColor = if claimed then Theme.Color.brassLight else Theme.Color.brass,
 			})
 			meter.ZIndex = 33
 			meter.Parent = row
@@ -150,7 +152,7 @@ function Ledger.mount(gui: ScreenGui)
 					else `{Format.thousands(value)}/{Format.thousands(goal)}  ·  {rewardText}`,
 				Font = Theme.Font.bodyBold,
 				TextSize = 13,
-				Color = if claimed then Theme.Color.go else Theme.Color.brassLight,
+				Color = Theme.Color.brassLight,
 				Position = UDim2.new(1, -12, 0, 8),
 				AnchorPoint = Vector2.new(1, 0),
 				Size = UDim2.fromOffset(140, 48),
