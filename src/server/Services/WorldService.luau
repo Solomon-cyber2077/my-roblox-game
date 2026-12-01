@@ -45,6 +45,18 @@ local function setupCollisionGroups()
 	for _, pair in rules do
 		PhysicsService:CollisionGroupSetCollidable(pair[1], pair[2], false)
 	end
+	-- sight-only cover (the station remake's hedges and thickets): every ray and body passes through it
+	-- except a Hollow's eyes, which cast in their own group (HollowService)
+	local cover, eyes = Tuning.SightCover.Group, Tuning.SightCover.Eyes
+	for _, name in { cover, eyes } do
+		pcall(function()
+			PhysicsService:RegisterCollisionGroup(name)
+		end)
+	end
+	for _, name in { "Default", table.unpack(GROUPS) } do
+		PhysicsService:CollisionGroupSetCollidable(cover, name, false)
+	end
+	PhysicsService:CollisionGroupSetCollidable(cover, cover, false)
 end
 
 local function clearTemplate()

@@ -31,6 +31,7 @@ local RoomDecor = require(script.Parent.RoomDecor)
 local SignArt = require(script.Parent.SignArt)
 local StructureKit = require(script.Parent.StructureKit)
 local StationKit = require(script.Parent.StationKit)
+local VillageDress = require(script.Parent.VillageDress)
 
 type Plan = LayoutGen.Plan
 
@@ -423,6 +424,19 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 			)
 		end
 		attachTo(piece, building.slab)
+		-- the station remake (Tuning.StationRemake): the village kit over this building, welded to its slab
+		if VillageDress.enabled(plan.archetype, "Buildings") then
+			local base = slabParts[building.slab]
+			if base then
+				VillageDress.building(
+					building.plan,
+					piece,
+					L(building.x, 0, building.z),
+					base,
+					plan.seed + building.id * 7919
+				)
+			end
+		end
 	end
 
 	-- Containers ---------------------------------------------------------------------------------
@@ -493,6 +507,16 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 		})
 		StationKit.dress(prop.kind, piece, frame, prop.size) -- the Blender kit, once uploaded
 		attachTo(piece, prop.slab)
+		-- the station remake: a tree drawn as one of the village kit's, its trunk's collider kept
+		if VillageDress.enabled(plan.archetype, "Trees") and slabParts[prop.slab] then
+			VillageDress.tree(
+				prop.kind,
+				piece,
+				frame,
+				slabParts[prop.slab],
+				plan.seed + math.floor(prop.x * 31 + prop.z * 17)
+			)
+		end
 	end
 
 	-- The lit budget holds for every seed: moonlit panes go dark first, then working room
@@ -597,6 +621,11 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 		weld.Parent = plaque
 	end
 
+	-- the station remake's yard: surfaces and weeds (the switch off: nothing changes)
+	if VillageDress.enabled(plan.archetype) then
+		VillageDress.ground(plan, model, slabParts, L)
+	end
+
 	-- Small decor a phone may leave out (the Performance setting; Controllers/DetailController hides
 	-- Detail parts): plain and non-colliding, smaller than Tuning.StationPhone.DetailUnder on its longest
 	-- side, carrying nothing (no tags or attributes, no sign, light, emitter or decal on it)
@@ -631,7 +660,10 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 	-- Everything except Root moves with physics; Root holds the assembly when anchored.
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
-			part.CollisionGroup = if part.Name == "EdgeRail" then "EdgeRail" else "Station"
+			part.CollisionGroup = if part.Name == "EdgeRail"
+				then "EdgeRail"
+				elseif part.CollisionGroup == Tuning.SightCover.Group then part.CollisionGroup
+				else "Station"
 			part.Anchored = part == root
 		end
 	end

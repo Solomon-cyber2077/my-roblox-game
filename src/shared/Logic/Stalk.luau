@@ -62,11 +62,14 @@ local function blend(pair: { number }, d: number): number
 	return MathX.lerp(pair[1], pair[2], MathX.saturate(d))
 end
 
-function Stalk.settings(d: number): Settings
+-- `patient`: a remade stop (Tuning.StationRemake), where cover stands all round and the stalk waits longer
+-- before any timed commit (Tuning.StationRemake.Stalk); the commit range and the guard are unchanged.
+function Stalk.settings(d: number, patient: boolean?): Settings
+	local timing = if patient then Tuning.StationRemake.Stalk else C
 	return {
-		min = blend(C.MinStalkSeconds, d),
-		max = blend(C.MaxStalkSeconds, d),
-		backTurned = blend(C.BackTurnedSeconds, d),
+		min = blend(timing.MinStalkSeconds, d),
+		max = blend(timing.MaxStalkSeconds, d),
+		backTurned = blend(timing.BackTurnedSeconds, d),
 		commitRange = blend(C.CommitRange, d),
 		aloneRadius = blend(C.AloneRadius, d),
 	}

@@ -44,6 +44,10 @@ local SkyExport = require("./lib/SkyExport")
 
 local out = process.args[1] or "visibility.json"
 local seed = tonumber(process.args[2]) or 424242
+-- ALLCOLLIDE=1 also writes the unseen parts players and Hollows still collide with (collision checks)
+local ALLCOLLIDE = process.env.ALLCOLLIDE == "1"
+-- COVER=1 also writes the remake's sight-only cover boxes (Tuning.SightCover), drawn see-through red
+local COVER = process.env.COVER == "1"
 local CFrame = roblox.CFrame
 
 -- early, mid and late: three grade families (cold cyan, olive-grey, damp green-grey)
@@ -52,6 +56,10 @@ local STOPS = {
 	{ id = "Market", stop = 4, label = "mid" },
 	{ id = "Minehead", stop = 8, label = "late" },
 }
+-- STOP=<archetype> exports that one stop type alone (the station remake's per-type checks and renders)
+if process.env.STOP then
+	STOPS = { { id = process.env.STOP, stop = 4, label = process.env.STOP } }
+end
 -- floor radii the harness sweeps for the slider's range (the default included)
 local RADII = { 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 34, 38 }
 
@@ -112,6 +120,31 @@ StationKit.dress = function(kind: string, piece: any, at: any, length: number?):
 	return nil
 end
 
+-- Builders/VillageDress (the station remake, Tuning.StationRemake), recorded the same way when run with
+-- REMAKE=1: every piece counts as loaded, so the primitives it replaces go, and the renderer places the
+-- village kit's piece at each anchor (tools/stationkit/village_render.py)
+local VillageDress = load(Server.Builders.VillageDress)
+local VillageKit = load(Shared.Config.VillageKit)
+local village: { any } = {}
+if process.env.REMAKE == "1" then
+	VillageDress.force = true
+	VillageDress.has = function(_name: string): boolean
+		return true
+	end
+	VillageDress.place = function(name: string, _parent: any, anchor: any, scale: any, _base: any): any
+		local p, r = frame(anchor)
+		table.insert(village, {
+			piece = name,
+			p = p,
+			r = r,
+			scale = { round(scale.X), round(scale.Y), round(scale.Z) },
+			detail = VillageKit.Pieces[name].detail == true,
+			fallback = VillageKit.Pieces[name].fallback == true or nil,
+		})
+		return nil
+	end
+end
+
 local SHAPES = { Block = "B", Cylinder = "C", Ball = "S", Wedge = "W", CornerWedge = "B" }
 local FACES = {
 	Front = roblox.Vector3.new(0, 0, -1),
@@ -151,9 +184,10 @@ local function export(model: any, prefix: string): ({ any }, { any }, { [string]
 		return keys[node] or prefix
 	end
 	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") and d.Transparency < 0.99 then
+		local sightBox = COVER and d:IsA("BasePart") and d:HasTag(Tuning.SightCover.Group)
+		if d:IsA("BasePart") and (d.Transparency < 0.99 or (ALLCOLLIDE and d.CanCollide) or sightBox) then
 			local p, r = frame(d.CFrame)
-			local c = rgb(d.Color)
+			local c = if sightBox then { 220, 30, 30 } else rgb(d.Color)
 			local g = group(d)
 			local edge = string.match(g, "Slab_") ~= nil
 				and c[1] == COPING[1]
@@ -167,7 +201,7 @@ local function export(model: any, prefix: string): ({ any }, { any }, { [string]
 				r = r,
 				c = c,
 				m = d.Material.Name,
-				t = round(d.Transparency),
+				t = if sightBox then 0.45 else round(d.Transparency),
 				col = d.CanCollide,
 				g = g,
 				edge = edge or nil,
@@ -264,6 +298,7 @@ local stations = {}
 local edgeZ = Tuning.World.PlatformEdgeZ
 for _, spec in STOPS do
 	table.clear(dressed)
+	table.clear(village)
 	local plan = LayoutGen.generate(spec.id, seed, 1)
 	local model = StationBuilder.build(plan, CFrame.new(0, 0, edgeZ), Stations.List[spec.id].name).model
 	local parts, lights, groups = export(model, "")
@@ -294,11 +329,13 @@ for _, spec in STOPS do
 		parts = parts,
 		groups = groups,
 		meshes = table.clone(dressed),
+		village = table.clone(village),
 		lights = lights,
 		skies = skies,
 	})
 	print(
-		`{spec.label} {spec.id}: {#parts} parts, {#dressed} kit meshes, {#lights} lights, hour {round(hour)}`
+		`{spec.label} {spec.id}: {#parts} parts, {#dressed} kit meshes, {#village} village pieces,`,
+		`{#lights} lights, hour {round(hour)}`
 	)
 end
 

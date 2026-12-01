@@ -204,4 +204,25 @@ describe("Stalk and the Visibility slider", function()
 			expect(results[2][i]).toBe(value)
 		end
 	end)
+	it("waits longer on a remade stop and keeps the commit range and the guard", function()
+		local P = Tuning.StationRemake.Stalk
+		for _, d in { 0, 0.5, 1 } do
+			local base, patient = Stalk.settings(d), Stalk.settings(d, true)
+			expect(patient.min > base.min).toBe(true)
+			expect(patient.max > base.max).toBe(true)
+			expect(patient.backTurned > base.backTurned).toBe(true)
+			expect(patient.max > patient.min).toBe(true)
+			expect(patient.commitRange).toBe(base.commitRange)
+			expect(patient.aloneRadius).toBe(base.aloneRadius)
+		end
+		expect(Stalk.settings(0, true).min).toBe(P.MinStalkSeconds[1])
+		expect(Stalk.settings(1, true).max).toBe(P.MaxStalkSeconds[2])
+		-- off the remade stops nothing changes
+		expect(Stalk.settings(0.3).min).toBe(Stalk.settings(0.3, false).min)
+		-- a patient back-turn commit still never comes before its minimum
+		local settings = Stalk.settings(0, true)
+		local reason, t = runUntil(sense({}), settings, 60)
+		expect(reason).toBe("back")
+		expect(t >= settings.min).toBe(true)
+	end)
 end)

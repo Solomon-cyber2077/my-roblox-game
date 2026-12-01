@@ -139,7 +139,7 @@ function BuildingBuilder.build(
 			Vector3.new(2 * ox + 2, leanRise, leanDepth),
 			at(0, H + 1 + leanRise / 2, (back - oz - 1.2) / 2),
 			roofColor,
-			{ material = roofMaterial }
+			{ material = roofMaterial, name = "LeanTo" }
 		)
 		top, z0, z1 = upper.top + 1, back, oz
 	else
@@ -155,14 +155,14 @@ function BuildingBuilder.build(
 			Vector3.new(2 * ox + 2, rise, depth),
 			at(0, top + rise / 2, ridge - depth / 2),
 			roofColor,
-			{ material = roofMaterial }
+			{ material = roofMaterial, name = "Roof" }
 		)
 		Kit.wedge(
 			parent,
 			Vector3.new(2 * ox + 2, rise, depth),
 			at(0, top + rise / 2, ridge + depth / 2) * Kit.angles(0, 180, 0),
 			roofColor,
-			{ material = roofMaterial }
+			{ material = roofMaterial, name = "Roof" }
 		)
 		if def.bellcote then
 			-- the school bell in an open timber turret astride the ridge, a slate spirelet over it
@@ -209,7 +209,8 @@ function BuildingBuilder.build(
 					at(x, top + (rise + 3) / 2, ridge + half * 0.3),
 					Kit.shade(wallColor, 0.85),
 					wallMaterial
-				)
+				).Name =
+					"Chimney"
 				detail(
 					Kit.post(
 						parent,
@@ -219,7 +220,8 @@ function BuildingBuilder.build(
 						rgb(150, 80, 60),
 						{ material = M.Brick }
 					)
-				)
+				).Name =
+					"ChimneyPot"
 			end
 		end
 	else
@@ -392,7 +394,8 @@ function BuildingBuilder.build(
 				M.Concrete,
 				false
 			)
-		)
+		).Name =
+			"Sill"
 		detail(
 			block(
 				Vector3.new(w + 0.8, 0.45, 0.25),
@@ -401,7 +404,8 @@ function BuildingBuilder.build(
 				M.Concrete,
 				false
 			)
-		)
+		).Name =
+			"Lintel"
 		if window.glass == "Glass" then
 			local pane = block(
 				Vector3.new(w, head - sill, 0.15),
@@ -420,7 +424,8 @@ function BuildingBuilder.build(
 					M.Wood,
 					false
 				)
-			)
+			).Name =
+				"Mullion"
 		elseif window.glass == "Boarded" then
 			for i = 0, 2 do
 				block(
@@ -435,7 +440,8 @@ function BuildingBuilder.build(
 					rgb(102, 80, 58),
 					M.WoodPlanks,
 					false
-				)
+				).Name =
+					"Board"
 			end
 		else
 			Kit.wedge(
