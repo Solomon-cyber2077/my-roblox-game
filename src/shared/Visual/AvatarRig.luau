@@ -22,6 +22,51 @@ function Rig.Configure(description: HumanoidDescription)
 	description.ProportionScale = 0
 end
 
+--[[
+	Puts an uploaded face sheet on a classic head. Head = 0 now builds Roblox's dynamic head, which
+	carries its own painted mouth and lays a face decal out differently, so a sheet drawn for the
+	classic head landed with its lips on the cheek (owner, 12-01: "Mabel has a splotch on her face").
+	The dynamic head stays for the neck and the look-at, unseen; a classic head welded to it wears the face.
+]]
+function Rig.ClassicFace(rig: Model, faceId: number)
+	local head = rig:FindFirstChild("Head")
+	if head == nil or not head:IsA("BasePart") then
+		return
+	end
+	for _, child in head:GetChildren() do
+		if child:IsA("Decal") or child:IsA("FaceControls") then
+			child:Destroy()
+		end
+	end
+	local size = head.Size.Y
+	local classic = Instance.new("Part")
+	classic.Name = "FaceHead"
+	classic.Size = Vector3.new(2, 1, 1)
+	classic.Color = head.Color
+	classic.Material = head.Material
+	classic.CanCollide = false
+	classic.CanQuery = false
+	classic.CanTouch = false
+	classic.Massless = true
+	classic.Anchored = false
+	classic.CFrame = head.CFrame
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Head
+	mesh.Scale = Vector3.new(size, size, size)
+	mesh.Parent = classic
+	local face = Instance.new("Decal")
+	face.Name = "face"
+	face.Face = Enum.NormalId.Front
+	face.Texture = `rbxassetid://{faceId}`
+	face.Parent = classic
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = head
+	weld.Part1 = classic
+	weld.Parent = classic
+	classic.Parent = rig
+	head.Transparency = 1
+end
+
 function Rig.Part(model: Model, name: string): BasePart?
 	local chain = CHAINS[name]
 	local part = model:FindFirstChild(if chain then chain[1] else name)
