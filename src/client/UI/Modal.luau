@@ -88,8 +88,9 @@ function Modal.new(gui: ScreenGui, titleText: string, size: Vector2): Modal
 		ZIndex = 31,
 		Parent = gui,
 	})
-	-- modals (talking to a resident, the shop, settings) are drawn smaller on a phone
-	Ui.phoneScale(frame, gui, 0.8)
+	-- modals (talking to a resident, the shop, settings) are drawn smaller on a phone; 0.88 keeps card
+	-- text readable on a phone held sideways (owner 11-29: bigger card text) and still fits 390 rows
+	Ui.phoneScale(frame, gui, 0.88)
 	local header = Ui.new("Frame", {
 		Name = "Header",
 		Size = UDim2.new(1, -16, 0, 46),

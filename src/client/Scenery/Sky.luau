@@ -801,20 +801,28 @@ end
 	its cap, so ground and obstacles read `radius` studs round a player on a dim screen. The
 	lobby keeps its own lamp-lit look.
 ]]
-local function atLeast(color: Color3, channels: { number }, radius: number): Color3
+local function atLeast(color: Color3, channels: { number }, radius: number, lift: number): Color3
 	local r, g, b = Visibility.floor(channels, radius)
+	r, g, b = math.min(r * lift, 255), math.min(g * lift, 255), math.min(b * lift, 255)
 	return Color3.new(math.max(color.R, r / 255), math.max(color.G, g / 255), math.max(color.B, b / 255))
 end
 
-function Sky.floor(state: State, radius: number): State
-	if state.hidden then
-		return state
-	end
+-- `phone` (the Compact layout) raises the floor a little: Tuning.Visibility.Phone
+function Sky.floor(state: State, radius: number, phone: boolean?): State
 	local V = Tuning.Visibility
+	local P = V.Phone
+	if state.hidden then
+		if not phone then
+			return state
+		end
+		local lobby = table.clone(state)
+		lobby.exposure = state.exposure + P.LobbyExposure
+		return lobby
+	end
 	local out = table.clone(state)
-	out.ambient = atLeast(state.ambient, V.AmbientFloor, radius)
-	out.outdoor = atLeast(state.outdoor, V.OutdoorFloor, radius)
-	out.exposure = math.max(state.exposure, V.ExposureFloor)
+	out.ambient = atLeast(state.ambient, V.AmbientFloor, radius, if phone then P.AmbientLift else 1)
+	out.outdoor = atLeast(state.outdoor, V.OutdoorFloor, radius, if phone then P.OutdoorLift else 1)
+	out.exposure = math.max(state.exposure, V.ExposureFloor + (if phone then P.ExposureLift else 0))
 	out.density = math.min(state.density, V.DensityCap)
 	return out
 end

@@ -404,7 +404,7 @@ function Outfitter.mount(gui: ScreenGui)
 				local lamp = Ui.new("Frame", {
 					Size = UDim2.fromOffset(10, 10),
 					Position = UDim2.new(1, -16, 0, 6),
-					BackgroundColor3 = Theme.Color.go,
+					BackgroundColor3 = Theme.Color.goldDirty,
 					BorderSizePixel = 0,
 					ZIndex = 36,
 					Parent = cardButton,
@@ -438,8 +438,8 @@ function Outfitter.mount(gui: ScreenGui)
 			title.Parent = label
 			local tagText, tagColor
 			if equipped then
-				-- on the selected card's teal label, plain ink reads better than green
-				tagText, tagColor = "EQUIPPED", if selected then Theme.Color.ink else Theme.Color.goInk
+				-- on the selected card's teal label, plain ink reads better than gold
+				tagText, tagColor = "EQUIPPED", if selected then Theme.Color.ink else Theme.Color.goldInk
 			elseif owned then
 				tagText, tagColor = "OWNED", Theme.Color.inkSoft
 			elseif def.brass then
