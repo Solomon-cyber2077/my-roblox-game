@@ -23,7 +23,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local HallProps = require(ReplicatedStorage.Shared.Config.HallProps)
 local Kit = require(ReplicatedStorage.Shared.Visual.Kit)
-local PosterArt = require(script.Parent.PosterArt)
 
 local HallWear = {}
 
@@ -80,6 +79,9 @@ local function dress(cluster: Model, list: { Placed })
 			mesh.CanQuery = false
 			mesh.CanTouch = false
 			mesh.CFrame = item.cframe * CFrame.new(0, mesh.Size.Y / 2, 0)
+			if cluster:GetAttribute("Detail") == true then
+				mesh:AddTag("Detail")
+			end
 			if item.key == "puddle" then
 				-- standing water: dark glass that holds the lamps
 				mesh.Material = Enum.Material.Glass
@@ -102,6 +104,9 @@ local function dress(cluster: Model, list: { Placed })
 		end
 	end)
 end
+
+-- for other builders: the parts in `cluster` give way to these Blender meshes once uploaded
+HallWear.dress = dress
 
 local M = Enum.Material
 local GRIME = Color3.fromRGB(36, 33, 30)
@@ -284,7 +289,8 @@ function HallWear.build(model: Model, origin: CFrame)
 		end
 	end
 	-- damp: broad stains where the gutter overflows behind the wall
-	for i, blot in { { -29, 7.6, 6.5, 4.2 }, { 24.8, 7.2, 5.2, 3.6 }, { -16, 31, 9, 5 }, { 14, 30, 8, 4.5 } } do
+	-- (the two that sat under the bills by the board gave way to the weathered spots below)
+	for i, blot in { { -16, 31, 9, 5 }, { 14, 30, 8, 4.5 } } do
 		onWall(blot[3], blot[4], blot[1], blot[2], 0.08 + i * 0.012, DAMP, 0.55)
 		onWall(blot[3] * 0.6, blot[4] * 0.55, blot[1] + 0.4, blot[2] - 0.3, 0.07 + i * 0.012, DAMP, 0.45)
 	end
@@ -308,29 +314,134 @@ function HallWear.build(model: Model, origin: CFrame)
 		onWall(w, 0.7, (run[1] + run[2]) / 2, 1.55, 0.19, GRIME, 0.45)
 		onWall(w, 0.9, (run[1] + run[2]) / 2, 2.35, 0.2, GRIME, 0.72)
 	end
-	-- bills pasted straight onto the brick either side of the board, unframed and askew, a newer
-	-- sheet half over an older one (PosterArt draws them: torn corners, damp, soot at the foot)
-	for i, bill in
-		{
-			{ -29.6, 9.4, -4, "fog", 0.16 },
-			{ -27.4, 8.6, 3, "coal", 0.2 },
-			{ 25.2, 9.6, 5, "moon", 0.16 },
-			{ 23.6, 8.4, -2, "coast", 0.2 },
-		} :: { { any } }
-	do
-		local sheet = flat(
-			Vector3.new(4.6, 5.9, 0.01),
-			at(bill[1], bill[2], BACK - bill[5] - i * 0.002) * CFrame.Angles(0, 0, math.rad(bill[3])),
-			PosterArt.paper(bill[4]),
-			0
+	-- where the bills, posters and signs hung (owner 11-29: "remove posters and signs ... put erosion and
+	-- vines to replace what you removed"): the wall has gone on weathering. Rain finds its way in at the
+	-- cornice and the end walls' gables, so each spot is a damp patch with salt bloom at its edge, brick
+	-- spalled off its face down to the raw red, crumbled mortar, a green stain where the damp meets the
+	-- dado, and ivy come in from outside trailing down from the glazing. Parts first (every setting);
+	-- the spalled brick and the ivy are Blender meshes (Config/HallProps) that replace them once uploaded.
+	local RAW = Color3.fromRGB(132, 64, 44) -- brick freshly spalled to its unweathered core
+	local SALT = Color3.fromRGB(150, 142, 126)
+	local GREEN = Color3.fromRGB(38, 50, 30)
+	-- one weathered spot, on the back wall (side 0) or an end wall (side -1 west, 1 east); u runs along
+	-- the wall (x on the back wall, z on the end walls), y up, depth off the brick
+	local weathered = cluster("Weathered")
+	folder = root
+	local function spot(side: number, u: number, y: number, w: number, h: number, seed: number)
+		local function on(
+			ww: number,
+			hh: number,
+			du: number,
+			dy: number,
+			depth: number,
+			color: Color3,
+			t: number
 		)
-		sheet.Name = "Bill"
-		local gui = Instance.new("SurfaceGui")
-		gui.Face = Enum.NormalId.Front
-		gui.LightInfluence = 0.7
-		gui.Parent = sheet
-		PosterArt.draw(gui, bill[4])
+			-- nearer than the older damp on the back wall (0.13), each layer at least 0.006 from the next: no shared planes
+			depth += 0.14
+			if side == 0 then
+				flat(Vector3.new(ww, hh, 0.01), at(u + du, y + dy, BACK - depth), color, t)
+			else
+				flat(Vector3.new(0.01, hh, ww), at(side * (112 - depth), y + dy, u + du), color, t)
+			end
+		end
+		local rng = Random.new(seed)
+		-- what stays round the break whatever replaces it: thin runs of rain-soot from the cornice down to
+		-- it, the wet running on below it to the dado, salt drying in short lengths, green on the dado's top
+		folder = root
+		local top = 22 - (y + h / 2)
+		for k = 1, 3 do
+			local du = rng:NextNumber(-w * 0.32, w * 0.32)
+			local ww = rng:NextNumber(0.14, 0.34)
+			for f = 0, 2 do -- each run darkest at its head, three lengths a hair apart
+				local len = top * (1 - f * 0.28)
+				on(
+					ww * (1 - f * 0.2),
+					len,
+					du + f * 0.05,
+					h / 2 + top - len / 2,
+					k * 0.018 + f * 0.006,
+					SOOT,
+					0.8 - f * 0.08
+				)
+			end
+		end
+		local below = (y - h / 2) - 5.2
+		for k = 1, 2 do
+			on(
+				rng:NextNumber(0.25, 0.5),
+				below + 0.4,
+				rng:NextNumber(-w * 0.25, w * 0.25),
+				-h / 2 - below / 2 + 0.2,
+				0.06 + k * 0.006,
+				DAMP,
+				0.7
+			)
+		end
+		for k = 1, 3 do
+			on(
+				rng:NextNumber(0.35, 0.8),
+				0.14,
+				rng:NextNumber(-w * 0.4, w * 0.4),
+				rng:NextNumber(-h * 0.45, h * 0.45),
+				0.08 + k * 0.006,
+				SALT,
+				0.66
+			)
+		end
+		on(w * 0.45, 0.32, rng:NextNumber(-0.5, 0.5), 5.36 - y, 0.11, GREEN, 0.5)
+		-- the break itself (the spall mesh replaces these): small raw cores with dark edges inside an ellipse
+		folder = weathered
+		for k = 1, 10 do
+			local a, r = rng:NextNumber(0, math.pi * 2), math.sqrt(rng:NextNumber()) * 0.8
+			local du, dy = math.cos(a) * r * w * 0.38, math.sin(a) * r * h * 0.3 - h * 0.08
+			local pw, ph = rng:NextNumber(0.4, 0.95), rng:NextNumber(0.2, 0.32)
+			on(pw + 0.1, ph + 0.08, du, dy, 0.13 + k * 0.012, SOOT, 0.4)
+			on(pw, ph, du, dy, 0.136 + k * 0.012, RAW, 0.15)
+		end
 	end
+	local spalls: { Placed } = {}
+	local function face(side: number, u: number, y: number): CFrame
+		-- a wall piece's base on the brick, its front (-Z) facing into the hall
+		if side == 0 then
+			return at(u, y, BACK - 0.05)
+		end
+		return at(side * (112 - 0.05), y, u, side * 90)
+	end
+	for i, s in
+		{
+			{ 0, -28.5, 9.0, 5.8, 6.0 }, -- the bills west of the board
+			{ 0, 24.4, 9.0, 5.4, 5.6 }, -- and east of it
+			{ 0, -37, 10.6, 6.6, 3.0 }, -- over the bookstall, where its board hung
+			{ -1, -4, 10.6, 7.4, 9.2 }, -- the west end wall's two posters
+			{ -1, 12, 10.6, 7.4, 9.2 },
+			{ 1, 12, 10.6, 7.4, 9.2 }, -- the east end wall's two posters and the tea room's slate
+			{ 1, 40, 10.6, 7.4, 9.2 },
+			{ 1, 50, 8.5, 6.8, 6.2 },
+		} :: { { number } }
+	do
+		spot(s[1], s[2], s[3], s[4], s[5], 1100 + i * 37)
+		table.insert(
+			spalls,
+			{ key = "spall", cframe = face(s[1], s[2], s[3] - s[5] * 0.32), scale = s[4] / 7.4 }
+		)
+	end
+	dress(weathered, spalls)
+	folder = root
+	-- ivy come in through the gables and the cornice, trailing down the brick (no parts stand in for it)
+	local ivy = cluster("Ivy")
+	ivy:SetAttribute("Detail", true) -- its meshes are tagged Detail: Performance leaves them out
+	dress(ivy, {
+		-- each drapes down beside a break and over its edge, rooted in the wet brick
+		{ key = "ivy_hang", cframe = face(-1, -1.5, 7.6), scale = 1.1 },
+		{ key = "ivy_trail", cframe = face(-1, 15.5, 9.0), scale = 1.15 },
+		{ key = "ivy_hang", cframe = face(1, 15.5, 7.8), scale = 1.1 },
+		{ key = "ivy_trail", cframe = face(1, 37.0, 9.0), scale = 1.15 },
+		{ key = "ivy_trail", cframe = face(1, 52.5, 10.0), scale = 1.0 },
+		{ key = "ivy_trail", cframe = face(0, -31.0, 9.2), scale = 1.0 },
+		{ key = "ivy_trail", cframe = face(0, 26.5, 9.6), scale = 0.95 },
+	})
+	folder = root
 	-- spills on the flags in front of the board, where the crowd waits (y 0.011-0.02)
 	for i, spill in { { -9, 58.5, 2.6 }, { 6.5, 61, 1.8 }, { 15, 56.8, 2.2 }, { -17, 61.5, 1.5 } } do
 		local stain =

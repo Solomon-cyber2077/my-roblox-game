@@ -8,7 +8,7 @@
 	    the edge, the display train on its own road between the platform and a
 	    tall-windowed far wall; the road runs out through dark portals
 	  * the departure board (ready status), the Outfitter kiosk (shop), the
-	    Ledger board (milestones), benches, luggage, posters and a clock
+	    Ledger board (milestones), benches, luggage and a clock
 	  * warm lamplight: platform lamp standards, wall sconces and pendants, a
 	    few of them casting shadows
 
@@ -30,8 +30,6 @@ local HallWear = require(script.Parent.HallWear)
 local OutfitKit = require(script.Parent.OutfitKit)
 local Passengers = require(ReplicatedStorage.Shared.Config.Passengers)
 local Premise = require(ReplicatedStorage.Shared.Config.Premise)
-local PosterArt = require(script.Parent.PosterArt)
-local SignArt = require(script.Parent.SignArt)
 local TrainBuilder = require(script.Parent.TrainBuilder)
 
 export type Built = {
@@ -245,8 +243,8 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 		path.Parent = walk
 	end
 	local rosette = Vector3.new(0, 0, 24)
-	-- the line's roundel, wordless: rails running away into a tunnel mouth, the red tail lamp of the
-	-- last train going out inside it. Each layer's top sits at its own height (top = 0.04 * ring).
+	-- the line's roundel, wordless: rails running away into a dark tunnel mouth.
+	-- Each layer's top sits at its own height (top = 0.04 * ring).
 	local rings = {
 		{ diameter = 30, color = C.slateDark, material = Enum.Material.Slate },
 		{ diameter = 26, color = C.brass, material = Enum.Material.Metal },
@@ -296,6 +294,12 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 			end
 		end
 	end
+	-- the roundel's parts, from here to the rails, give way to its Blender mesh once uploaded
+	-- (Config/HallProps emblem)
+	local beforeEmblem: { [Instance]: boolean } = {}
+	for _, child in model:GetChildren() do
+		beforeEmblem[child] = true
+	end
 	for ring, spec in rings do
 		local disc = Kit.cylinder(
 			model,
@@ -336,8 +340,6 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 	local BORE_V = 4.6
 	roundel(9.4, 0.16, 0, BORE_V, C.brass, Enum.Material.Metal) -- the portal's dressed ring
 	roundel(8.4, 0.2, 0, BORE_V, C.void, Enum.Material.Slate) -- the dark bore
-	roundel(2.9, 0.24, 0, BORE_V + 0.6, C.brass, Enum.Material.Metal) -- the tail lamp's rim
-	roundel(2.3, 0.28, 0, BORE_V + 0.6, Color3.fromRGB(150, 30, 34), Enum.Material.Glass)
 	-- sleepers, closing up as they recede, then the two rails converging into the bore
 	local RAIL_FAR, RAIL_NEAR = 1.4, 5.8
 	local V_NEAR, V_FAR = -10.6, 2.4
@@ -361,6 +363,17 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 			C.brass,
 			Enum.Material.Metal
 		)
+	end
+
+	local floorEmblem: Model? = nil
+	do
+		local emblem = Kit.model("FloorEmblem", model)
+		for _, child in model:GetChildren() do
+			if not beforeEmblem[child] and child:IsA("BasePart") then
+				child.Parent = emblem
+			end
+		end
+		floorEmblem = emblem
 	end
 
 	-- black ground far under the hall, so no gap or opening shows the grey void
@@ -581,34 +594,12 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 			Enum.Material.Limestone
 		)
 	end
-	-- High plaster panels remain; the pale horizontal trim strips are omitted.
+	-- Mahogany pilasters on the upper wall; the cream plaster panels and their crest came out with the posters.
 	for _, side in { -1, 1 } do
-		decor(
-			Vector3.new(15, 6.4, 0.12),
-			at(side * 45, 16.2, BACK_Z - 0.08),
-			C.SHELL_CREAM,
-			Enum.Material.Plaster
-		)
 		for _, x in { 37, 53, 78 } do
 			decor(
 				Vector3.new(0.65, 8, 0.35),
 				at(side * x, 16.2, BACK_Z - 0.2),
-				C.SHELL_MAHOGANY_DARK,
-				Enum.Material.Wood
-			)
-		end
-		-- Wordless company badge: a brass diamond containing two converging rails.
-		local crest = decor(
-			Vector3.new(1.7, 1.7, 0.1),
-			at(side * 45, 16.2, BACK_Z - 0.2) * Kit.angles(0, 0, 45),
-			C.brass,
-			Enum.Material.Metal
-		)
-		crest.Name = "CompanyCrest"
-		for _, dx in { -0.3, 0.3 } do
-			decor(
-				Vector3.new(0.13, 1.2, 0.08),
-				at(side * 45 + dx, 16.2, BACK_Z - 0.31) * Kit.angles(0, 0, dx * 30),
 				C.SHELL_MAHOGANY_DARK,
 				Enum.Material.Wood
 			)
@@ -1043,8 +1034,6 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 			Kit.shade(C.wood, 0.85),
 			Enum.Material.Wood
 		)
-		local sign = decor(Vector3.new(11, 1.5, 0.2), at(tx, H - 0.9, front - 0.1), C.board)
-		label(sign, Enum.NormalId.Front, "TICKETS", C.gilt)
 		-- counter: panelled front, marble-grey top with a brass edge, a brass grille rail on short posts
 		block(Vector3.new(W - 1.4, 3.6, 1.2), at(tx, 1.8, front + 0.6), C.wood, Enum.Material.WoodPlanks)
 		for k = -2, 2 do
@@ -1401,8 +1390,6 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 			)
 			bookRow(frame * CFrame.new(0, 0, -0.65), -6.3, 6.3, y, 0.9, 101 + row * 17)
 		end
-		local stallBoard = decor(Vector3.new(12, 1.4, 0.3), frame * CFrame.new(0, 9.9, 0.4), C.board)
-		label(stallBoard, Enum.NormalId.Front, "BOOKS · NEWSPAPERS", C.gilt)
 		block(Vector3.new(13, 2.6, 1.4), frame * CFrame.new(0, 1.3, -2.6), wood, Enum.Material.WoodPlanks)
 		local slope = frame * CFrame.new(0, 2.85, -2.6) * Kit.angles(-18, 0, 0)
 		block(Vector3.new(13.2, 0.2, 1.8), slope, Kit.shade(wood, 1.15), Enum.Material.Wood)
@@ -1448,32 +1435,8 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 		end
 	end
 
-	-- Posters on the end walls, above the dado, in iron frames (PosterArt draws each one): the
-	-- Wyvern Sands lithograph and the fog bye-law on the west wall, the stokers' bill and the red
-	-- moon notice on the east
-	local slots = { { -1, -4 }, { -1, 12 }, { 1, 12 }, { 1, 40 } }
-	for i, kind in PosterArt.Kinds do
-		local side, z = slots[i][1], slots[i][2]
-		local x = side * (HALF_X - 0.3)
-		local posterFace = if side > 0 then Enum.NormalId.Left else Enum.NormalId.Right
-		local framePart = decor(Vector3.new(0.3, 9.4, 7.4), at(x, 10.6, z), C.iron, Enum.Material.Metal)
-		framePart.Name = "PosterFrame"
-		local paper = decor(
-			Vector3.new(0.2, 9, 7),
-			at(x - side * 0.2, 10.6, z),
-			PosterArt.paper(kind),
-			Enum.Material.SmoothPlastic
-		)
-		paper.Name = "Poster"
-		local gui = Instance.new("SurfaceGui")
-		gui.Face = posterFace
-		-- printed paper: lit by the hall, but not all the way, so the lamps' amber does not turn
-		-- every white to cream (and it still never glows)
-		gui.LightInfluence = 0.7
-		gui.Parent = paper
-		PosterArt.draw(gui, kind)
-		SignArt.dress(paper, posterFace, `poster_{kind}`)
-	end
+	-- The end walls carry no posters (owner 11-29: posters and signs out); HallWear lays damp, spalled
+	-- brick and ivy where they hung
 
 	-- The waiting corner at the west end: a stove, armchairs on a rug, books and a palm ----------------
 	local wx, wz = -98, 50
@@ -1704,30 +1667,6 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 			C.glass,
 			{ material = Enum.Material.Glass, collide = false, transparency = 0.6 }
 		)
-	end
-	local menu = decor(
-		Vector3.new(0.2, 6, 8),
-		at(HALF_X - 0.25, 8.5, tz),
-		Color3.fromRGB(30, 40, 34),
-		Enum.Material.Slate
-	)
-	do
-		local gui = Instance.new("SurfaceGui")
-		gui.Face = Enum.NormalId.Left
-		gui.CanvasSize = Vector2.new(640, 480)
-		gui.LightInfluence = 0.9
-		gui.Parent = menu
-		local t = Instance.new("TextLabel")
-		t.BackgroundTransparency = 1
-		t.Size = UDim2.fromScale(0.9, 0.9)
-		t.Position = UDim2.fromScale(0.05, 0.05)
-		t.FontFace = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
-		t.Text =
-			"TEA ROOM\nTea ............ 1d\nHot soup ........ 2d\nA kind word ..... free\nCourage .. ask Mrs. Pell"
-		t.TextColor3 = Color3.fromRGB(226, 232, 234)
-		t.TextScaled = true
-		t.Parent = gui
-		SignArt.dress(menu, Enum.NormalId.Left, "chalk_tearoom")
 	end
 	local pendant =
 		Kit.neon(model, Vector3.new(0.8, 0.8, 0.8), at(tx + 4, 11, tz), C.warm, Enum.PartType.Ball)
@@ -2279,6 +2218,9 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 	line.Parent = paper
 
 	HallWear.build(model, origin) -- grime, wall wear, a puddle, luggage and litter (the life pass)
+	if floorEmblem then -- after HallWear.build, which starts its list of placed meshes afresh
+		HallWear.dress(floorEmblem, { { key = "emblem", cframe = at(rosette.X, 0, rosette.Z), scale = 1 } })
+	end
 
 	local spawnPoints: { CFrame } = {}
 	for i = 0, 11 do
