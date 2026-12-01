@@ -97,11 +97,7 @@ local function buildRig(def: Npcs.NpcDef, spec: Npcs.Rig): Model?
 	end
 	local head = rig:FindFirstChild("Head")
 	if spec.face and head then
-		local face = head:FindFirstChildOfClass("Decal") or Instance.new("Decal")
-		face.Name = "face"
-		face.Face = Enum.NormalId.Front
-		face.Texture = `rbxassetid://{spec.face}`
-		face.Parent = head
+		AvatarRig.ClassicFace(rig, spec.face)
 	end
 	for _, descendant in rig:GetDescendants() do
 		if descendant.Name == "Animate" and (descendant:IsA("LocalScript") or descendant:IsA("Script")) then

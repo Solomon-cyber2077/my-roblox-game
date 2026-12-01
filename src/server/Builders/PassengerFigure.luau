@@ -269,11 +269,7 @@ function PassengerFigure.build(person: Passengers.Person, cframe: CFrame, parent
 		addPieces(rig, wear)
 		local head = rig:FindFirstChild("Head")
 		if wear.face and head then
-			local face = head:FindFirstChildOfClass("Decal") or Instance.new("Decal")
-			face.Name = "face"
-			face.Face = Enum.NormalId.Front
-			face.Texture = `rbxassetid://{wear.face}`
-			face.Parent = head
+			AvatarRig.ClassicFace(rig, wear.face)
 		end
 	end
 
