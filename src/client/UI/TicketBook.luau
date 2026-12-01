@@ -1,7 +1,7 @@
 --!strict
 --[[
 	The run's ticket book: every resolved stop (run.log, Logic/RunLog) as a ticket stub hung from an
-	inked track, in stop order, with its stamps (CLOSE CALL, GAMBLED, UNANIMOUS). B or the gamepad's
+	inked track, in stop order (no stamps are drawn on the stubs). B or the gamepad's
 	D-pad left opens it during a run; it redraws as stops resolve. Its second tab is the Service Record
 	(lifetime figures and milestones), opened from the hall. TicketBook.track draws one row of the
 	track and is shared with UI/RunCard, whose cascade it plays.
@@ -21,7 +21,6 @@ local TicketModel = require(ReplicatedStorage.Shared.Logic.TicketModel)
 
 local Registry = require(script.Parent.Parent.Registry)
 local Modal = require(script.Parent.Modal)
-local Stamp = require(script.Parent.Stamp)
 local Theme = require(script.Parent.Theme)
 local Ticket = require(script.Parent.Ticket)
 local Ui = require(script.Parent.Ui)
@@ -35,11 +34,6 @@ local HANG = 24 -- the stub's top, from the row's top
 local GAP = 10
 local POP_SECONDS = 0.14
 
-local STAMP_COLOR: { [string]: Color3 } = {
-	CloseCall = Color3.fromRGB(176, 40, 34),
-	Gambled = Color3.fromRGB(96, 52, 140),
-	Unanimous = Color3.fromRGB(38, 58, 120),
-}
 local DOT_COLOR: { [string]: Color3 } = {
 	Cleared = Theme.Color.ink,
 	Victory = Theme.Color.brass,
@@ -47,12 +41,12 @@ local DOT_COLOR: { [string]: Color3 } = {
 	Derailed = Theme.Color.oxblood,
 }
 
--- `bare` (the run card): stubs without figures, no haul line, only the gamble's stamp, and the
+-- `bare` (the run card): stubs without figures, no haul line, and the
 -- line drawn as rails on sleepers
 export type TrackOpts = { scale: number, ink: Color3, ZIndex: number, LayoutOrder: number?, bare: boolean? }
 
 -- One row of the track: a stub per entry, left to right. Returns the row and `play(step)`, which hides
--- everything and brings each stub in `step` seconds apart, then lands its stamps; it returns the
+-- everything and brings each stub in `step` seconds apart; it returns the
 -- seconds the cascade takes.
 function TicketBook.track(entries: { any }, opts: TrackOpts): (Frame, (step: number) -> number)
 	local s, z = opts.scale, opts.ZIndex
@@ -100,7 +94,7 @@ function TicketBook.track(entries: { any }, opts: TrackOpts): (Frame, (step: num
 			})
 		end
 	end
-	local cells: { { stub: Frame, pop: UIScale, stamps: { Frame } } } = {}
+	local cells: { { stub: Frame, pop: UIScale } } = {}
 	for i, entry in entries do
 		local cell = Ui.new("Frame", {
 			Name = `Stop{entry.stop}`,
@@ -154,32 +148,8 @@ function TicketBook.track(entries: { any }, opts: TrackOpts): (Frame, (step: num
 			line.Parent = cell
 		end
 		local pop = Ui.new("UIScale", { Parent = cell })
-		local stamps: { Frame } = {}
-		local marks = RunLog.stamps(entry)
-		if bare then
-			marks = table.clone(marks)
-			for k = #marks, 1, -1 do
-				if marks[k].kind ~= "Gambled" then
-					table.remove(marks, k)
-				end
-			end
-		end
-		for k, mark in marks do
-			local stamp = Stamp.word({
-				key = `{entry.stop}{mark.kind}`,
-				text = mark.text,
-				color = STAMP_COLOR[mark.kind],
-				size = math.max(math.floor(13 * s + 0.5), 9),
-				Position = UDim2.fromOffset(
-					GAP / 2 + STUB_W * s * (0.58 + 0.08 * (k - 1)),
-					HANG + stubH * s * (0.3 + 0.36 * (k - 1))
-				),
-				ZIndex = z + 8,
-			})
-			stamp.Parent = cell
-			table.insert(stamps, stamp)
-		end
-		table.insert(cells, { stub = cell, pop = pop, stamps = stamps })
+		-- no diagonal stamps on the stubs (owner 11-29); close calls still count in the totals
+		table.insert(cells, { stub = cell, pop = pop })
 	end
 	local function play(step: number): number
 		for i, c in cells do
@@ -188,13 +158,6 @@ function TicketBook.track(entries: { any }, opts: TrackOpts): (Frame, (step: num
 				c.stub.Visible = true
 				c.pop.Scale = 0.8
 				Ui.tween(c.pop, { Scale = 1 }, TweenInfo.new(POP_SECONDS, Enum.EasingStyle.Back))
-				for k, stamp in c.stamps do
-					stamp.Visible = false
-					task.delay(POP_SECONDS + (k - 1) * 0.08, function()
-						stamp.Visible = true
-						Stamp.land(stamp)
-					end)
-				end
 			end)
 		end
 		return #cells * step + POP_SECONDS
@@ -352,7 +315,7 @@ local function renderRecord()
 			Text = string.upper(milestone.name),
 			Font = Theme.Font.display,
 			TextSize = 17,
-			Color = if claimed then Theme.Color.go else Theme.Color.white,
+			Color = if claimed then Theme.Color.goldDirty else Theme.Color.white,
 			Position = UDim2.fromOffset(12, 6),
 			Size = UDim2.new(1, -150, 0, 20),
 		})
@@ -370,7 +333,7 @@ local function renderRecord()
 		local meter, setMeter = Ui.meter({
 			Size = UDim2.new(1, -160, 0, 6),
 			Position = UDim2.fromOffset(12, 48),
-			FillColor = if claimed then Theme.Color.go else Theme.Color.brass,
+			FillColor = if claimed then Theme.Color.goldDirty else Theme.Color.brass,
 		})
 		meter.ZIndex = 33
 		meter.Parent = row
@@ -383,7 +346,7 @@ local function renderRecord()
 			Text = if claimed then "CLAIMED" else progress,
 			Font = Theme.Font.bodyBold,
 			TextSize = 13,
-			Color = if claimed then Theme.Color.go else Theme.Color.brassLight,
+			Color = if claimed then Theme.Color.goldDirty else Theme.Color.brassLight,
 			Position = UDim2.new(1, -12, 0, 8),
 			AnchorPoint = Vector2.new(1, 0),
 			Size = UDim2.fromOffset(140, 48),

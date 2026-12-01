@@ -4,19 +4,17 @@
 	(UI/Ticket). It draws any Logic/RunTicketModel.Data table, so the end screen (UI/RunCard)
 	and later the ticket book (brief F) share it.
 
-	  RunTicket.build(data, z, strike?)  -> the ticket (W x H) and a play() that strikes the stamp
-	                                      (with strike the stamp waits, hidden, for play())
+	  RunTicket.build(data, z, strike?)  -> the ticket (W x H) and a play() (a no-op: no stamp)
 
 	Top to bottom: a stub with the company line and serial, the perforation, the hero line,
 	your own cause, a hairline rule, three stats (stops reached, loot, the crew's initials) and
-	the stamp struck just above the foot. The foot is left clear for the host's buttons.
+	the NEXT line just above the foot. The foot is left clear for the host's buttons.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local RunTicketModel = require(ReplicatedStorage.Shared.Logic.RunTicketModel)
 
-local Stamp = require(script.Parent.Stamp)
 local Theme = require(script.Parent.Theme)
 local Ui = require(script.Parent.Ui)
 
@@ -27,15 +25,10 @@ RunTicket.FOOT = 58 -- the strip along the bottom kept free for the host's butto
 
 local HEAD = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
 local PAD = 28
--- the stamp: full size, or smaller past STAMP_LONG letters; about STAMP_LETTER of its size per letter
-local STAMP_FULL, STAMP_SMALL, STAMP_LONG = 26, 20, 12
-local STAMP_LETTER = 0.58
-local STAMP_MIN_W = 110
-local STAMP_GAP = 12 -- between the NEXT line and the stamp
 local STUB = 44
 local INK = Theme.Color.ink
 local INK_SOFT = Theme.Color.inkSoft
-local WIN = Color3.fromRGB(40, 110, 62)
+local WIN = Theme.Color.goldInk
 
 local function label(
 	parent: Instance,
@@ -67,7 +60,7 @@ local function fit(l: TextLabel, max: number, min: number)
 	limit.Parent = l
 end
 
-function RunTicket.build(data: RunTicketModel.Data, z: number, strike: boolean?): (ImageLabel, () -> ())
+function RunTicket.build(data: RunTicketModel.Data, z: number, _strike: boolean?): (ImageLabel, () -> ())
 	local W, H = RunTicket.W, RunTicket.H
 	local ticket = Ui.ticket({
 		Name = "RunTicket",
@@ -246,35 +239,16 @@ function RunTicket.build(data: RunTicketModel.Data, z: number, strike: boolean?)
 		end
 	end
 
-	-- The stamp's width decides the room the NEXT line gets to its left. A long stamp (TRAIN LOST AT
-	-- STOP 6) strikes smaller, and every stamp ends PAD from the right edge.
-	local stampSize = if #data.stamp > STAMP_LONG then STAMP_SMALL else STAMP_FULL
-	local stampW = math.max(STAMP_MIN_W, math.ceil(#data.stamp * stampSize * STAMP_LETTER))
-
 	if data.nextLine then
 		local nextLine = label(ticket, data.nextLine, Theme.Font.type, 15, INK, z + 3)
 		nextLine.Name = "NextLine"
 		nextLine.Position = UDim2.fromOffset(PAD, H - RunTicket.FOOT - 26)
-		nextLine.Size = UDim2.new(1, -2 * PAD - stampW - STAMP_GAP, 0, 20)
+		nextLine.Size = UDim2.new(1, -2 * PAD, 0, 20)
 		fit(nextLine, 15, 11)
 	end
 
-	-- The stamp, struck on the right just above the foot (the foot is the host's buttons)
-	local stamp = Stamp.word({
-		key = `runticket{data.stamp}`,
-		text = data.stamp,
-		color = if data.won then WIN else Theme.Color.oxblood,
-		size = stampSize,
-		Position = UDim2.new(1, -PAD - stampW / 2, 1, -RunTicket.FOOT - 24), -- centred: AnchorPoint 0.5
-		ZIndex = z + 10,
-	})
-	stamp.Parent = ticket
-	stamp.Visible = not strike
-
-	local function play()
-		stamp.Visible = true
-		Stamp.land(stamp)
-	end
+	-- no diagonal stamp on the ticket (owner 11-29); play() is kept for hosts that call it
+	local function play() end
 	return ticket, play
 end
 

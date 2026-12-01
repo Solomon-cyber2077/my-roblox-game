@@ -940,6 +940,14 @@ local Tuning = {
 		OutdoorFloor = { 88, 96, 110 }, -- Lighting.OutdoorAmbient never darker than this
 		ExposureFloor = 0.26, -- Lighting.ExposureCompensation never lower
 		DensityCap = 0.62, -- Atmosphere.Density never thicker: 0.78 hid the ground inside 18 studs
+		-- phones held sideways (the Compact layout): the floors above rise a little, so only the darkest
+		-- areas lift and lit areas keep their contrast (owner 11-29: brighter on phones, keep the dread)
+		Phone = {
+			AmbientLift = 1.15, -- AmbientFloor x this
+			OutdoorLift = 1.12, -- OutdoorFloor x this
+			ExposureLift = 0.1, -- added to ExposureFloor
+			LobbyExposure = 0.06, -- added to the lamp-lit lobby's exposure
+		},
 		-- a cold moonlit edge on the nearest obstacles and tall structures, so silhouettes read
 		-- (Highlights: a fixed pool whose Adornee moves, never created per frame)
 		Rim = {

@@ -37,6 +37,10 @@ Theme.Color = table.freeze({
 	oxblood = Color3.fromRGB(110, 31, 26),
 	go = Color3.fromRGB(132, 190, 128),
 	goInk = Color3.fromRGB(30, 82, 46), -- success printed on card stock (go is too pale to read there)
+	-- success on cards and ticket rows is tarnished gold, never green (owner 11-29: "gold but dirty").
+	-- goldInk prints on card stock at the same contrast goInk had; goldDirty sits on dark panels.
+	goldInk = Color3.fromRGB(98, 72, 26),
+	goldDirty = Color3.fromRGB(176, 140, 66),
 	caution = Color3.fromRGB(232, 158, 60),
 	sky = Color3.fromRGB(196, 154, 78),
 	-- bone text is lamp-lit, warmer than paper white (owner: "warmer lamp-lit bone everywhere", 11-09)

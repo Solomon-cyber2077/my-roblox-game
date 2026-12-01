@@ -20,7 +20,6 @@ local Tuning = require(ReplicatedStorage.Shared.Config.Tuning)
 
 local Registry = require(script.Parent.Parent.Registry)
 local Session = require(script.Parent.Parent.Session)
-local Stamp = require(script.Parent.Stamp)
 local Theme = require(script.Parent.Theme)
 local Ui = require(script.Parent.Ui)
 
@@ -143,7 +142,7 @@ local function screenList(gui: ScreenGui): ({ Entry }) -> ()
 				Text = `{if done then "✓ " else ""}{entry.text} — {entry.name}`,
 				Font = Theme.Font.hand,
 				TextSize = 15,
-				Color = if done then Theme.Color.goInk else Theme.Color.inkSoft,
+				Color = if done then Theme.Color.goldInk else Theme.Color.inkSoft,
 				Wrapped = true,
 				Size = UDim2.fromScale(1, 0),
 				LayoutOrder = i * 2,
@@ -395,17 +394,6 @@ function QuestTracker.mount(gui: ScreenGui)
 				line.AutomaticSize = Enum.AutomaticSize.Y
 			end
 			line.Parent = lines
-			if done then
-				local mark = Stamp.word({
-					key = `errand{entry.npc}{entry.title}`,
-					text = "DONE",
-					color = Theme.Color.oxblood,
-					size = 22,
-					Position = UDim2.new(1, -52, 0, 22),
-					ZIndex = 4,
-				})
-				mark.Parent = item
-			end
 		end
 	end
 

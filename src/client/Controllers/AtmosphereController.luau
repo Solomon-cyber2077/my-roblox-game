@@ -22,6 +22,7 @@ local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
@@ -376,6 +377,12 @@ local function updateWeather(around: Vector3, rates: { [string]: number }, wind:
 	end
 end
 
+-- A phone held sideways, the same test as UIController's Compact layout (touch, under 500 rows)
+local function isPhone(): boolean
+	local camera = Workspace.CurrentCamera
+	return UserInputService.TouchEnabled and camera ~= nil and camera.ViewportSize.Y < 500
+end
+
 -- Applying -----------------------------------------------------------------------------------------
 
 local starsShown = -STAR_STEP
@@ -609,7 +616,8 @@ function AtmosphereController.Start()
 			),
 			if Registry.VisibilityController
 				then Registry.VisibilityController.Radius()
-				else Visibility.radius(nil)
+				else Visibility.radius(nil),
+			isPhone()
 		)
 		apply(drawn)
 		moonNow = if drawn.hidden then nil else drawn.moon
