@@ -17,6 +17,15 @@ Writes <id>.obj/.mtl/.png per prop and a 50% close-up render of each (review_<id
            pleated neck tied with two turns of rope, the Company's stencil
   coat     a travelling coat thrown over a case, skirts hanging in folds, a sleeve fallen down the front
   puddle   a thin pool with a ragged edge (Builders/HallWear makes it dark glass that holds the lamps)
+  spall    brick spalled off a wall's face where a poster hung: a jagged rim of weathered face standing
+           proud of raw red cores and crumbled mortar (owner 11-29: posters and signs out, erosion in)
+  ivy_hang ivy come in through a gable, hanging down a wall in trailing strands: thick and woody at
+           the top, thinning to loose tips (wall at y = 0, leaves toward -Y)
+  ivy_trail a narrower trail of the same
+  emblem   the floor roundel as the game icon shows it: LobbyBuilder's rings, portal, sleepers and rails
+           with worn, tarnished brass, mottled slate and grained sleepers
+
+  --only=a,b builds just those props.
 """
 import bpy, bmesh, math, sys, random
 from pathlib import Path
@@ -26,7 +35,9 @@ args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = Path(args[0] if args else 'assets/hallwear')
 OUT.mkdir(parents=True, exist_ok=True)
 RENDER = '--no-render' not in args
+ONLY = next((a.split('=', 1)[1].split(',') for a in args if a.startswith('--only=')), None)
 TEX = 512
+TEX_FOR = {'emblem': 1024, 'ivy_hang': 1024}
 random.seed(1887)
 
 
@@ -148,10 +159,14 @@ def bake_export(ob):
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.02)
     bpy.ops.object.mode_set(mode='OBJECT')
-    im = bpy.data.images.new(f'{ob.name}_tex', TEX, TEX)
+    tex = TEX_FOR.get(ob.name, TEX)
+    im = bpy.data.images.new(f'{ob.name}_tex', tex, tex)
     for m in ob.data.materials:
         node = m.node_tree.nodes.new('ShaderNodeTexImage'); node.image = im
         m.node_tree.nodes.active = node
+    if ob.name == 'emblem':   # its brass bakes as colour: a metal's diffuse pass is black
+        for m in ob.data.materials:
+            m.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 0
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 32
     sc.render.bake.use_pass_direct = False; sc.render.bake.use_pass_indirect = False
     sc.render.bake.margin = 4
@@ -175,12 +190,16 @@ def shot(ob, path):
     lo = [ob.matrix_world @ Vector(c) for c in ob.bound_box]
     centre = sum(lo, Vector()) / 8; span = max((a - b).length for a in lo for b in lo)
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam)
-    cam.location = centre + Vector((span * .8, -span * 1.3, span * .55)); cam.data.lens = 50
+    # wall pieces face +Y once bake_export has turned them for the OBJ: look at their face, not the wall side
+    face = 1 if ob.name in ('spall', 'ivy_hang', 'ivy_trail') else -1
+    cam.location = centre + Vector((span * .8 * -face, span * 1.3 * face, span * .55)); cam.data.lens = 50
+    if ob.name == 'emblem':   # a floor inlay: from above, a little toward the hall
+        cam.location = centre + Vector((0, -span * .35, span * 1.25))
     cam.rotation_euler = (centre - cam.location).to_track_quat('-Z', 'Y').to_euler(); sc.camera = cam
     for loc, e, col in [((3, -4, 5), 600, (1, .82, .62)), ((-4, -1, 3), 180, (.7, .78, 1))]:
         lamp = bpy.data.objects.new('l', bpy.data.lights.new('l', 'AREA')); sc.collection.objects.link(lamp)
         lamp.data.energy = e * span; lamp.data.size = span; lamp.data.color = col
-        lamp.location = centre + Vector(loc) * span * .5
+        lamp.location = centre + Vector((loc[0], loc[1] * -face, loc[2])) * span * .5
         lamp.rotation_euler = (centre - lamp.location).to_track_quat('-Z', 'Y').to_euler()
     sc.world.use_nodes = True; sc.world.node_tree.nodes['Background'].inputs['Color'].default_value = (.03, .03, .035, 1)
     sc.render.resolution_x = sc.render.resolution_y = 480; sc.cycles.samples = 48; sc.cycles.use_denoising = True
@@ -374,8 +393,227 @@ def coat():
     return ob
 
 
+def spall():
+    """Brick spalled off the face where a poster hung, about 7.4 x 6 studs, wall at y = 0, out toward -Y."""
+    rnd = random.Random(29)
+    face = mat('spall_face', (.11, .045, .03), rough=.95, grime=.8)
+    cores = [mat('spall_core', (.2, .07, .042), rough=.9, grime=.7), mat('spall_core2', (.13, .05, .033), rough=.9, grime=.75),
+             mat('spall_core3', (.25, .1, .06), rough=.9, grime=.65), mat('spall_core4', (.08, .04, .03), rough=.95, grime=.8)]
+    mortar = mat('spall_mortar', (.09, .08, .065), rough=1., grime=.9)
+    W_, H_ = 7.4, 6.0
+    def edge(a):  # the break's outline: a ragged ellipse, lower edge drooping where the water ran
+        r = 1 + .18 * noise.noise(Vector((math.cos(a) * 2.3, math.sin(a) * 2.3, .7))) + .07 * math.sin(a * 9 + 2)
+        return Vector((math.cos(a) * W_ * .42 * r, 0, H_ / 2 + math.sin(a) * H_ * .4 * r * (1.12 if math.sin(a) < 0 else 1)))
+    parts = []
+    # the broken rim of the old face: a band round the outline, standing 0.09 proud, its inner edge chipped
+    bm = bmesh.new(); n = 72; outer = []; inner = []
+    for i in range(n):
+        a = 2 * math.pi * i / n; e = edge(a); c = Vector((0, 0, H_ / 2))
+        band = 1.08 + .14 * (.5 + .5 * noise.noise(Vector((math.cos(a) * 3.1, math.sin(a) * 3.1, 4.2))))
+        o = c + (e - c) * band; o.y = -.05 - rnd.uniform(0, .02)
+        k = c + (e - c) * (1 - rnd.uniform(.0, .09)); k.y = -.1 - rnd.uniform(0, .04)
+        outer.append(bm.verts.new(o)); inner.append(bm.verts.new(k))
+    for i in range(n):
+        bm.faces.new((outer[i], outer[(i + 1) % n], inner[(i + 1) % n], inner[i]))
+    parts.append(obj_from(bm, 'rim', face))
+    # inside: courses of raw brick cores, broken unevenly, with mortar sunk between them
+    pools = [bmesh.new() for _ in cores]
+    bm2 = bmesh.new()
+    def inside(x, z):
+        nx, nz = x / (W_ * .42), (z - H_ / 2) / (H_ * .4)
+        a = math.atan2(nz, nx); e = edge(a)
+        en = math.hypot(e.x / (W_ * .42), (e.z - H_ / 2) / (H_ * .4))
+        return math.hypot(nx, nz) < en * .9
+    row = 0; z = .3
+    while z < H_ - .2:
+        x = -W_ / 2 + (0.5 if row % 2 else 0)
+        while x < W_ / 2:
+            bw = 1.0 - .04; bh = .33 - .05
+            cx, cz = x + .5, z + .165
+            if inside(cx, cz) and rnd.random() > .1:     # a few gone altogether, the mortar behind showing
+                bm = rnd.choices(pools, weights=(5, 3, 2, 1))[0]
+                d = -.02 - rnd.uniform(0, .05)
+                l0 = -bw / 2 + (rnd.uniform(0, .35) if rnd.random() < .25 else 0)   # some broken short
+                l1 = bw / 2 - (rnd.uniform(0, .35) if rnd.random() < .25 else 0)
+                tilt = rnd.uniform(-.015, .015)
+                v = [bm.verts.new((cx + sx + rnd.uniform(-.04, .04), d + tilt * sx + rnd.uniform(-.01, .01), cz + sz * bh / 2 + rnd.uniform(-.03, .03)))
+                     for sx, sz in ((l0, -1), (l1, -1), (l1, 1), (l0, 1))]
+                bm.faces.new(v)
+            x += 1.0
+        z += .33; row += 1
+    for i, (b_, m_) in enumerate(zip(pools, cores)):
+        parts.append(obj_from(b_, f'cores{i}', m_))
+    # the mortar bed behind the cores, filling the break
+    n2 = 48; c0 = bm2.verts.new((0, -.012, H_ / 2)); ring = []
+    for i in range(n2):
+        e = edge(2 * math.pi * i / n2); e.y = -.012; ring.append(bm2.verts.new(e))
+    for i in range(n2):
+        bm2.faces.new((c0, ring[(i + 1) % n2], ring[i]))
+    parts.append(obj_from(bm2, 'bed', mortar))
+    return join(parts, 'spall')
+
+
+def ivy(name, w, h, strands, seed):
+    """Ivy hanging down a wall from the top edge (wall at y = 0, leaves toward -Y, base at z = 0):
+    strands wander down and branch, the cells near them fill with a lumpy leaf mass, three-lobed leaves
+    stand off its edges and over it, woody stems show at the top."""
+    rnd = random.Random(seed)
+    dark = mat(f'{name}_dark', (.018, .045, .016), rough=.45, grime=.7)
+    mid = mat(f'{name}_mid', (.045, .1, .03), rough=.4, grime=.45)
+    pale = mat(f'{name}_pale', (.09, .15, .045), rough=.45, grime=.35)
+    yel = mat(f'{name}_yellow', (.16, .12, .03), rough=.5, grime=.4)
+    rust = mat(f'{name}_rust', (.14, .05, .015), rough=.6, grime=.4)
+    wood = mat(f'{name}_stem', (.08, .05, .03), rough=.9, grime=.6, grain=60)
+    cell = .25
+    seen = []
+    todo = [((rnd.uniform(-w / 2 + .5, w / 2 - .5), h - .1), rnd.gauss(0, .3), b) for b in strands]
+    while todo:
+        (x, z), a, budget = todo.pop()
+        while budget > 0:
+            seen.append((x, z, budget))
+            a = max(-1.2, min(1.2, a * .85 + rnd.gauss(0, .22)))   # hangs: the angle eases to straight down
+            nx = x + .35 * math.sin(a)
+            if not (-w / 2 + .3 < nx < w / 2 - .3):
+                a = -a; nx = x + .35 * math.sin(a)
+            x = nx; z -= .35 * math.cos(a); budget -= .35
+            if z < .2:
+                break
+            if rnd.random() < .09:
+                todo.append(((x, z), a + rnd.choice((-1, 1)) * rnd.uniform(.4, .8), budget * .6))
+    nx_, nz_ = int(w / cell) + 1, int(h / cell) + 1
+    cov = set()
+    for (sx, sz, b) in seen:
+        rr = .35 + .5 * min(1., b / 6)        # thick near the top where the stems are old
+        for i in range(int((sx - rr + w / 2) / cell) - 1, int((sx + rr + w / 2) / cell) + 2):
+            for k in range(int((sz - rr) / cell) - 1, int((sz + rr) / cell) + 2):
+                cx, cz = -w / 2 + (i + .5) * cell, (k + .5) * cell
+                if 0 <= i < nx_ and 0 <= k < nz_ and (cx - sx) ** 2 + (cz - sz) ** 2 < rr * rr:
+                    cov.add((i, k))
+    bm = bmesh.new(); verts = {}
+    def vert(i, k):
+        if (i, k) not in verts:
+            full = all(c in cov for c in ((i - 1, k - 1), (i, k - 1), (i - 1, k), (i, k)))
+            x, z = -w / 2 + i * cell, k * cell
+            sw = .5 + .3 * noise.noise(Vector((x * .9, z * .9, seed))) + .2 * math.sin(x * 1.7 + z)
+            verts[(i, k)] = bm.verts.new((x, -(.08 + .22 * sw + rnd.uniform(0, .04)) if full else -.04, z))
+        return verts[(i, k)]
+    for (i, k) in cov:
+        bm.faces.new([vert(i, k), vert(i + 1, k), vert(i + 1, k + 1), vert(i, k + 1)])
+    parts = [obj_from(bm, f'{name}_mass', dark)]
+    pools = {m: bmesh.new() for m in (mid, pale, yel, rust)}
+    def leaf(x, z, out, size, ang, tilt):
+        roll = rnd.random()
+        m = mid if roll < .55 else pale if roll < .85 else yel if roll < .95 else rust
+        b = pools[m]
+        up = Vector((math.sin(ang), 0, -math.cos(ang)))          # hanging leaves point down
+        side = Vector((math.cos(ang), 0, math.sin(ang)))
+        nrm = Vector((0, -1, 0))
+        up = (up * math.cos(tilt) + nrm * math.sin(tilt)).normalized()
+        c = Vector((x, -out, z)) - up * size * .3
+        for lobe, length, spread in ((0., 1., .34), (1.05, .7, .3), (-1.05, .7, .3)):
+            d = up * math.cos(lobe) + side * math.sin(lobe)
+            q = d.cross(nrm).normalized()
+            pts = [c - q * size * spread, c + d * size * length, c + q * size * spread]
+            if (pts[1] - pts[0]).cross(pts[2] - pts[1]).y > 0:
+                pts.reverse()
+            b.faces.new([b.verts.new(v) for v in pts])
+    for (i, k) in sorted(cov):
+        cx, cz = -w / 2 + (i + .5) * cell, (k + .5) * cell
+        edge = [d for d in ((1, 0), (-1, 0), (0, 1), (0, -1)) if (i + d[0], k + d[1]) not in cov]
+        for d in edge[:2]:   # leaves standing off the edges break up the grid's outline
+            leaf(cx + d[0] * .3 + rnd.uniform(-.12, .12), cz + d[1] * .3 + rnd.uniform(-.12, .12), .08 + rnd.uniform(0, .15),
+                 rnd.uniform(.32, .5), rnd.uniform(-.6, .6) + d[0] * .6, rnd.uniform(.1, .6))
+        if rnd.random() < (.6 if not edge else .35):   # and a shingle of leaves over the mass
+            leaf(cx + rnd.uniform(-.15, .15), cz + rnd.uniform(-.15, .15), .25 + rnd.uniform(0, .15), rnd.uniform(.3, .48),
+                 rnd.uniform(-.7, .7), rnd.uniform(.3, .9))
+    for m, b in pools.items():
+        parts.append(obj_from(b, f'{name}_leaves_{m.name}', m))
+    for (sx, sz, b_) in seen[::6]:   # the old woody stems show only where the leaf mass is thin, along the top
+        if b_ > 6 and rnd.random() < .5:
+            parts.append(cyl(.035, .5, (sx, -.05, sz), rot=(0, rnd.uniform(-.4, .4), 0), name='stem', material=wood, verts=5))
+    return join(parts, name)
+
+
+def emblem():
+    """The floor roundel (Builders/LobbyBuilder's rosette, 30 across) as the game icon shows it (icon
+    B, passed 11-18): the same rings, portal, sleepers and rails, with the icon's worn surfaces: brass
+    polished unevenly with dark tarnish where boots never reach, slate mottled, sleepers in grain.
+    -Y here is toward the train."""
+    def lin3(r, g, b):
+        return tuple((c / 255) ** 2.2 for c in (r, g, b))
+
+    def worn(name, rgb, rough, amount, grain=False, tarnish=False):
+        m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; n = nt.nodes; L = nt.links
+        b = n['Principled BSDF']; b.inputs['Roughness'].default_value = rough
+        tex = n.new('ShaderNodeTexNoise'); tex.inputs['Scale'].default_value = .9 if grain else 2.4; tex.inputs['Detail'].default_value = 9
+        if grain:
+            mp = n.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (14, 1, 1)
+            tc = n.new('ShaderNodeTexCoord'); L.new(tc.outputs['Object'], mp.inputs['Vector']); L.new(mp.outputs['Vector'], tex.inputs['Vector'])
+        ramp = n.new('ShaderNodeValToRGB')
+        base = lin3(*rgb)
+        ramp.color_ramp.elements[0].color = (*[c * (1 - amount) for c in base], 1)
+        ramp.color_ramp.elements[1].color = (*[min(1, c * (1 + amount * .6)) for c in base], 1)
+        L.new(tex.outputs['Fac'], ramp.inputs['Fac']); col = ramp.outputs['Color']
+        if tarnish:
+            t2 = n.new('ShaderNodeTexNoise'); t2.inputs['Scale'].default_value = 3.5; t2.inputs['Detail'].default_value = 6
+            tr = n.new('ShaderNodeValToRGB'); tr.color_ramp.elements[0].position = .5; tr.color_ramp.elements[1].position = .68
+            mix = n.new('ShaderNodeMix'); mix.data_type = 'RGBA'; mix.inputs[7].default_value = (*lin3(70, 58, 36), 1)
+            L.new(t2.outputs['Fac'], tr.inputs['Fac']); L.new(tr.outputs['Color'], mix.inputs['Factor']); L.new(col, mix.inputs[6]); col = mix.outputs[2]
+        ao = n.new('ShaderNodeAmbientOcclusion'); ao.inputs['Distance'].default_value = .25
+        dirt = n.new('ShaderNodeMix'); dirt.data_type = 'RGBA'; dirt.inputs[7].default_value = (.02, .018, .015, 1)
+        inv = n.new('ShaderNodeMath'); inv.operation = 'SUBTRACT'; inv.inputs[0].default_value = 1; L.new(ao.outputs['AO'], inv.inputs[1])
+        gm = n.new('ShaderNodeMath'); gm.operation = 'MULTIPLY'; gm.inputs[1].default_value = .7; L.new(inv.outputs[0], gm.inputs[0])
+        L.new(gm.outputs[0], dirt.inputs['Factor']); L.new(col, dirt.inputs[6]); L.new(dirt.outputs[2], b.inputs['Base Color'])
+        return m
+
+    SLATE = worn('em_slate', (38, 40, 44), .75, .6)
+    BRASS = worn('em_brass', (172, 138, 80), .42, .45, tarnish=True)
+    VOID = worn('em_bore', (8, 8, 10), .9, .2)
+    WOOD = worn('em_sleeper', (110, 80, 54), .7, .4, grain=True)
+    parts = []
+
+    def disc(d, h, z, m, x=0., y=0., seg=96):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=seg, radius=d / 2, depth=h, location=(x, y, z + h / 2))
+        o = bpy.context.object; o.data.materials.append(m)
+        bev = o.modifiers.new('b', 'BEVEL'); bev.width = min(.03, h * .3); bev.segments = 2
+        bpy.ops.object.modifier_apply(modifier='b'); parts.append(o); return o
+
+    def slab(size, loc, m, rot=0.):
+        o = box(size, loc, rot=(0, 0, rot), bevel=.03, name='slab', material=m); parts.append(o); return o
+
+    # the rings at LobbyBuilder's heights (each layer's top 0.04 above the last)
+    disc(30, .04, 0, SLATE); disc(26, .08, 0, BRASS); disc(24.6, .12, 0, SLATE)
+    disc(24.1, .125, 0, BRASS, seg=128); disc(23.8, .13, 0, SLATE, seg=128)   # a fine bead inside the band
+    GROOVE = worn('em_joint', (14, 14, 16), .9, .2)
+    for k in range(16):   # the outer slate band laid as 16 cut stones
+        a = 2 * math.pi * k / 16
+        slab((2.0, .07, .01), (math.cos(a) * 14.0, math.sin(a) * 14.0, .045), GROOVE, rot=a)
+    BORE = -4.6     # toward the train
+    # the track runs under the portal's ring and into the dark: sleepers and rails sit below its top
+    RF, RN, VN, VF = 1.4, 5.8, -10.6, 2.4
+    for k in range(6):
+        t = 1 - (1 - k / 6) ** 1.6
+        v = VN + .6 + t * (VF - VN - 1.4)
+        half = RN + (RF - RN) * (v - VN) / (VF - VN)
+        slab((2 * half + 1.4 - k * .2, .9 - k * .09, .06), (0, -v, .135), WOOD)
+    for side in (-1, 1):
+        x0, y0, x1, y1 = side * RN, -VN, side * RF, -VF
+        L_ = math.hypot(x1 - x0, y1 - y0); ang = math.atan2(y1 - y0, x1 - x0)
+        nx_, ny_ = -math.sin(ang) * side, math.cos(ang) * side
+        slab((L_, .46, .05), ((x0 + x1) / 2, (y0 + y1) / 2, .17), BRASS, rot=ang)              # the head
+        slab((L_, .16, .04), ((x0 + x1) / 2 + nx_ * .3, (y0 + y1) / 2 + ny_ * .3, .15), VOID, rot=ang)   # its shadow
+    disc(9.4, .16, .06, BRASS, y=BORE); disc(8.4, .2, .06, VOID, y=BORE)
+    return join(parts, 'emblem')
+
+
 report = {}
-for build in (churn, trunk, hatbox, barrow, sack, puddle, coat):
+BUILDS = (churn, trunk, hatbox, barrow, sack, puddle, coat, spall,
+          lambda: ivy('ivy_hang', 7.2, 12.0, (14, 12, 9, 7, 5), 41),
+          lambda: ivy('ivy_trail', 3.0, 9.0, (10, 6), 53), emblem)
+NAMES = ('churn', 'trunk', 'hatbox', 'barrow', 'sack', 'puddle', 'coat', 'spall', 'ivy_hang', 'ivy_trail', 'emblem')
+for name, build in zip(NAMES, BUILDS):
+    if ONLY and name not in ONLY:
+        continue
     clear()
     ob = build()
     report[ob.name] = bake_export(ob)
