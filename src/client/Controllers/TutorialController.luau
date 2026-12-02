@@ -58,11 +58,23 @@ local function markSeen(id: string)
 	Net.Fire("HintSeen", id)
 end
 
-local function keyName(): string
+-- Touch wording when the last input was a tap, or on a touch device with no keyboard or
+-- gamepad in use (a phone that has only used the thumbstick, or nothing yet).
+local function onTouch(): boolean
 	local last = UserInputService:GetLastInputType()
+	if last == Enum.UserInputType.Touch then
+		return true
+	end
 	if string.find(last.Name, "Gamepad", 1, true) then
+		return false
+	end
+	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+end
+
+local function keyName(): string
+	if string.find(UserInputService:GetLastInputType().Name, "Gamepad", 1, true) then
 		return "A"
-	elseif last == Enum.UserInputType.Touch then
+	elseif onTouch() then
 		return "TAP"
 	end
 	return "SPACE"
@@ -71,8 +83,7 @@ end
 local function textOf(id: string): string
 	for _, prompt in T.Prompts do
 		if prompt.id == id then
-			local touch = UserInputService:GetLastInputType() == Enum.UserInputType.Touch
-			local text = if touch and prompt.touch then prompt.touch else prompt.text
+			local text = if onTouch() and prompt.touch then prompt.touch else prompt.text
 			return (string.gsub(text, "{KEY}", keyName()))
 		end
 	end
