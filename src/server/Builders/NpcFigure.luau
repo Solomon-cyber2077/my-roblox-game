@@ -189,9 +189,19 @@ local function dressRig(def: Npcs.NpcDef, model: Model, cframe: CFrame, spec: Np
 	rig:SetAttribute("Resident", def.id)
 	rig.Parent = model
 	CollectionService:AddTag(rig, RIG_TAG)
+	-- parts the rig hid itself (the dynamic head under the classic face head) stay hidden
+	local hidden: { [Instance]: boolean } = {}
+	for _, part in rig:GetDescendants() do
+		if (part:IsA("BasePart") or part:IsA("Decal")) and (part :: any).Transparency >= 1 then
+			hidden[part] = true
+		end
+	end
 	hideKit(model)
 	-- hideKit hid the rig too; show it again (its root stays invisible)
 	for _, part in rig:GetDescendants() do
+		if hidden[part] then
+			continue
+		end
 		if (part:IsA("BasePart") and part ~= root) or part:IsA("Decal") then
 			(part :: any).Transparency = 0
 		end
