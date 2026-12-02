@@ -350,27 +350,27 @@ function AudioController.Start()
 			end)
 		end)
 	end
-	-- the Stoker's takes, fetched in the background: his first drag is the warning that he is near, and a
-	-- take that is still loading when it is played starts late or is cut off by its maxSeconds
-	if Tuning.BruteRemake.Enabled then
-		task.spawn(function()
-			-- Sound instances, not bare ids: a bare id is fetched as an image and fails
-			local sounds: { Instance } = {}
-			for name, cue in Audio do
-				if string.sub(name, 1, 6) == "Stoker" then
-					local sound = Instance.new("Sound")
-					sound.SoundId = `rbxassetid://{cue.id}`
-					table.insert(sounds, sound)
-				end
+	-- takes fetched in the background, because one still loading when it is played starts late and is cut
+	-- off by its maxSeconds (on a phone the first grab's gasps came out clipped): the Stoker's (his first
+	-- drag is the warning that he is near) and the grab's breaths
+	local early = { Winded = true, TornBreath = true }
+	task.spawn(function()
+		-- Sound instances, not bare ids: a bare id is fetched as an image and fails
+		local sounds: { Instance } = {}
+		for name, cue in Audio do
+			if early[name] or (Tuning.BruteRemake.Enabled and string.sub(name, 1, 6) == "Stoker") then
+				local sound = Instance.new("Sound")
+				sound.SoundId = `rbxassetid://{cue.id}`
+				table.insert(sounds, sound)
 			end
-			pcall(function()
-				ContentProvider:PreloadAsync(sounds)
-			end)
-			for _, sound in sounds do
-				sound:Destroy()
-			end
+		end
+		pcall(function()
+			ContentProvider:PreloadAsync(sounds)
 		end)
-	end
+		for _, sound in sounds do
+			sound:Destroy()
+		end
+	end)
 	-- every other button on the screen sounds the same typewriter key as Ui.button's (which marks
 	-- itself Keyed and taps on its own): the hotbar, tabs, slots and the door chips. Movement stays
 	-- silent: the stick and jump (Roblox's TouchGui) and the RUN, LOOK and PING buttons
