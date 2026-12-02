@@ -590,10 +590,11 @@ function GrabController.Start()
 		if not held then
 			-- the rush after tearing free: gasps that slow as it ebbs
 			local rush = Trauma.rush()
-			if rush > 0.25 and os.clock() >= gaspAt then
-				gaspAt = os.clock() + 1.1 + 1.4 * (1 - rush)
+			-- a few gasps spaced out, not one take every second (owner 12-02: the gasps afterwards were faulty)
+			if rush > 0.4 and os.clock() >= gaspAt then
+				gaspAt = os.clock() + 1.8 + 1.8 * (1 - rush)
 				-- lighter and higher than before (owner, 11-10: the panting after escaping was deep and raspy)
-				audio("Winded", 0.18 + 0.22 * rush, 1.08 + math.random() * 0.1)
+				audio("Winded", 0.15 + 0.2 * rush, 1.03 + math.random() * 0.08)
 			end
 			return
 		end

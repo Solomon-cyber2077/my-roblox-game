@@ -488,8 +488,9 @@ local Cues: { [string]: Cue } = {
 		maxSeconds = 1.5,
 		mix = "Cues",
 	},
-	-- out of breath ("Gasp Trouble Breathing 4")
-	Winded = { id = 9114555843, volume = 3.41, maxSeconds = 0.9, mix = "Feedback" },
+	-- out of breath ("Gasp Trouble Breathing 4"); one at a time, so a quick run of presses in a grab
+	-- never stacks gasps on top of each other (owner 12-02: the grab gasps were the most faulty sound)
+	Winded = { id = 9114555843, volume = 3.41, maxSeconds = 0.9, mix = "Feedback", voices = 1 },
 
 	-- Footsteps by surface (Logic/Footsteps, Controllers/FootstepController): our own recordings,
 	-- made with tools/sfx/make_sfx.py.
