@@ -15,11 +15,12 @@ local HallProps: { [string]: Asset } = {
 	hatbox = { mesh = 125277676193961, texture = 107630013267107 },
 	barrow = { mesh = 124266200783682, texture = 78966560037717 },
 	sack = { mesh = 121432835497606, texture = 105301534801215 },
-	-- where the posters and signs hung (owner 11-29): add each id once its mesh and texture are uploaded;
-	-- until then Builders/HallWear keeps its part-built weathering and leaves the ivy out
-	-- spall = { mesh = 0, texture = 0 },
-	-- ivy_hang = { mesh = 0, texture = 0 },
-	-- ivy_trail = { mesh = 0, texture = 0 },
+	-- where the posters and signs hung (owner 11-29)
+	spall = { mesh = 75039615259905, texture = 70654239135531 },
+	ivy_hang = { mesh = 84197014242850, texture = 87356481134062 },
+	ivy_trail = { mesh = 98009048153173, texture = 108578065773980 },
+	-- the floor emblem, without the red lamp (Builders/LobbyBuilder)
+	emblem = { mesh = 106339332721533, texture = 108836652235097 },
 }
 
 return table.freeze(HallProps)
