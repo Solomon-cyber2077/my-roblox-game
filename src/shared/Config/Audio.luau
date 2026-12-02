@@ -370,6 +370,32 @@ local Cues: { [string]: Cue } = {
 		rollOff = 70,
 		mix = "Cues",
 	},
+	-- In a Hollow's grip (Controllers/GrabController): the same three voices cut to a short strained
+	-- cry on each struggle press and on the crush, heard only by the one held. One at a time.
+	GrabPain1 = {
+		id = 9116454870,
+		start = 0.18,
+		volume = 2.2,
+		maxSeconds = 0.55,
+		mix = "Feedback",
+		voices = 1,
+	},
+	GrabPain2 = {
+		id = 9116454961,
+		start = 0.57,
+		volume = 2.4,
+		maxSeconds = 0.55,
+		mix = "Feedback",
+		voices = 1,
+	},
+	GrabPain3 = {
+		id = 9116455270,
+		start = 0.85,
+		volume = 1.6,
+		maxSeconds = 0.55,
+		mix = "Feedback",
+		voices = 1,
+	},
 	RestoreBreath = {
 		id = 77836944589790,
 		volume = 2.0,
