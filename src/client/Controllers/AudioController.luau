@@ -353,7 +353,7 @@ function AudioController.Start()
 	-- takes fetched in the background, because one still loading when it is played starts late and is cut
 	-- off by its maxSeconds (on a phone the first grab's gasps came out clipped): the Stoker's (his first
 	-- drag is the warning that he is near) and the grab's breaths
-	local early = { Winded = true, TornBreath = true }
+	local early = { Winded = true, TornBreath = true, GrabPain1 = true, GrabPain2 = true, GrabPain3 = true }
 	task.spawn(function()
 		-- Sound instances, not bare ids: a bare id is fetched as an image and fails
 		local sounds: { Instance } = {}

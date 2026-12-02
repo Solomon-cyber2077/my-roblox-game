@@ -56,6 +56,7 @@ local Tuning = require(Shared.Config.Tuning)
 local RunRules = require(Shared.Logic.RunRules)
 local SkillCheck = require(Shared.Logic.SkillCheck)
 local Grab = require(Shared.Logic.Grab)
+local TearFeedback = require(Shared.Logic.TearFeedback)
 local GrabLook = require(Shared.Logic.GrabLook)
 
 local FrameTime = require(script.Parent.Parent.FrameTime)
@@ -114,6 +115,14 @@ local function audio(cue: string, gain: number?, pitch: number?)
 	end
 end
 
+local GRAB_PAINS = { "GrabPain1", "GrabPain2", "GrabPain3" }
+
+-- A short cry in the player's own voice (the one their torn-limb cry uses).
+local function pain(gain: number, pitchScale: number)
+	local index, pitch = TearFeedback.voice(Players.LocalPlayer.UserId, #GRAB_PAINS)
+	audio(GRAB_PAINS[index], gain, pitch * pitchScale)
+end
+
 -- Runs one step of a lock/unlock so a failure there never stops the rest; warns with its name.
 local function safely(name: string, step: () -> ())
 	local ok, err: any = pcall(step)
@@ -143,7 +152,7 @@ local function press()
 	struggle = math.min(struggle + 0.3, 1)
 	Struggle.punch()
 	Registry.CameraController.Shake(0.12)
-	audio("Winded", 0.35, 0.8 + math.random() * 0.3)
+	pain(0.6 + math.random() * 0.25, 0.95 + math.random() * 0.1)
 end
 
 local function onAction(_: string, state: Enum.UserInputState, _input: InputObject): Enum.ContextActionResult
@@ -690,7 +699,7 @@ function GrabController.Crushed(landsIn: number)
 	task.delay(landsIn, function()
 		Registry.CameraController.Shake(1.2)
 		audio("LimbThud", 1, 0.85)
-		audio("Winded", 0.9, 0.7)
+		pain(1, 0.9)
 	end)
 end
 
