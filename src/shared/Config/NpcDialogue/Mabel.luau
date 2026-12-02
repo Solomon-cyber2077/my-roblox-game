@@ -94,7 +94,7 @@ local Lines = {
 	{
 		id = "mabel_terminus",
 		topic = "NearEnd",
-		text = "Last stop. Stay close now. All of you. We all go back to the Depot together.",
+		text = "Look down the carriage. Is everyone aboard?",
 	},
 }
 
