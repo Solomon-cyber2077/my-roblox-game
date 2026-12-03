@@ -263,6 +263,12 @@ function StationService.ToWorld(x: number, y: number, z: number): Vector3
 	return StationService.Frame() * Vector3.new(x, y, z)
 end
 
+-- The ground's height at a station-local point (a remade stop's levels, banks and stairs; 0 when flat):
+-- add it to a height meant above the ground before ToWorld.
+function StationService.Ground(x: number, z: number): number
+	return if active then LayoutGen.groundAt(active.plan, x, z) else 0
+end
+
 function StationService.IsCollapsed(slabId: number): boolean
 	return active ~= nil and active.collapsed[slabId] == true
 end
@@ -341,7 +347,7 @@ function StationService.StragglerSpawn(): CFrame
 		return CFrame.new(StationService.ToWorld(x, 3, safe - 6))
 	end
 	local slab = candidates[math.random(1, #candidates)]
-	local position = StationService.ToWorld(slab.x, 3, slab.z)
+	local position = StationService.ToWorld(slab.x, 3 + LayoutGen.groundAt(plan, slab.x, slab.z), slab.z)
 	return CFrame.lookAt(position, Vector3.new(position.X, position.Y, 0))
 end
 

@@ -299,7 +299,21 @@ local edgeZ = Tuning.World.PlatformEdgeZ
 for _, spec in STOPS do
 	table.clear(dressed)
 	table.clear(village)
-	local plan = LayoutGen.generate(spec.id, seed, 1)
+	-- AUDIT_REMAKE=Ground,Facing: laid out with those station remake parts on (as lune run audit)
+	local remake: { [string]: boolean }? = nil
+	if process.env.AUDIT_REMAKE then
+		local on: { [string]: boolean } = {}
+		for name in string.gmatch(process.env.AUDIT_REMAKE, "[^,]+") do
+			on[name] = true
+		end
+		remake = on
+	end
+	local plan = LayoutGen.generate(spec.id, seed, 1, remake)
+	local lanes: { { number } } = {}
+	for key in plan.lanes or {} do
+		local gx, gz = key % plan.cols, key // plan.cols
+		table.insert(lanes, { -plan.length / 2 + (gx + 0.5) * plan.tile, (gz + 0.5) * plan.tile })
+	end
 	local model = StationBuilder.build(plan, CFrame.new(0, 0, edgeZ), Stations.List[spec.id].name).model
 	local parts, lights, groups = export(model, "")
 	-- the docked train beside the platform edge, as the audit and the preview place it
@@ -332,6 +346,8 @@ for _, spec in STOPS do
 		village = table.clone(village),
 		lights = lights,
 		skies = skies,
+		ground = plan.ground, -- the station remake's levels (Logic/LayoutGen Ground), nil when flat
+		lanes = lanes, -- its cobbled lane tiles as {x, z} middles (station-local), for the renderer's cameras
 	})
 	print(
 		`{spec.label} {spec.id}: {#parts} parts, {#dressed} kit meshes, {#village} village pieces,`,

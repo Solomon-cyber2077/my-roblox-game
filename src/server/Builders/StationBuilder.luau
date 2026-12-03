@@ -95,9 +95,15 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 	local rng = Random.new(plan.seed % 2147483647)
 
 	local model = Kit.model(`Station_{plan.archetype}`)
+	-- y is above the yard's level there (the station remake's ground; 0 on a flat stop)
 	local function L(x: number, y: number, z: number): CFrame
+		return docked * CFrame.new(x, y + LayoutGen.levelAt(plan, z), z)
+	end
+	-- y above the platform, whatever the ground does
+	local function flat(x: number, y: number, z: number): CFrame
 		return docked * CFrame.new(x, y, z)
 	end
+	local G = Tuning.StationRemake.Ground
 
 	local root = Kit.block(
 		model,
@@ -231,29 +237,58 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 			local foundation = slab.kind == "Foundation"
 			local building = if slab.building then plan.buildings[slab.building] else nil
 			local floorDef = if building then Buildings.Defs[building.kind] else nil
+			-- drawn for a plain tile only, as before the remake (the stop's other draws stay where they were)
+			local roll = if floorDef or foundation then 0 else rng:NextNumber()
+			-- the station remake's ground: a cobbled lane, or a bank sloping up across the tile
+			local lane = slab.kind == "Floor"
+				and plan.lanes ~= nil
+				and plan.lanes[slab.gz * plan.cols + slab.gx] == true
+			local low = LayoutGen.levelAt(plan, slab.z - slab.sizeZ / 2)
+			local rise = LayoutGen.levelAt(plan, slab.z + slab.sizeZ / 2 - 0.001) - low
+			local bank = slab.kind == "Floor" and rise > 0.01 and rise < 0.99 * slab.sizeZ
+			local base = if bank then low else LayoutGen.levelAt(plan, slab.z)
+			local function B(x: number, y: number, z: number): CFrame
+				return flat(x, y + base, z)
+			end
 			local color = if floorDef
 				then Kit.rgb(floorDef.floor)
 				elseif foundation then Kit.shade(palette.ground, 0.82)
-				else Kit.jitter(palette.ground, 0.07, rng:NextNumber())
-			top = Kit.block(
-				slabModel,
-				Vector3.new(slab.sizeX - 0.12, 2, slab.sizeZ - 0.12),
-				L(slab.x, -1, slab.z),
-				color,
-				{
-					material = if floorDef
-						then material(floorDef.floorMaterial)
-						elseif foundation then Enum.Material.Concrete
-						else groundMaterial,
-				}
-			)
+				elseif lane then Kit.jitter(Kit.rgb(G.LaneColor), 0.05, roll)
+				elseif bank then Kit.jitter(Kit.rgb(G.BankColor), 0.05, roll)
+				else Kit.jitter(palette.ground, 0.07, roll)
+			local surface = if floorDef
+				then material(floorDef.floorMaterial)
+				elseif foundation then Enum.Material.Concrete
+				elseif lane then Enum.Material.Cobblestone
+				elseif bank then Enum.Material.Grass
+				else groundMaterial
+			if bank then
+				-- the bank: one wedge, rising away from the train, its foot level with the tile in front
+				top = Kit.wedge(
+					slabModel,
+					Vector3.new(slab.sizeX - 0.12, rise, slab.sizeZ - 0.12),
+					B(slab.x, rise / 2, slab.z),
+					color,
+					{ material = surface }
+				)
+			else
+				top = Kit.block(
+					slabModel,
+					Vector3.new(slab.sizeX - 0.12, 2, slab.sizeZ - 0.12),
+					B(slab.x, -1, slab.z),
+					color,
+					{ material = surface }
+				)
+			end
+			-- under a bank's wedge the earth starts at its foot; under a flat top, 2 below it
+			local drop = if bank then 0 else -2
 			-- earth under the ground, then a narrower keel of rock: the island reads as land
 			-- torn out of the country, not a tray, and each slab takes its share down with it
 			local depth = 8 + rng:NextNumber() * 8 + (slab.z / plan.depth) * 6
 			local under = Kit.block(
 				slabModel,
 				Vector3.new(slab.sizeX - 0.8, depth, slab.sizeZ - 0.8),
-				L(slab.x, -2 - depth / 2, slab.z) * Kit.angles(0, rng:NextNumber() * 6 - 3, 0),
+				B(slab.x, drop - depth / 2, slab.z) * Kit.angles(0, rng:NextNumber() * 6 - 3, 0),
 				Kit.jitter(EARTH, 0.12, rng:NextNumber()),
 				{ material = Enum.Material.Ground }
 			)
@@ -266,9 +301,9 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 				local keel = Kit.block(
 					slabModel,
 					Vector3.new((slab.sizeX - 0.8) * 0.7, keelDepth, (slab.sizeZ - 0.8) * 0.7),
-					L(
+					B(
 						slab.x + rng:NextNumber() * 2 - 1,
-						-2 - depth + 0.6 - keelDepth / 2,
+						drop - depth + 0.6 - keelDepth / 2,
 						slab.z + rng:NextNumber() * 2 - 1
 					)
 						* Kit.angles(
@@ -289,9 +324,9 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 					local tooth = Kit.wedge(
 						slabModel,
 						Vector3.new(s, long, s * 1.3),
-						L(
+						B(
 							slab.x + rng:NextNumber() * 4 - 2,
-							-2 - depth - keelDepth * 0.6 - long / 2,
+							drop - depth - keelDepth * 0.6 - long / 2,
 							slab.z + rng:NextNumber() * 4 - 2
 						) * Kit.angles(180, rng:NextNumber() * 360, rng:NextNumber() * 10 - 5),
 						Kit.jitter(DEEP_ROCK, 0.1, rng:NextNumber()),
@@ -305,9 +340,9 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 						slabModel,
 						long,
 						0.3 + rng:NextNumber() * 0.3,
-						L(
+						B(
 							slab.x + rng:NextNumber() * 10 - 5,
-							-2 - rng:NextNumber() * depth * 0.6 - long / 2,
+							drop - rng:NextNumber() * depth * 0.6 - long / 2,
 							slab.z + rng:NextNumber() * 10 - 5
 						)
 							* Kit.angles(0, rng:NextNumber() * 360, 0)
@@ -327,6 +362,75 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 		slabParts[slab.id] = top
 	end
 
+	-- The station remake's ground: a retaining wall along every wall step, standing on the lower tiles against
+	-- the upper ones, and its flight of stairs (treads and cheeks) in the tile in front. They collide, and
+	-- each piece is welded to the tile it stands on, so it falls with it.
+	if plan.ground then
+		local stone = Kit.rgb(G.StoneColor)
+		local reach = plan.length / 2 - Stations.Edge.RailBack - 0.25
+		for _, step in plan.ground.steps do
+			if step.kind == "Wall" then
+				local z0 = step.z0
+				local level = LayoutGen.levelAt(plan, z0 - 0.001)
+				for gx = 0, plan.cols - 1 do
+					local x0 = -plan.length / 2 + gx * plan.tile
+					local x1 = x0 + plan.tile
+					local slab = LayoutGen.slabAt(plan, (x0 + x1) / 2, z0 - plan.tile / 2)
+					local base = if slab then slabParts[slab.id] else nil
+					if base and slab then
+						local flightHere = false
+						local flights: { { number } } = step.flights or {}
+						for _, flight in flights do
+							flightHere = flightHere or math.abs(flight[1] - x0) < 0.01
+						end
+						if flightHere then
+							local flight = Kit.model("Stairs", model)
+							local cheek, treads = 1, plan.ground.treads
+							local tread = plan.tile / treads
+							for k = 1, treads do
+								local h = step.rise * k / treads
+								Kit.block(
+									flight,
+									Vector3.new(plan.tile - 2 * cheek, h, tread),
+									flat((x0 + x1) / 2, level + h / 2, z0 - plan.tile + (k - 0.5) * tread),
+									Kit.shade(stone, 1.08),
+									{ material = Enum.Material.Concrete, collide = true }
+								)
+							end
+							for _, cx in { x0 + cheek / 2, x1 - cheek / 2 } do
+								local h = step.rise + 0.6
+								Kit.block(
+									flight,
+									Vector3.new(cheek, h, plan.tile),
+									flat(cx, level + h / 2, z0 - plan.tile / 2),
+									stone,
+									{ material = Enum.Material.Cobblestone, collide = true }
+								)
+							end
+							for _, part in flight:GetChildren() do
+								Kit.weld(part :: BasePart, base)
+							end
+						else
+							local a, b = math.max(x0, -reach), math.min(x1, reach)
+							if b - a > 0.5 then
+								local wall = Kit.block(
+									model,
+									Vector3.new(b - a, step.rise, G.WallThick),
+									flat((a + b) / 2, level + step.rise / 2, z0 - G.WallThick / 2),
+									stone,
+									{ material = Enum.Material.Cobblestone, collide = true }
+								)
+								wall.Name = "RetainingWall"
+								wall.Parent = base.Parent :: Instance
+								Kit.weld(wall, base)
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+
 	local function attachTo(container: Instance, slabId: number)
 		local base = slabParts[slabId]
 		for _, part in container:GetDescendants() do
@@ -343,8 +447,9 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 	-- Structures --------------------------------------------------------------------------------
 	for _, structure in plan.structures do
 		local piece = Kit.model(structure.kind, model)
-		local width = (if structure.rot == 90 then structure.d else structure.w) * plan.tile
-		local depth = (if structure.rot == 90 then structure.w else structure.d) * plan.tile
+		local turned = structure.rot % 180 == 90
+		local width = (if turned then structure.d else structure.w) * plan.tile
+		local depth = (if turned then structure.w else structure.d) * plan.tile
 		StructureKit.building(structure.kind, {
 			parent = piece,
 			base = slabParts[structure.slab],
@@ -361,35 +466,33 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 	local buildings: { [number]: BuildingBuilder.Handle } = {}
 	for _, building in plan.buildings do
 		local piece = Kit.model(building.kind, model)
-		buildings[building.id] = BuildingBuilder.build(
-			building.plan,
-			piece,
-			L(building.x, 0, building.z),
-			palette.accent,
-			plan.seed + building.id * 7919
-		)
+		-- the plan's front (its -z wall) turned to face building.rot (Tuning.StationRemake.Parts Facing)
+		local frame = L(building.x, 0, building.z) * Kit.angles(0, building.rot, 0)
+		buildings[building.id] =
+			BuildingBuilder.build(building.plan, piece, frame, palette.accent, plan.seed + building.id * 7919)
 		-- the stop's main building (its first landmark) has its walls dressed
 		if building.id == 1 then
 			local seed = plan.seed + building.id * 7919
-			RoomDecor.build(
-				piece,
-				L(building.x, 0, building.z),
-				building.plan,
-				BuildingGen.decor(building.plan, seed),
-				seed
-			)
+			RoomDecor.build(piece, frame, building.plan, BuildingGen.decor(building.plan, seed), seed)
 		end
 		-- a ledge of land outside the ways out that open over the island's edge, one per wall
 		local spans: { [string]: { alongZ: boolean, outward: number, at: number, lo: number, hi: number } } =
 			{}
 		for _, door in building.plan.doors do
 			if door.exterior and door.y < 1 then
-				local alongZ = door.axis == "X" -- the door faces along z
-				local x, z = building.x + door.x, building.z + door.z
+				-- the way the door faces, in station axes (the plan turned by building.rot)
+				local ox, oz = LayoutGen.turn(
+					building.rot,
+					if door.axis == "Z" then door.outward else 0,
+					if door.axis == "X" then door.outward else 0
+				)
+				local alongZ = oz ~= 0 -- the door faces along z
+				local outward = if alongZ then oz else ox
+				local x, z = LayoutGen.toStation(building, door.x, door.z)
 				local edge = if alongZ then plan.depth else plan.length / 2
-				local reach = if alongZ then z + door.outward * 12 else math.abs(x + door.outward * 12)
-				if (not alongZ or door.outward > 0) and reach > edge then
-					local key = `{door.axis}{door.outward}`
+				local reach = if alongZ then z + outward * 12 else math.abs(x + outward * 12)
+				if (not alongZ or outward > 0) and reach > edge then
+					local key = `{if alongZ then "X" else "Z"}{outward}`
 					local across = if alongZ then x else z
 					local span = spans[key]
 					if span then
@@ -398,8 +501,8 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 					else
 						spans[key] = {
 							alongZ = alongZ,
-							outward = door.outward,
-							at = if alongZ then edge else door.outward * edge,
+							outward = outward,
+							at = if alongZ then edge else outward * edge,
 							lo = across - door.width / 2,
 							hi = across + door.width / 2,
 						}
@@ -428,13 +531,7 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 		if VillageDress.enabled(plan.archetype, "Buildings") then
 			local base = slabParts[building.slab]
 			if base then
-				VillageDress.building(
-					building.plan,
-					piece,
-					L(building.x, 0, building.z),
-					base,
-					plan.seed + building.id * 7919
-				)
+				VillageDress.building(building.plan, piece, frame, base, plan.seed + building.id * 7919)
 			end
 		end
 	end

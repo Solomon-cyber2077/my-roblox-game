@@ -45,6 +45,21 @@ export type LandmarkRule = {
 	decor: boolean?, -- set dressing (default false): searched, but not counted in the stop's size (dwell, Hollow cap)
 }
 
+-- The ground (Tuning.StationRemake.Parts.Ground): the yard climbs away from the train in steps, each
+-- falling on a tile row. Bank: `rows` tiles of slope from row `row`, `rise` studs up. Wall: a retaining
+-- wall at the start of row `row`, the ground behind it `rise` higher, crossed only by stairs in the
+-- tile in front of it at column `stairs` (left out: where the main lane crosses). Nothing on the yard spans a step.
+export type TerrainStep = {
+	kind: "Bank" | "Wall",
+	row: number,
+	rows: number?,
+	rise: number,
+	stairs: number?,
+}
+
+-- trees: the extra trees at most (default Tuning.StationRemake.Ground.Trees)
+export type Terrain = { steps: { TerrainStep }, trees: number? }
+
 export type Village = {
 	rows: number, -- tiles of depth, the last rows of the stop
 	landmarks: { LandmarkRule }, -- placed in the Village zone
@@ -77,6 +92,7 @@ export type Archetype = {
 	village: Village?,
 	emergency: boolean?, -- the Emergency Village: no platform buildings, a cinder bank and the train's lights
 	yardLamps: number?, -- lamp pools at most (default Lamps.YardMax)
+	terrain: Terrain?, -- levels, banks and walls (only with the station remake's Ground part on)
 }
 
 local Archetypes: { [string]: Archetype } = {
@@ -126,6 +142,13 @@ local Archetypes: { [string]: Archetype } = {
 			"Haystack",
 		},
 		yardTrees = 6,
+		-- the ground (Tuning.StationRemake.Parts Ground, a draft for the owner's eye): two gentle field banks up to the farm lanes
+		terrain = {
+			steps = {
+				{ kind = "Bank", row = 10, rows = 2, rise = 4 },
+				{ kind = "Bank", row = 18, rows = 2, rise = 3 },
+			},
+		},
 		layout = {
 			style = "Street",
 			lane = 1,
@@ -184,6 +207,12 @@ local Archetypes: { [string]: Archetype } = {
 		edge = { fence = "FenceRail", trees = { "DeadTree", "Poplar", "DeadTree" }, treeChance = 0.6 },
 		dressing = { "Barrels", "Wheelbarrow", "Puddle", "Bonfire", "Cart", "MineCart", "Bonfire" },
 		yardTrees = 3,
+		-- the ground (Tuning.StationRemake.Parts Ground, a draft for the owner's eye): the coal drops: a staithe wall across the yard, the stacks on top
+		terrain = {
+			steps = {
+				{ kind = "Wall", row = 19, rise = 5 },
+			},
+		},
 		layout = {
 			style = "Sidings",
 			lane = 1,
@@ -243,6 +272,13 @@ local Archetypes: { [string]: Archetype } = {
 		edge = { fence = "FenceIron", trees = { "Poplar", "Birch" }, treeChance = 0.65 },
 		dressing = { "SignalPost", "Barrels", "Puddle", "Wheelbarrow", "Bonfire", "SignalPost" },
 		yardTrees = 3,
+		-- the ground (Tuning.StationRemake.Parts Ground, a draft for the owner's eye): the works climbs a bank, then a walled terrace
+		terrain = {
+			steps = {
+				{ kind = "Bank", row = 13, rows = 2, rise = 4 },
+				{ kind = "Wall", row = 25, rise = 4 },
+			},
+		},
 		layout = {
 			style = "Sidings",
 			lane = 1,
@@ -311,6 +347,14 @@ local Archetypes: { [string]: Archetype } = {
 			ground = { "BrokenRoad", "Rubble" },
 			groundCount = 8,
 		},
+		-- three levels: the lower town at the platform's height, a grass bank up to the market at +5, a
+		-- retaining wall with one flight of stairs up to the chapel streets at +10 (owner passed 2026-12-02)
+		terrain = {
+			steps = {
+				{ kind = "Bank", row = 13, rows = 2, rise = 5 },
+				{ kind = "Wall", row = 23, rise = 5, stairs = 18 },
+			},
+		},
 		-- the back streets: terraces down to the chapel
 		village = {
 			rows = 7,
@@ -359,6 +403,12 @@ local Archetypes: { [string]: Archetype } = {
 		edge = { fence = "WallStone", trees = { "Pine", "Birch", "Pine" }, treeChance = 0.55 },
 		dressing = { "Graves", "Puddle", "Bonfire", "Barrels", "Graves" },
 		yardTrees = 2,
+		-- the ground (Tuning.StationRemake.Parts Ground, a draft for the owner's eye): an embankment bank up toward the arches
+		terrain = {
+			steps = {
+				{ kind = "Bank", row = 8, rows = 2, rise = 5 },
+			},
+		},
 		layout = {
 			style = "Street",
 			lane = 1,
@@ -418,6 +468,13 @@ local Archetypes: { [string]: Archetype } = {
 		edge = { fence = "FenceRail", trees = { "Pine", "DeadTree", "Pine" }, treeChance = 0.75 },
 		dressing = { "MineCart", "Barrels", "Bonfire", "Puddle", "Wheelbarrow", "Puddle", "MineCart" },
 		yardTrees = 4,
+		-- the ground (Tuning.StationRemake.Parts Ground, a draft for the owner's eye): a steep spoil bank, then the pithead walled above it
+		terrain = {
+			steps = {
+				{ kind = "Bank", row = 11, rows = 2, rise = 6 },
+				{ kind = "Wall", row = 24, rise = 5 },
+			},
+		},
 		layout = {
 			style = "Yard",
 			lane = 1,
@@ -473,6 +530,13 @@ local Archetypes: { [string]: Archetype } = {
 		edge = { fence = "FencePicket", trees = { "Oak", "Oak", "Poplar" }, treeChance = 0.8 },
 		dressing = { "Swings", "Haystack", "Puddle", "Pump", "Scarecrow", "Graves", "Graves", "Swings" },
 		yardTrees = 6,
+		-- the ground (Tuning.StationRemake.Parts Ground, a draft for the owner's eye): the playing field banked up from the station, the school walled above it
+		terrain = {
+			steps = {
+				{ kind = "Bank", row = 13, rows = 2, rise = 4 },
+				{ kind = "Wall", row = 24, rise = 4 },
+			},
+		},
 		layout = {
 			style = "Yard",
 			lane = 1,
@@ -530,6 +594,13 @@ local Archetypes: { [string]: Archetype } = {
 		edge = { fence = "FenceIron", trees = { "Poplar", "Pine" }, treeChance = 0.7 },
 		dressing = { "Puddle", "Barrels", "Pump", "Graves", "Well", "Graves" },
 		yardTrees = 4,
+		-- the ground (Tuning.StationRemake.Parts Ground, a draft for the owner's eye): a low bank, then the infirmary terrace behind its wall
+		terrain = {
+			steps = {
+				{ kind = "Bank", row = 10, rows = 2, rise = 3 },
+				{ kind = "Wall", row = 23, rise = 5 },
+			},
+		},
 		layout = {
 			style = "Yard",
 			lane = 1,
@@ -588,6 +659,13 @@ local Archetypes: { [string]: Archetype } = {
 		edge = { fence = "Hedge", trees = { "Oak", "Poplar" }, treeChance = 0.7 },
 		dressing = { "Topiary", "Puddle", "Well", "Barrels", "Topiary", "Cart" },
 		yardTrees = 4,
+		-- the ground (Tuning.StationRemake.Parts Ground, a draft for the owner's eye): the gardens banked up from the forecourt, the hotel terrace walled above them
+		terrain = {
+			steps = {
+				{ kind = "Bank", row = 13, rows = 2, rise = 4 },
+				{ kind = "Wall", row = 24, rise = 5 },
+			},
+		},
 		layout = {
 			style = "Plaza",
 			lane = 1,
@@ -646,6 +724,14 @@ local Archetypes: { [string]: Archetype } = {
 		edge = { fence = "WallStone", trees = { "Oak", "DeadTree" }, treeChance = 0.6 },
 		dressing = { "PillarBox", "Cart", "Puddle", "Barrels", "Pump", "PillarBox" },
 		yardTrees = 3,
+		-- the ground (Tuning.StationRemake.Parts Ground, a draft for the owner's eye): a hill town: a bank up from the station, a wall below the back streets
+		terrain = {
+			trees = 100, -- the busiest stop: fewer, to keep it inside the part budget
+			steps = {
+				{ kind = "Bank", row = 12, rows = 2, rise = 5 },
+				{ kind = "Wall", row = 24, rise = 5 },
+			},
+		},
 		layout = {
 			style = "Street",
 			lane = 2,
@@ -705,6 +791,12 @@ local Archetypes: { [string]: Archetype } = {
 		edge = { fence = "FenceRail", trees = { "DeadTree", "Pine", "DeadTree" }, treeChance = 0.7 },
 		dressing = { "Haystack", "Cart", "Pump", "Well", "Wheelbarrow", "Puddle", "Scarecrow" },
 		yardTrees = 4,
+		-- the ground (Tuning.StationRemake.Parts Ground, a draft for the owner's eye): one bank up to the cottages
+		terrain = {
+			steps = {
+				{ kind = "Bank", row = 10, rows = 2, rise = 4 },
+			},
+		},
 		layout = {
 			style = "Street",
 			lane = 1,

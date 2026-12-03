@@ -938,7 +938,28 @@ local Tuning = {
 			Grounds = false, -- the stalking grounds (ruins, well yards, copses, wall and fence runs) and the patient stalk
 			Buildings = false, -- the kit over every building (windows, roofs, chimneys, landmarks)
 			Yard = false, -- yard surfaces, seam plates, verge weeds and the canopy's valance
+			Ground = false, -- levels, banks, retaining walls and stairs (Config/Stations terrain), cobbled lanes, dead gas posts, tree belts
+			Facing = false, -- every building and structure turned to front its nearest lane (the platform row faces the train)
 		} :: { [string]: boolean },
+		-- the Ground part: what goes with the levels (the same on both graphics settings: it all changes play)
+		Ground = {
+			StairSteps = 6, -- treads in a flight (the tile in front of a wall)
+			SideFlights = 0.2, -- a wall without a flight of its own gets one where the lane crosses and one this far in from each side
+			FlightGap = 6, -- tiles at least between two flights in one wall
+			WallThick = 1.2, -- the retaining wall, standing on the lower tile against the upper one
+			LaneColor = { 96, 90, 84 }, -- the cobbled lanes (the routes' slab tops)
+			BankColor = { 74, 78, 52 }, -- the grass banks between levels (smooth: the Performance ground)
+			StoneColor = { 112, 104, 94 }, -- the retaining wall and the stairs
+			PostSpacing = 30, -- studs at least between dead gas posts along the lanes
+			PostInset = 1.2, -- studs a post stands in from its lane tile's edge
+			TreeKind = "Snag", -- the prop they are laid out as
+			Trees = 150, -- extra trees at most, in belts down the sides and across the far end and copses in open ground
+			TreeBelt = 3, -- tiles in from each side, and from the far edge, that make the belts
+			Copses = 14, -- copse seeds; each takes the open tiles round it
+			CopseChance = 0.75, -- the chance each tile round a seed gets a tree
+			TreeJitter = 2.5, -- studs a tree stands off its tile's middle
+			OpenRows = 3, -- tile rows past the platform kept free of the new trees
+		},
 		-- the stops remade so far: all eleven since step 5 (the Halt in full; the others' landmark buildings
 		-- still to get pieces of their own)
 		Archetypes = {
@@ -969,6 +990,17 @@ local Tuning = {
 			Pine = { "PineDead", "PineDying" },
 			Birch = { "BirchDead" },
 			DeadTree = { "Snag", "Snag", "OakDeadB" },
+			-- the Ground part's tree belts and copses (Builders/StationDressing Snag), as the passed layout drew them
+			Snag = {
+				"OakDeadB",
+				"OakDeadA",
+				"PoplarDead",
+				"Snag",
+				"BirchDead",
+				"PineDead",
+				"PineDying",
+				"OakStag",
+			},
 		} :: { [string]: { string } },
 		-- overgrowth players push through and Hollows cannot see through (Tuning.SightCover)
 		GardenHedge = 0.3, -- the chance of a hedge along each edge where rough grass meets a path or cobbles

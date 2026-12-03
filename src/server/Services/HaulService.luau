@@ -236,7 +236,8 @@ function Service.Activate(built: any, plan: any)
 		return
 	end
 	local spot = plan.payroll
-	local position = Registry.StationService.ToWorld(spot.x, 1, spot.z)
+	local position =
+		Registry.StationService.ToWorld(spot.x, 1 + LayoutGen.groundAt(plan, spot.x, spot.z), spot.z)
 	crate = Builder.crate(built.model, CFrame.new(position))
 	ground = Registry.StationService.ToLocal(position)
 	local c = crate :: Model

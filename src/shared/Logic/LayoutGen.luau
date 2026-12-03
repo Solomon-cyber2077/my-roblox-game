@@ -56,6 +56,7 @@ export type Building = {
 	z: number,
 	zone: string,
 	plan: BuildingGen.Plan,
+	rot: number, -- degrees (0, 90, 180, 270): the plan's front (its -z wall) turned to face this way
 }
 
 export type Sleeper = { x: number, y: number, z: number, rot: number, kind: string, building: number }
@@ -89,6 +90,15 @@ export type Loose = { id: number, item: string, slab: number, x: number, z: numb
 -- size: a prop that spans a length (a fence along its tile, the platform canopy) is told how long.
 export type Prop = { kind: string, slab: number, x: number, z: number, rot: number, size: number? }
 
+-- The ground's steps in station-local studs (Logic/LayoutGen.groundAt): a bank slopes from z0 to z1; a
+-- wall stands at z0 with the ground behind it `rise` higher, and each of its flights of stairs ({x0, x1})
+-- fills the tile in front.
+export type Step = { kind: string, z0: number, z1: number, rise: number, flights: { { number } }? }
+export type Ground = { steps: { Step }, tile: number, treads: number }
+
+-- Which parts of the station remake to lay out (Tuning.StationRemake.Parts names); nil reads Tuning.
+export type Remake = { Ground: boolean?, Facing: boolean? }
+
 export type Plan = {
 	archetype: string,
 	seed: number,
@@ -112,6 +122,13 @@ export type Plan = {
 	-- the clear spot at the very back kept for the payroll crate (nil at the
 	-- Emergency Village)
 	payroll: { x: number, z: number, slab: number }?,
+	-- the station remake's ground (nil: flat, as before); lanes are the route tiles, cobbled
+	ground: Ground?,
+	lanes: { [number]: boolean }?,
+	-- walls between tiles (keyed like blocked): wallsZ[k], none between tile k and the one at +z; wallsX[k],
+	-- none between tile k and the one at +x
+	wallsZ: { [number]: boolean }?,
+	wallsX: { [number]: boolean }?,
 }
 
 local CONTAINER_ORDER = { "Crate", "Locker", "CoalBin", "ToolChest", "Vault" }
@@ -141,9 +158,21 @@ function LayoutGen.zoneFor(z: number, depth: number, safe: number, village: numb
 	return "Far"
 end
 
-function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number): Plan
+function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, remake: Remake?): Plan
 	local arch = Stations.List[archetypeId]
 	assert(arch, `unknown archetype {archetypeId}`)
+	local remakeCfg = Tuning.StationRemake
+	local function remakePart(part: string): boolean
+		if remake then
+			return (remake :: any)[part] == true
+		end
+		return remakeCfg.Enabled
+			and remakeCfg.Archetypes[archetypeId] == true
+			and remakeCfg.Parts[part] == true
+	end
+	local terrain = if remakePart("Ground") then arch.terrain else nil
+	local facing = remakePart("Facing")
+	local G = remakeCfg.Ground
 
 	local tile = Tuning.World.TileSize
 	local safe = Tuning.World.SafeStrip
@@ -172,12 +201,77 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number):
 		return gz * cols + gx + 1
 	end
 
+	-- The ground's steps (Config/Stations terrain): the rows a bank slopes over, and the walls with their stairs
+	local bankRow: { [number]: boolean } = {}
+	local walls: { { row: number, fixed: number?, flights: { number } } } = {}
+	if terrain then
+		for _, step in terrain.steps do
+			if step.kind == "Bank" then
+				for gz = step.row, step.row + (step.rows or 1) - 1 do
+					bankRow[gz] = true
+				end
+			else
+				table.insert(walls, { row = step.row, fixed = step.stairs, flights = {} })
+			end
+		end
+	end
+	-- Whether rows gz .. gz + d - 1 can carry a building: one level, off the banks and the row at a bank's
+	-- foot (a door there would swing out over the slope), and off the rows either side of a wall (a door
+	-- there would open over the drop, or into the wall)
+	local function level(gz: number, d: number): boolean
+		for z = gz, gz + d do
+			if bankRow[z] then
+				return false
+			end
+		end
+		for _, wall in walls do
+			if wall.row >= gz and wall.row - 1 <= gz + d - 1 then
+				return false
+			end
+		end
+		return true
+	end
+	-- The stairs' tile and the landing above it (kept open: a route)
+	local function stairsAt(gx: number, gz: number): boolean
+		for _, wall in walls do
+			if table.find(wall.flights, gx) and (gz == wall.row - 1 or gz == wall.row) then
+				return true
+			end
+		end
+		return false
+	end
+	-- Whether a wall, or a flight's cheek, stands between tile (gx, gz) and its neighbour (nx, nz): a wall is
+	-- crossed only up its stairs, and a flight is entered from below and left at the top
+	local function walled(gx: number, gz: number, nx: number, nz: number): boolean
+		for _, wall in walls do
+			if
+				gx == nx
+				and math.min(gz, nz) == wall.row - 1
+				and math.max(gz, nz) == wall.row
+				and not table.find(wall.flights, gx)
+			then
+				return true
+			end
+			if
+				gz == nz
+				and gz == wall.row - 1
+				and (table.find(wall.flights, gx) or table.find(wall.flights, nx))
+			then
+				return true
+			end
+		end
+		return false
+	end
+
 	-- 0 = walkable, otherwise the id of the structure standing there.
 	local occupancy: { number } = table.create(cols * rows, 0)
 	local structureKind: { [number]: string } = {}
 
 	local function canPlace(gx: number, gz: number, w: number, d: number): boolean
 		if gx < 0 or gz < safeRows or gx + w > cols or gz + d > rows then
+			return false
+		end
+		if terrain and not level(gz, d) then
 			return false
 		end
 		-- One tile of margin keeps a walkable lane around every building.
@@ -222,7 +316,13 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number):
 			head += 1
 			for _, dir in DIRECTIONS do
 				local nx, nz = cell[1] + dir[1], cell[2] + dir[2]
-				if nx >= 0 and nx < cols and nz >= 0 and nz < rows then
+				if
+					nx >= 0
+					and nx < cols
+					and nz >= 0
+					and nz < rows
+					and not walled(cell[1], cell[2], nx, nz)
+				then
 					local i = index(nx, nz)
 					if occupancy[i] == 0 and not seen[i] then
 						seen[i] = true
@@ -249,7 +349,7 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number):
 		end
 	end
 	-- A lane `width` tiles wide from row gz0 to gz1 that steps sideways now and then.
-	local function lane(gx: number, gz0: number, gz1: number, width: number)
+	local function lane(gx: number, gz0: number, gz1: number, width: number): number
 		for gz = gz0, gz1 do
 			for k = 0, width - 1 do
 				reserve(gx + k, gz, 5)
@@ -262,6 +362,7 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number):
 				gx = nx
 			end
 		end
+		return gx
 	end
 	local function middleRow(zone: string): number
 		local found: { number } = {}
@@ -288,6 +389,27 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number):
 			local gz = if layout.style == "Plaza"
 				then math.clamp(middleRow("Mid") - d // 2, safeRows + 2, rows - 2 - d)
 				else safeRows + rng:int(1, 2)
+			if terrain then
+				-- the square on one level, clear of the row before a wall (the lane to the stairs runs there)
+				local function fits(at: number): boolean
+					if at < safeRows + 2 or at > rows - 2 - d or not level(at, d) then
+						return false
+					end
+					for _, wall in walls do
+						if at < wall.row and at + d > wall.row - 2 then
+							return false
+						end
+					end
+					return true
+				end
+				for k = 0, rows do
+					local at = if k % 2 == 0 then gz - k // 2 else gz + (k + 1) // 2
+					if fits(at) then
+						gz = at
+						break
+					end
+				end
+			end
 			square = { gx, gz, w, d }
 			for x = gx, gx + w - 1 do
 				for z = gz, gz + d - 1 do
@@ -295,9 +417,59 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number):
 				end
 			end
 			lane(rng:int(gx, gx + w - width), safeRows, gz - 1, width)
-			lane(rng:int(gx, gx + w - width), gz + d, rows - 1, width)
+			local wall = walls[1]
+			if wall and wall.fixed and gz + d <= wall.row - 2 then
+				-- the lane on runs to the row before the wall, along it to the stairs, and on up from the landing
+				local stairs, row = wall.fixed :: number, wall.row
+				local at = lane(rng:int(gx, gx + w - width), gz + d, row - 2, width)
+				for x = math.min(at, stairs), math.max(at + width - 1, stairs) do
+					reserve(x, row - 2, 5)
+				end
+				reserve(stairs, row - 1, 5)
+				lane(math.clamp(stairs, 1, cols - 1 - width), row, rows - 1, width)
+			else
+				lane(rng:int(gx, gx + w - width), gz + d, rows - 1, width)
+			end
 		else
 			lane(rng:int(3, cols - 3 - width), safeRows, rows - 1, width)
+		end
+	end
+
+	--[[
+		A wall with a flight of its own (Config/Stations terrain `stairs`) has that one. Any other gets one where
+		the stop's main lane crosses it (a column the lane holds on both sides, the nearest the middle; with no
+		lane, the middle) and one toward each side (Ground.SideFlights of the width in), so no corner is far
+		from a way up. Every flight, its landing and the tile below it stay open.
+	]]
+	for _, wall in walls do
+		if wall.fixed then
+			table.insert(wall.flights, wall.fixed)
+		else
+			local best, bestGap = cols // 2, math.huge
+			for gx = 1, cols - 2 do
+				local crossing = route[index(gx, wall.row - 1)] ~= nil and route[index(gx, wall.row)] ~= nil
+				if crossing and math.abs(gx - cols // 2) < bestGap then
+					best, bestGap = gx, math.abs(gx - cols // 2)
+				end
+			end
+			table.insert(wall.flights, best)
+			for _, at in { G.SideFlights, 1 - G.SideFlights } do
+				local gx = math.clamp(math.floor(cols * at + 0.5), 2, cols - 3)
+				local apart = true
+				for _, other in wall.flights do
+					if math.abs(other - gx) < G.FlightGap then
+						apart = false
+					end
+				end
+				if apart then
+					table.insert(wall.flights, gx)
+				end
+			end
+		end
+		for _, stairs in wall.flights do
+			reserve(stairs, wall.row - 2, 5)
+			reserve(stairs, wall.row - 1, 5)
+			reserve(stairs, wall.row, 5)
 		end
 	end
 
@@ -364,11 +536,13 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number):
 				return nil
 			end
 			local lot = rng:weighted(candidates)
-			fill(lot[1], lot[2], w, d, value)
+			-- a lot tagged turned (lot[3] == 1) has its footprint the other way round
+			local lw, ld = if lot[3] == 1 then d else w, if lot[3] == 1 then w else d
+			fill(lot[1], lot[2], lw, ld, value)
 			if connected() then
 				return lot
 			end
-			fill(lot[1], lot[2], w, d, 0)
+			fill(lot[1], lot[2], lw, ld, 0)
 			for k, entry in candidates do
 				if entry.value == lot then
 					table.remove(candidates, k)
@@ -390,6 +564,58 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number):
 		end
 	end
 
+	--[[
+		Facing (Tuning.StationRemake.Parts Facing): the turn (degrees) that fronts a footprint onto its
+		nearest lane, from `allowed`. A front at rot 0 faces -z (the train), 90 faces -x, 180 +z, 270 +x.
+		The platform counts as a lane, and the row by the platform always faces the train.
+	]]
+	local REACH = 6 -- tiles looked out from each side
+	local function laneAt(x: number, z: number): boolean
+		if x < 0 or x >= cols or z < 0 or z >= rows then
+			return false
+		end
+		return z < safeRows or route[index(x, z)] ~= nil
+	end
+	local function facingOf(gx: number, gz: number, w: number, d: number, allowed: { number }): number
+		if gz <= safeRows + 1 and table.find(allowed, 0) then
+			return 0
+		end
+		local best, bestGap = allowed[1], math.huge
+		for _, rot in allowed do
+			local gap = math.huge
+			for k = 0, REACH - 1 do
+				local hit = false
+				if rot == 0 or rot == 180 then
+					local z = if rot == 0 then gz - 1 - k else gz + d + k
+					for x = gx, gx + w - 1 do
+						hit = hit or laneAt(x, z)
+					end
+				else
+					local x = if rot == 90 then gx - 1 - k else gx + w + k
+					for z = gz, gz + d - 1 do
+						hit = hit or laneAt(x, z)
+					end
+				end
+				if hit then
+					gap = k
+					break
+				end
+			end
+			-- ties go to the train side first
+			if gap < bestGap then
+				best, bestGap = rot, gap
+			end
+		end
+		return if bestGap == math.huge and table.find(allowed, 0) then 0 else best
+	end
+	local ALL_TURNS = { 0, 90, 270, 180 }
+	local function turnsFor(swapped: boolean, even: boolean): { number }
+		if even then
+			return ALL_TURNS
+		end
+		return if swapped then { 90, 270 } else { 0, 180 }
+	end
+
 	-- Enterable buildings first: they are the biggest, and the stop is built around them --
 	local buildings: { Building } = {}
 	local landmarks: { Stations.LandmarkRule } = table.clone(arch.landmarks or {})
@@ -402,10 +628,34 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number):
 		local def = Buildings.Defs[rule.kind]
 		local w, d = def.size[1], def.size[2]
 		local id = #buildings + 1
-		local lot = settle(lots(w, d, inZones(rule.zones, d // 2)), w, d, LANDMARK + id)
-			or settle(lots(w, d, anyZone(rule.zones, d // 2)), w, d, LANDMARK + id)
+		local function both(rowOk: (number) -> boolean): { Rng.Weighted<{ number }> }
+			local out = lots(w, d, rowOk)
+			if facing and w ~= d then
+				-- facing: the footprint may lie either way round (a turned lot carries a 1), except by the
+				-- platform, where the row faces the train
+				for _, entry in lots(d, w, rowOk) do
+					if entry.value[2] > safeRows + 1 then
+						table.insert(
+							out,
+							{ weight = entry.weight, value = { entry.value[1], entry.value[2], 1 } }
+						)
+					end
+				end
+			end
+			return out
+		end
+		local lot = settle(both(inZones(rule.zones, d // 2)), w, d, LANDMARK + id)
+			or settle(both(anyZone(rule.zones, d // 2)), w, d, LANDMARK + id)
 		if lot then
 			local gx, gz = lot[1], lot[2]
+			local rot = 0
+			if facing then
+				local swapped = lot[3] == 1
+				if swapped then
+					w, d = d, w
+				end
+				rot = facingOf(gx, gz, w, d, turnsFor(swapped, w == d))
+			end
 			table.insert(buildings, {
 				id = id,
 				kind = rule.kind,
@@ -418,6 +668,7 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number):
 				z = tileZ(gz) + (d - 1) * tile / 2,
 				zone = zoneOf(gz + d // 2),
 				plan = BuildingGen.generate(rule.kind, Rng.derive(seed, "landmark", id)),
+				rot = rot,
 			})
 		end
 	end
@@ -436,7 +687,15 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number):
 						cost += 1
 					end
 				end
-				local apart = not table.find(sidings, gz) and not table.find(sidings, gz - 1)
+				-- never along a wall's foot or its top (a track would cross the flights)
+				local nearWall = false
+				for _, wall in walls do
+					nearWall = nearWall or (gz >= wall.row - 2 and gz <= wall.row)
+				end
+				local apart = not table.find(sidings, gz)
+					and not table.find(sidings, gz - 1)
+					and not bankRow[gz]
+					and not nearWall
 				if apart and cost < bestCost then
 					best, bestCost = gz, cost
 				end
@@ -458,9 +717,11 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number):
 		for _ = 1, rule.count do
 			local w, d = footprint[1], footprint[2]
 			local rot = 0
+			local swapped = false
 			if w ~= d and not NO_ROTATE[rule.kind] and rng:chance(0.5) then
 				w, d = d, w
 				rot = 90
+				swapped = true
 			end
 			local id = #structures + 1
 			local lot: { number }? = nil
@@ -483,6 +744,9 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number):
 			end
 			if lot then
 				local gx, gz = lot[1], lot[2]
+				if facing and not NO_ROTATE[rule.kind] then
+					rot = facingOf(gx, gz, w, d, turnsFor(swapped, w == d))
+				end
 				structureKind[id] = rule.kind
 				table.insert(structures, {
 					id = id,
@@ -677,7 +941,14 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number):
 			if zone == nil or zoneOf(gz) == zone then
 				for gx = 0, cols - 1 do
 					local i = index(gx, gz)
-					if occupancy[i] == 0 and not claimed[i] and not keepClear[i] and not onEdge(gx, gz) then
+					if
+						occupancy[i] == 0
+						and not claimed[i]
+						and not keepClear[i]
+						and not onEdge(gx, gz)
+						and not bankRow[gz]
+						and not stairsAt(gx, gz)
+					then
 						table.insert(out, { gx, gz })
 					end
 				end
@@ -762,6 +1033,7 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number):
 		for _, item in building.plan.items do
 			if item.container then
 				local def = Loot.Containers[item.container]
+				local ix, iz = LayoutGen.toStation(building, item.x, item.z)
 				table.insert(containers, {
 					id = #containers + 1,
 					kind = item.container,
@@ -769,9 +1041,9 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number):
 					building = building.id,
 					zone = if def and def.farOnly then "Far" else building.zone,
 					slab = building.slab,
-					x = building.x + item.x,
-					z = building.z + item.z,
-					rot = item.rot,
+					x = ix,
+					z = iz,
+					rot = item.rot + building.rot,
 					y = if item.y and item.y > 0 then item.y else nil,
 				})
 			end
@@ -780,11 +1052,12 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number):
 			if spot.y and spot.y > 0 then
 				continue -- nothing sleeps upstairs (yet)
 			end
+			local sx, sz = LayoutGen.toStation(building, spot.x, spot.z)
 			table.insert(sleepers, {
-				x = building.x + spot.x,
+				x = sx,
 				y = 0,
-				z = building.z + spot.z,
-				rot = spot.rot,
+				z = sz,
+				rot = spot.rot + building.rot,
 				kind = spot.kind,
 				building = building.id,
 			})
@@ -1208,6 +1481,144 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number):
 		end
 	end
 
+	-- The ground (the station remake's Ground part): dead gas posts along the lanes and belts of trees --
+	if terrain then
+		--[[
+			Dead gas posts, unlit (owner: "Dead, unlit posts"): on lane tiles, at the edge against open ground
+			(never against a building, so no door is blocked, and never over a wall), PostSpacing apart, the
+			side tried first turning with each post so they alternate.
+		]]
+		local cells: { { number } } = {}
+		for gz = safeRows, rows - 2 do
+			for gx = 1, cols - 2 do
+				local i = index(gx, gz)
+				if route[i] and not claimed[i] and not bankRow[gz] and not stairsAt(gx, gz) then
+					table.insert(cells, { gx, gz })
+				end
+			end
+		end
+		rng:shuffle(cells)
+		local posts: { { number } } = {}
+		for _, cell in cells do
+			local gx, gz = cell[1], cell[2]
+			for k = 0, 3 do
+				local dir = DIRECTIONS[(#posts + k) % 4 + 1]
+				local nx, nz = gx + dir[1], gz + dir[2]
+				if
+					nx > 0
+					and nx < cols - 1
+					and nz >= safeRows
+					and nz < rows - 1
+					and route[index(nx, nz)] == nil
+					and occupancy[index(nx, nz)] == 0
+					and not bankRow[nz]
+					and not walled(gx, gz, nx, nz)
+				then
+					local x = tileX(gx) + dir[1] * (tile / 2 - G.PostInset)
+					local z = tileZ(gz) + dir[2] * (tile / 2 - G.PostInset)
+					local apart = true
+					for _, other in posts do
+						if (other[1] - x) ^ 2 + (other[2] - z) ^ 2 < G.PostSpacing ^ 2 then
+							apart = false
+							break
+						end
+					end
+					if apart then
+						table.insert(posts, { x, z })
+						table.insert(props, {
+							kind = "GasPost",
+							slab = slabOfTile[index(gx, gz)],
+							x = x,
+							z = z,
+							rot = if dir[1] ~= 0 then 0 else 90,
+						})
+					end
+					break
+				end
+			end
+		end
+
+		--[[
+			More trees: copses in the open ground, then belts down both sides and across the far end. Never on
+			a lane, a bank or the stairs, never beside a building or structure, and the rows by the platform
+			stay open.
+		]]
+		local treeCount = terrain.trees or G.Trees
+		local function treeTile(gx: number, gz: number): boolean
+			if gx < 1 or gx > cols - 2 or gz < safeRows + G.OpenRows or gz > rows - 2 then
+				return false
+			end
+			local i = index(gx, gz)
+			if
+				occupancy[i] ~= 0
+				or claimed[i]
+				or keepClear[i]
+				or route[i]
+				or bankRow[gz]
+				or stairsAt(gx, gz)
+			then
+				return false
+			end
+			for dx = -1, 1 do
+				for dz = -1, 1 do
+					local x, z = gx + dx, gz + dz
+					if x >= 0 and x < cols and z >= 0 and z < rows and occupancy[index(x, z)] ~= 0 then
+						return false
+					end
+				end
+			end
+			return true
+		end
+		local function belt(gx: number, gz: number): boolean
+			return gx <= G.TreeBelt or gx >= cols - 1 - G.TreeBelt or gz >= rows - 1 - G.TreeBelt
+		end
+		local open: { { number } } = {}
+		local edgeTiles: { { number } } = {}
+		for gz = safeRows, rows - 1 do
+			for gx = 0, cols - 1 do
+				if treeTile(gx, gz) then
+					table.insert(if belt(gx, gz) then edgeTiles else open, { gx, gz })
+				end
+			end
+		end
+		local order: { { number } } = {}
+		rng:shuffle(open)
+		for k = 1, math.min(G.Copses, #open) do
+			local seed0 = open[k]
+			for dx = -1, 1 do
+				for dz = -1, 1 do
+					if (dx == 0 and dz == 0) or rng:chance(G.CopseChance) then
+						table.insert(order, { seed0[1] + dx, seed0[2] + dz })
+					end
+				end
+			end
+		end
+		rng:shuffle(edgeTiles)
+		for _, cell in edgeTiles do
+			table.insert(order, cell)
+		end
+		local planted = 0
+		for _, cell in order do
+			if planted >= treeCount then
+				break
+			end
+			local gx, gz = cell[1], cell[2]
+			if treeTile(gx, gz) then
+				local i = index(gx, gz)
+				claimed[i] = true
+				planted += 1
+				local j = G.TreeJitter
+				table.insert(props, {
+					kind = G.TreeKind,
+					slab = slabOfTile[i],
+					x = tileX(gx) + rng:range(-j, j),
+					z = tileZ(gz) + rng:range(-j, j),
+					rot = rng:range(0, 360),
+				})
+			end
+		end
+	end
+
 	local blocked: { [number]: boolean } = {}
 	for i = 1, cols * rows do
 		local id = occupancy[i]
@@ -1223,6 +1634,53 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number):
 		table.insert(lanes, -arch.length / 2 + arch.length * (i - 0.5) / laneCount)
 	end
 	rng:shuffle(lanes)
+
+	-- The ground as the builder and the services read it
+	local ground: Ground? = nil
+	local laneTiles: { [number]: boolean }? = nil
+	local wallsZ: { [number]: boolean }? = nil
+	local wallsX: { [number]: boolean }? = nil
+	if terrain then
+		local steps: { Step } = {}
+		local wallCount = 0
+		for _, step in terrain.steps do
+			local z0 = step.row * tile
+			if step.kind == "Bank" then
+				table.insert(
+					steps,
+					{ kind = "Bank", z0 = z0, z1 = z0 + (step.rows or 1) * tile, rise = step.rise }
+				)
+			else
+				-- its flights as laid out
+				wallCount += 1
+				local flights: { { number } } = {}
+				for _, gx in walls[wallCount].flights do
+					local x0 = tileX(gx) - tile / 2
+					table.insert(flights, { x0, x0 + tile })
+				end
+				table.insert(steps, { kind = "Wall", z0 = z0, z1 = z0, rise = step.rise, flights = flights })
+			end
+		end
+		ground = { steps = steps, tile = tile, treads = G.StairSteps }
+		local laneSet: { [number]: boolean } = {}
+		for i in route do
+			laneSet[i - 1] = true
+		end
+		laneTiles = laneSet
+		local zs: { [number]: boolean } = {}
+		local xs: { [number]: boolean } = {}
+		for gz = 0, rows - 2 do
+			for gx = 0, cols - 1 do
+				if walled(gx, gz, gx, gz + 1) then
+					zs[gz * cols + gx] = true
+				end
+				if gx < cols - 1 and walled(gx, gz, gx + 1, gz) then
+					xs[gz * cols + gx] = true
+				end
+			end
+		end
+		wallsZ, wallsX = zs, xs
+	end
 
 	return {
 		archetype = archetypeId,
@@ -1249,7 +1707,69 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number):
 				slab = slabOfTile[index(payrollCell[1], payrollCell[2])],
 			}
 			else nil,
+		ground = ground,
+		lanes = laneTiles,
+		wallsZ = wallsZ,
+		wallsX = wallsX,
 	}
+end
+
+local function height(plan: Plan, x: number?, z: number): number
+	local ground = plan.ground
+	if ground == nil then
+		return 0
+	end
+	local h = 0
+	for _, step in ground.steps do
+		if step.kind == "Bank" then
+			h += step.rise * math.clamp((z - step.z0) / (step.z1 - step.z0), 0, 1)
+		elseif z >= step.z0 then
+			h += step.rise
+		elseif x and step.flights and z >= step.z0 - ground.tile then
+			for _, flight in step.flights do
+				if x >= flight[1] and x <= flight[2] then
+					-- up the stairs: each tread a step higher, the last level with the top
+					local tread = ground.tile / ground.treads
+					local k = math.min(math.floor((z - (step.z0 - ground.tile)) / tread) + 1, ground.treads)
+					h += step.rise * k / ground.treads
+					break
+				end
+			end
+		end
+	end
+	return h
+end
+
+-- The ground's height (studs above the platform) where one stands at a station-local point, up the stairs
+-- included: 0 on a flat stop.
+function LayoutGen.groundAt(plan: Plan, x: number, z: number): number
+	return height(plan, x, z)
+end
+
+-- The level of the yard at station-local z (the banks' slope, the walls' steps; not the stairs): what
+-- everything laid out on the yard stands on.
+function LayoutGen.levelAt(plan: Plan, z: number): number
+	return height(plan, nil, z)
+end
+
+-- A point in a building's own plan (Logic/BuildingGen axes) in station-local coordinates, turned by its rot.
+function LayoutGen.toStation(building: Building, lx: number, lz: number): (number, number)
+	local dx, dz = LayoutGen.turn((building.rot :: number?) or 0, lx, lz)
+	return building.x + dx, building.z + dz
+end
+
+-- A direction (or offset) in a building's plan turned by `rot` degrees into station axes, as
+-- CFrame.Angles(0, rad(rot), 0) turns it.
+function LayoutGen.turn(rot: number, dx: number, dz: number): (number, number)
+	local r = rot % 360
+	if r == 90 then
+		return dz, -dx
+	elseif r == 180 then
+		return -dx, -dz
+	elseif r == 270 then
+		return -dz, dx
+	end
+	return dx, dz
 end
 
 -- Slab under a station-local point, or nil when the point is off the grid.
