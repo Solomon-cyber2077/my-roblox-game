@@ -254,6 +254,7 @@ function BuildingBuilder.build(
 		M.Wood,
 		false
 	)
+	sign.Name = "NameBoard" -- left off a stop laid out by its town plan (StationBuilder)
 	-- the name in sign-writer's cream on the fascia, worn by the weather and flaked to the wood
 	Lettering.paint(sign, Enum.NormalId.Front, string.upper(def.name), {
 		font = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold),
@@ -268,7 +269,7 @@ function BuildingBuilder.build(
 	if def.dateStone then
 		-- a dressed stone tablet beside the board, its lettering cut and darkened by the weather
 		local tx = math.min(2 * ox - 4, 26) / 2 + 4.5
-		local tablet = block(
+		local tablet: BasePart = block(
 			Vector3.new(6.4, 2.4, 0.4),
 			at(tx, Buildings.DoorHeight + 1.9, -oz - 0.2),
 			rgb(176, 166, 146),
@@ -282,6 +283,7 @@ function BuildingBuilder.build(
 			M.Limestone,
 			false
 		)
+		tablet.Name = "DateStone" -- left off with the name board (StationBuilder)
 		Lettering.engrave(tablet, Enum.NormalId.Front, def.dateStone, {
 			font = Font.new(Font.fromEnum(Enum.Font.Bodoni).Family, Enum.FontWeight.Bold),
 			canvas = Vector2.new(350, 110),

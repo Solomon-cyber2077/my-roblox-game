@@ -1,0 +1,477 @@
+--!strict
+--[[
+	The town plan of every stop (Tuning.StationRemake.Parts Plan): what makes each place itself. The
+	streets are laid first and the buildings line them, the stop's own enterable buildings nearest the
+	train; the rest of each frontage is closed houses, shops and works in the stop's own styles (Shell
+	styles, Builders/TownKit). Each stop has its signature pieces (a market cross, the staithes along the
+	wall, the viaduct, the headframe and its spoil heaps), and its trees are planted where people plant
+	them: avenues, orchards, churchyard yews, shelterbelts. Nothing is scattered.
+
+	Tiles: x is the column (0 at the -x edge), z the row from the platform (rows below Tuning.World
+	SafeStrip are the platform). The edge column at each side and the last row belong to the boundary.
+
+	streets:  along "x" runs columns x .. to in rows z .. z + w - 1; along "z" runs rows z .. to in
+	          columns x .. x + w - 1. `style` closes the houses fronting it in that style.
+	square:   an open square (the routes' widest ground), {x, z, w, d}
+	keep:     open ground kept free of buildings (greens, yards), {x, z, w, d} each
+	pieces:   the inaccessible structures that are the place's signature (Builders/TownKit or StructureKit)
+	homes:    an enterable building's preferred lot, {x, z} its corner (it still fronts a street)
+	shells:   the closed buildings lining the frontage: widths in tiles along the street, depth back from it,
+	          the chance a house joins its neighbour wall to wall (else an alley), at most `max`
+	flights:  wall row -> the columns of its stairs (instead of the remake's own choice)
+	planting: Line (along a row or column, every `gap` tiles), Rows (an orchard grid), Copse (each tile
+	          of an area at `chance`), Single, Belt (the sides and the far end at `chance`), Poles
+	          (telegraph poles every `gap` tiles along a street's edge, wired pole to pole)
+	props:    single things put down where they belong ({kind, x, z, rot?, size?}; free: overhead, no tile)
+]]
+
+export type Street = { along: "x" | "z", x: number, z: number, to: number, w: number?, style: string? }
+export type Piece = { kind: string, x: number, z: number, w: number, d: number, rot: number? }
+export type Planting = {
+	kind: "Line" | "Rows" | "Copse" | "Single" | "Belt" | "Poles",
+	species: { string }?,
+	along: ("x" | "z")?,
+	x: number?,
+	z: number?,
+	to: number?,
+	w: number?,
+	d: number?,
+	gap: number?,
+	chance: number?,
+	forms: { number }?, -- which of a species' forms (1 young .. 4 dead), default all
+}
+export type PropSpot = { kind: string, x: number, z: number, rot: number?, size: number?, free: boolean? }
+export type Shells = { max: number, widths: { number }, depth: number, styles: { string }, join: number }
+export type Plan = {
+	theme: string,
+	streets: { Street },
+	square: { number }?,
+	keep: { { number } }?,
+	pieces: { Piece },
+	homes: { [string]: { number } }?,
+	shells: Shells,
+	flights: { [number]: { number } }?,
+	planting: { Planting },
+	props: { PropSpot }?,
+}
+
+-- The tree species, in order: a tree's variant is (species - 1) * Forms + form (Builders/TreeVariety)
+local SPECIES = { "Oak", "Ash", "Elm", "Beech", "Birch", "Poplar", "Pine", "Yew", "Willow", "Apple", "Lime" }
+local FORMS = 4
+
+local function road(row: number, from: number, to: number): Street
+	return { along = "x", x = from, z = row, to = to }
+end
+
+local Plans: { [string]: Plan } = {
+	-- Swinegate: a hill market town. The Shambles climbs from the station between jettied timber houses
+	-- to the market square on the bank, its cross and stalls; one flight up the wall to the chapel streets.
+	Market = {
+		theme = "hill market town",
+		streets = {
+			road(2, 1, 38),
+			{ along = "z", x = 19, z = 3, to = 15, w = 2, style = "Timber" },
+			road(8, 2, 37),
+			{ along = "z", x = 7, z = 3, to = 21 },
+			{ along = "z", x = 32, z = 3, to = 21 },
+			road(21, 7, 32),
+			{ along = "z", x = 18, z = 24, to = 31 },
+			road(27, 3, 36),
+			road(31, 18, 22),
+		},
+		square = { 14, 16, 12, 5 },
+		pieces = {
+			{ kind = "MarketCross", x = 19, z = 17, w = 2, d = 2 },
+			{ kind = "ClockTower", x = 24, z = 16, w = 2, d = 2 },
+			{ kind = "Stall", x = 15, z = 19, w = 1, d = 1 },
+			{ kind = "Stall", x = 16, z = 19, w = 1, d = 1, rot = 180 },
+			{ kind = "Stall", x = 17, z = 19, w = 1, d = 1 },
+			{ kind = "Stall", x = 22, z = 19, w = 1, d = 1, rot = 180 },
+			{ kind = "Stall", x = 23, z = 19, w = 1, d = 1 },
+			{ kind = "Stall", x = 24, z = 19, w = 1, d = 1, rot = 180 },
+			{ kind = "Churchyard", x = 3, z = 28, w = 6, d = 4 },
+		},
+		homes = {
+			MarketHall = { 26, 16 },
+			Inn = { 9, 16 },
+			GeneralStore = { 21, 3 },
+			Chapel = { 10, 28 },
+		},
+		shells = { max = 18, widths = { 1, 2, 2, 3 }, depth = 2, styles = { "Brick", "Shop" }, join = 0.75 },
+		flights = { [23] = { 18 } },
+		planting = {
+			{
+				kind = "Line",
+				species = { "Lime" },
+				along = "x",
+				x = 21,
+				z = 26,
+				to = 35,
+				gap = 3,
+				forms = { 2, 3 },
+			},
+			{ kind = "Single", species = { "Lime" }, x = 14, z = 15, forms = { 2 } },
+			{ kind = "Copse", species = { "Apple", "Elm" }, x = 33, z = 22, w = 5, d = 9, chance = 0.4 },
+			{ kind = "Belt", species = { "Elm", "Ash", "Oak" }, chance = 0.45 },
+		},
+		props = {
+			{ kind = "Cart", x = 26, z = 21.3, rot = 80 },
+			{ kind = "PillarBox", x = 18.4, z = 2.6, rot = 0 },
+		},
+	},
+
+	-- Cowgate: a cattle halt at a farm. The tithe barn on the middle lane, the duck pond and its willows,
+	-- walled paddocks on the top fields, the orchard; a short row of farm cottages faces the station.
+	Halt = {
+		theme = "farm halt",
+		streets = {
+			road(2, 1, 34),
+			{ along = "z", x = 17, z = 3, to = 26 },
+			road(14, 3, 32),
+			road(23, 5, 30),
+		},
+		pieces = {
+			{ kind = "CattleDock", x = 3, z = 3, w = 3, d = 2 },
+			{ kind = "WaterTower", x = 30, z = 3, w = 2, d = 2 },
+			{ kind = "TitheBarn", x = 4, z = 15, w = 6, d = 2 },
+			{ kind = "Pond", x = 21, z = 15, w = 3, d = 2 },
+			{ kind = "Paddock", x = 3, z = 24, w = 7, d = 3 },
+			{ kind = "Paddock", x = 23, z = 24, w = 8, d = 3 },
+		},
+		homes = { BookingHall = { 14, 3 }, StationmasterHouse = { 18, 3 }, Inn = { 11, 24 } },
+		shells = { max = 10, widths = { 1, 2 }, depth = 2, styles = { "Cottage" }, join = 0.5 },
+		planting = {
+			{ kind = "Single", species = { "Willow" }, x = 24, z = 16, forms = { 2, 3 } },
+			{ kind = "Single", species = { "Willow" }, x = 20, z = 16, forms = { 1, 2 } },
+			{ kind = "Rows", species = { "Apple" }, x = 25, z = 5, w = 8, d = 4, gap = 2 },
+			{
+				kind = "Line",
+				species = { "Oak" },
+				along = "x",
+				x = 20,
+				z = 13,
+				to = 32,
+				gap = 4,
+				forms = { 2, 3 },
+			},
+			{ kind = "Copse", species = { "Beech", "Ash" }, x = 26, z = 19, w = 7, d = 3, chance = 0.5 },
+			{ kind = "Belt", species = { "Oak", "Ash", "Elm" }, chance = 0.45 },
+		},
+		props = {
+			{ kind = "Haystack", x = 11, z = 16.2, rot = 0 },
+			{ kind = "Pump", x = 13.4, z = 3.4, rot = 0 },
+			{ kind = "Cart", x = 10.6, z = 15.2, rot = 15 },
+		},
+	},
+
+	-- Coldbath: a colliery coal yard. The staithes run along the top of the wall, dropping coal into the
+	-- bays below; back-to-back pit rows face the station; the works chimney stands on its own.
+	CoalYard = {
+		theme = "colliery staithes",
+		streets = {
+			road(2, 1, 38),
+			{ along = "z", x = 20, z = 3, to = 28 },
+			{ along = "x", x = 2, z = 7, to = 37, style = "Brick" },
+			road(12, 2, 37),
+			road(24, 3, 36),
+		},
+		pieces = {
+			{ kind = "Staithes", x = 3, z = 19, w = 12, d = 1 },
+			{ kind = "CoalHeap", x = 4, z = 16, w = 2, d = 2 },
+			{ kind = "CoalHeap", x = 8, z = 16, w = 2, d = 2 },
+			{ kind = "CoalHeap", x = 12, z = 16, w = 2, d = 2 },
+			{ kind = "Chimney", x = 30, z = 14, w = 2, d = 2 },
+			{ kind = "CoalTower", x = 34, z = 3, w = 2, d = 2 },
+		},
+		homes = { CoalOffice = { 17, 3 } },
+		shells = { max = 18, widths = { 1, 1, 2 }, depth = 2, styles = { "Brick" }, join = 0.85 },
+		flights = { [19] = { 20, 33 } },
+		planting = {
+			{ kind = "Copse", species = { "Birch" }, x = 23, z = 25, w = 13, d = 4, chance = 0.35 },
+			{ kind = "Belt", species = { "Birch", "Willow" }, chance = 0.3 },
+		},
+		props = {
+			{ kind = "MineCart", x = 22.4, z = 17.6, rot = 90 },
+			{ kind = "Barrels", x = 16.2, z = 3.4, rot = 0 },
+		},
+	},
+
+	-- The railway works: the engine shed and its turntable, the signal gantry over the throat, the water
+	-- tower, company cottages in pairs, poplars along the top road.
+	SignalWorks = {
+		theme = "railway works junction",
+		streets = {
+			road(2, 1, 37),
+			{ along = "z", x = 19, z = 3, to = 32 },
+			road(8, 2, 36),
+			{ along = "x", x = 2, z = 18, to = 36, style = "Works" },
+			road(29, 3, 35),
+		},
+		pieces = {
+			{ kind = "WaterTower", x = 31, z = 3, w = 2, d = 2 },
+			{ kind = "Gantry", x = 8, z = 3, w = 3, d = 1 },
+			{ kind = "SignalBox", x = 24, z = 4, w = 2, d = 2 },
+			{ kind = "Turntable", x = 4, z = 19, w = 3, d = 3 },
+			{ kind = "CableDrums", x = 14, z = 10, w = 1, d = 1 },
+		},
+		shells = { max = 16, widths = { 1, 2, 3 }, depth = 2, styles = { "Brick" }, join = 0.6 },
+		flights = { [25] = { 19, 8, 30 } },
+		planting = {
+			{ kind = "Line", species = { "Poplar" }, along = "x", x = 4, z = 30, to = 34, gap = 2 },
+			{ kind = "Copse", species = { "Birch" }, x = 24, z = 20, w = 10, d = 4, chance = 0.3 },
+			{ kind = "Belt", species = { "Ash", "Birch", "Elm" }, chance = 0.4 },
+		},
+		props = { { kind = "Trolley", x = 14.4, z = 3.4, rot = 90 } },
+	},
+
+	-- Fleshmarket: a town crouched under a great viaduct. The arches stride across the top of the bank,
+	-- the high street runs under one of them, and the lower town is packed tight below.
+	Viaduct = {
+		theme = "town under the viaduct",
+		streets = {
+			road(2, 1, 49),
+			{ along = "z", x = 25, z = 3, to = 15 },
+			road(11, 2, 48),
+			{ along = "z", x = 10, z = 3, to = 10 },
+			{ along = "z", x = 40, z = 3, to = 10 },
+		},
+		pieces = {
+			{ kind = "Viaduct", x = 2, z = 13, w = 21, d = 2 },
+			{ kind = "Viaduct", x = 28, z = 13, w = 21, d = 2 },
+		},
+		shells = { max = 18, widths = { 1, 2 }, depth = 2, styles = { "Brick", "Shop" }, join = 0.9 },
+		planting = {
+			{ kind = "Copse", species = { "Birch", "Ash" }, x = 2, z = 15, w = 48, d = 2, chance = 0.25 },
+			{ kind = "Single", species = { "Ash" }, x = 27, z = 12, forms = { 3 } },
+		},
+		keep = { { 23, 13, 5, 2 } }, -- under the arch over the high street
+		props = { { kind = "ViaductArch", x = 25, z = 13.5, size = 5, free = true } },
+	},
+
+	-- Minehead: the pit. The headframe over the shaft and the engine house beside it on the pit bank, the
+	-- spoil heaps looming at the back, the tunnel mouth, grey stone miners' rows and a pine shelterbelt.
+	Minehead = {
+		theme = "pithead",
+		streets = {
+			road(2, 1, 38),
+			{ along = "z", x = 20, z = 3, to = 33 },
+			{ along = "x", x = 2, z = 7, to = 37, style = "Stone" },
+			road(17, 2, 37),
+			road(28, 10, 36),
+		},
+		pieces = {
+			{ kind = "Headframe", x = 22, z = 13, w = 3, d = 3 },
+			{ kind = "EngineHouse", x = 26, z = 13, w = 2, d = 3 },
+			{ kind = "SpoilHeap", x = 2, z = 26, w = 7, d = 7 },
+			{ kind = "SpoilHeap", x = 31, z = 30, w = 6, d = 4 },
+			{ kind = "TunnelMouth", x = 13, z = 32, w = 4, d = 2 },
+		},
+		homes = { WindingHouse = { 22, 18 } },
+		shells = { max = 16, widths = { 1, 2 }, depth = 2, styles = { "Stone" }, join = 0.8 },
+		flights = { [24] = { 20, 32 } },
+		planting = {
+			{ kind = "Belt", species = { "Pine" }, chance = 0.6 },
+			{
+				kind = "Copse",
+				species = { "Birch" },
+				x = 10,
+				z = 30,
+				w = 3,
+				d = 3,
+				chance = 0.4,
+				forms = { 3, 4 },
+			},
+		},
+		props = {
+			{ kind = "MineCart", x = 21.4, z = 16.6, rot = 0 },
+			{ kind = "MineCart", x = 18.6, z = 30.2, rot = 0 },
+		},
+	},
+
+	-- The school on the green: its walled playground, a lime avenue up the main street, the old oak on the
+	-- green, the church and its yews above the wall, allotments in strips.
+	Schoolhouse = {
+		theme = "village green and school",
+		streets = {
+			road(2, 1, 38),
+			{ along = "z", x = 19, z = 3, to = 31 },
+			road(8, 2, 37),
+			road(18, 2, 37),
+			road(28, 3, 36),
+		},
+		keep = { { 6, 9, 8, 3 } },
+		pieces = {
+			{ kind = "Playground", x = 29, z = 19, w = 4, d = 3 },
+			{ kind = "Churchyard", x = 3, z = 29, w = 7, d = 4 },
+			{ kind = "Allotments", x = 27, z = 29, w = 7, d = 3 },
+			{ kind = "WaterTower", x = 34, z = 3, w = 2, d = 2 },
+		},
+		homes = { School = { 21, 19 }, SchoolmasterHouse = { 15, 19 }, Chapel = { 11, 29 } },
+		shells = { max = 14, widths = { 1, 2 }, depth = 2, styles = { "Cottage", "Brick" }, join = 0.45 },
+		flights = { [24] = { 19, 8, 31 } },
+		planting = {
+			{
+				kind = "Line",
+				species = { "Lime" },
+				along = "z",
+				x = 18,
+				z = 3,
+				to = 12,
+				gap = 2,
+				forms = { 2 },
+			},
+			{
+				kind = "Line",
+				species = { "Lime" },
+				along = "z",
+				x = 20,
+				z = 3,
+				to = 12,
+				gap = 2,
+				forms = { 2 },
+			},
+			{ kind = "Single", species = { "Oak" }, x = 10, z = 10, forms = { 3 } },
+			{ kind = "Copse", species = { "Apple" }, x = 30, z = 9, w = 6, d = 3, chance = 0.45 },
+			{ kind = "Belt", species = { "Oak", "Elm", "Ash" }, chance = 0.4 },
+		},
+		props = { { kind = "Swings", x = 9, z = 11.4, rot = 0 } },
+	},
+
+	-- The cottage hospital: long pavilion wards facing the sun, the walled kitchen garden and its ruined
+	-- glasshouses, the boiler chimney and water tower, pinewoods on the top level, a beech drive.
+	Infirmary = {
+		theme = "cottage hospital in the pines",
+		streets = {
+			road(2, 1, 36),
+			{ along = "z", x = 19, z = 3, to = 30 },
+			road(7, 2, 35),
+			road(16, 12, 35),
+			road(27, 3, 34),
+		},
+		pieces = {
+			{ kind = "WalledGarden", x = 2, z = 12, w = 8, d = 6 },
+			{ kind = "WaterTower", x = 31, z = 3, w = 2, d = 2 },
+			{ kind = "Chimney", x = 32, z = 18, w = 2, d = 2 },
+		},
+		homes = { Clinic = { 21, 17 }, DoctorsHouse = { 14, 3 }, Mortuary = { 8, 28 } },
+		shells = { max = 12, widths = { 2, 3 }, depth = 2, styles = { "Pavilion", "Villa" }, join = 0.2 },
+		flights = { [23] = { 19, 8, 30 } },
+		planting = {
+			{ kind = "Line", species = { "Beech" }, along = "z", x = 18, z = 3, to = 9, gap = 2 },
+			{ kind = "Line", species = { "Beech" }, along = "z", x = 20, z = 3, to = 9, gap = 2 },
+			{ kind = "Copse", species = { "Pine" }, x = 22, z = 28, w = 13, d = 4, chance = 0.55 },
+			{ kind = "Copse", species = { "Pine" }, x = 2, z = 24, w = 6, d = 3, chance = 0.5 },
+			{ kind = "Belt", species = { "Pine", "Birch" }, chance = 0.5 },
+		},
+	},
+
+	-- The faded railway hotel: everything on one axis. Twin poplar drives, the fountain and the bandstand
+	-- in the gardens, clipped yews along the walk, a double flight up the terrace wall to the hotel.
+	RailwayHotel = {
+		theme = "formal hotel terrace",
+		streets = {
+			road(2, 1, 38),
+			{ along = "z", x = 11, z = 3, to = 22 },
+			{ along = "z", x = 28, z = 3, to = 22 },
+			{ along = "z", x = 19, z = 3, to = 22, w = 2 },
+			road(8, 2, 37),
+			road(22, 11, 28),
+			{ along = "z", x = 17, z = 25, to = 26 },
+			{ along = "z", x = 22, z = 25, to = 26 },
+			road(27, 3, 36),
+		},
+		pieces = {
+			{ kind = "Fountain", x = 19, z = 10, w = 2, d = 2 },
+			{ kind = "Bandstand", x = 19, z = 17, w = 2, d = 2 },
+		},
+		homes = { Hotel = { 17, 28 }, CoachHouse = { 29, 17 } },
+		shells = { max = 12, widths = { 2, 3 }, depth = 2, styles = { "Villa" }, join = 0.3 },
+		flights = { [24] = { 17, 22 } },
+		planting = {
+			{ kind = "Line", species = { "Poplar" }, along = "z", x = 10, z = 3, to = 12, gap = 2 },
+			{ kind = "Line", species = { "Poplar" }, along = "z", x = 29, z = 3, to = 12, gap = 2 },
+			{
+				kind = "Line",
+				species = { "Yew" },
+				along = "z",
+				x = 18,
+				z = 4,
+				to = 20,
+				gap = 2,
+				forms = { 1 },
+			},
+			{
+				kind = "Line",
+				species = { "Yew" },
+				along = "z",
+				x = 21,
+				z = 4,
+				to = 20,
+				gap = 2,
+				forms = { 1 },
+			},
+			{ kind = "Line", species = { "Lime" }, along = "x", x = 4, z = 26, to = 14, gap = 3 },
+			{ kind = "Line", species = { "Lime" }, along = "x", x = 25, z = 26, to = 35, gap = 3 },
+			{ kind = "Belt", species = { "Lime", "Elm" }, chance = 0.35 },
+		},
+	},
+
+	-- The post town on the old road: the high street climbs straight from the station, shops stepping up
+	-- the bank and the wall, telegraph poles wired along it, the clock at the crossroads.
+	PostTown = {
+		theme = "post town high street",
+		streets = {
+			road(2, 1, 39),
+			{ along = "z", x = 20, z = 3, to = 32, w = 2, style = "Shop" },
+			road(7, 2, 38),
+			road(17, 2, 38),
+			road(29, 3, 37),
+		},
+		pieces = {
+			{ kind = "ClockTower", x = 22, z = 15, w = 2, d = 2 },
+		},
+		homes = { PostOffice = { 22, 18 } },
+		shells = { max = 18, widths = { 1, 2 }, depth = 2, styles = { "Brick", "Shop" }, join = 0.85 },
+		flights = { [24] = { 20, 21, 8, 33 } },
+		planting = {
+			{ kind = "Poles", along = "z", x = 20, z = 3, to = 32, gap = 3 },
+			{ kind = "Copse", species = { "Ash", "Elm" }, x = 30, z = 25, w = 8, d = 3, chance = 0.4 },
+			{ kind = "Single", species = { "Yew" }, x = 6, z = 31, forms = { 2 } },
+			{ kind = "Belt", species = { "Elm", "Ash", "Oak" }, chance = 0.35 },
+		},
+		props = { { kind = "PillarBox", x = 22.6, z = 16.4, rot = 0 } },
+	},
+
+	-- The emergency village: a hutted camp in strict rows on a grid of lanes, the water tank on its
+	-- trestle, gaunt pines and birch at the edges.
+	EmergencyVillage = {
+		theme = "hutted camp",
+		streets = {
+			road(4, 2, 29),
+			road(9, 2, 29),
+			road(15, 2, 29),
+			road(20, 2, 29),
+			{ along = "z", x = 8, z = 2, to = 24 },
+			{ along = "z", x = 16, z = 2, to = 24 },
+			{ along = "z", x = 24, z = 2, to = 24 },
+		},
+		pieces = { { kind = "WaterTower", x = 12, z = 12, w = 2, d = 2 } },
+		shells = { max = 18, widths = { 1 }, depth = 2, styles = { "Hut" }, join = 0 },
+		planting = { { kind = "Belt", species = { "Pine", "Birch" }, chance = 0.3 } },
+	},
+}
+
+for _, plan in Plans do
+	table.freeze(plan)
+end
+
+return table.freeze({
+	List = table.freeze(Plans),
+	Species = table.freeze(SPECIES),
+	Forms = FORMS,
+	-- a species' variant ids (Builders/TreeVariety), forms 1 .. Forms or the ones given
+	variant = function(species: string, form: number): number
+		local at = table.find(SPECIES, species) or 1
+		return (at - 1) * FORMS + math.clamp(form, 1, FORMS)
+	end,
+})

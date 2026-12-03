@@ -470,6 +470,14 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 		local frame = L(building.x, 0, building.z) * Kit.angles(0, building.rot, 0)
 		buildings[building.id] =
 			BuildingBuilder.build(building.plan, piece, frame, palette.accent, plan.seed + building.id * 7919)
+		if plan.town then
+			-- the town plan tells the place by its layout: no name board over the door, no date stone
+			for _, d in piece:GetDescendants() do
+				if d:IsA("BasePart") and (d.Name == "NameBoard" or d.Name == "DateStone") then
+					d:Destroy()
+				end
+			end
+		end
 		-- the stop's main building (its first landmark) has its walls dressed
 		if building.id == 1 then
 			local seed = plan.seed + building.id * 7919
@@ -601,6 +609,7 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 			palette = palette,
 			rng = Random.new(math.floor(prop.x * 31 + prop.z * 17) + plan.seed % 7907),
 			label = stationName,
+			variant = prop.variant,
 		})
 		StationKit.dress(prop.kind, piece, frame, prop.size) -- the Blender kit, once uploaded
 		attachTo(piece, prop.slab)
