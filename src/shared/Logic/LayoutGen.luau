@@ -21,6 +21,7 @@
 local Shared = script.Parent.Parent
 local Buildings = require(Shared.Config.Buildings)
 local Loot = require(Shared.Config.Loot)
+local StationPlans = require(Shared.Config.StationPlans)
 local Stations = require(Shared.Config.Stations)
 local Tuning = require(Shared.Config.Tuning)
 local Rng = require(Shared.Util.Rng)
@@ -88,7 +89,16 @@ export type Container = {
 }
 export type Loose = { id: number, item: string, slab: number, x: number, z: number }
 -- size: a prop that spans a length (a fence along its tile, the platform canopy) is told how long.
-export type Prop = { kind: string, slab: number, x: number, z: number, rot: number, size: number? }
+-- variant: a planted tree's species and form (Config/StationPlans variant, Builders/TreeVariety)
+export type Prop = {
+	kind: string,
+	slab: number,
+	x: number,
+	z: number,
+	rot: number,
+	size: number?,
+	variant: number?,
+}
 
 -- The ground's steps in station-local studs (Logic/LayoutGen.groundAt): a bank slopes from z0 to z1; a
 -- wall stands at z0 with the ground behind it `rise` higher, and each of its flights of stairs ({x0, x1})
@@ -97,7 +107,7 @@ export type Step = { kind: string, z0: number, z1: number, rise: number, flights
 export type Ground = { steps: { Step }, tile: number, treads: number }
 
 -- Which parts of the station remake to lay out (Tuning.StationRemake.Parts names); nil reads Tuning.
-export type Remake = { Ground: boolean?, Facing: boolean? }
+export type Remake = { Ground: boolean?, Facing: boolean?, Plan: boolean? }
 
 export type Plan = {
 	archetype: string,
@@ -129,6 +139,8 @@ export type Plan = {
 	-- none between tile k and the one at +x
 	wallsZ: { [number]: boolean }?,
 	wallsX: { [number]: boolean }?,
+	-- the town plan the stop was laid out by (Config/StationPlans theme; nil: the layout's own)
+	town: string?,
 }
 
 local CONTAINER_ORDER = { "Crate", "Locker", "CoalBin", "ToolChest", "Vault" }
@@ -173,6 +185,12 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 	local terrain = if remakePart("Ground") then arch.terrain else nil
 	local facing = remakePart("Facing")
 	local G = remakeCfg.Ground
+	-- the town plan (Config/StationPlans): it lays streets and lots on the remade ground, so it needs both
+	local town: StationPlans.Plan? = if terrain
+			and facing
+			and remakePart("Plan")
+		then StationPlans.List[archetypeId]
+		else nil
 
 	local tile = Tuning.World.TileSize
 	local safe = Tuning.World.SafeStrip
@@ -203,7 +221,7 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 
 	-- The ground's steps (Config/Stations terrain): the rows a bank slopes over, and the walls with their stairs
 	local bankRow: { [number]: boolean } = {}
-	local walls: { { row: number, fixed: number?, flights: { number } } } = {}
+	local walls: { { row: number, fixed: number?, given: { number }?, flights: { number } } } = {}
 	if terrain then
 		for _, step in terrain.steps do
 			if step.kind == "Bank" then
@@ -211,7 +229,13 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 					bankRow[gz] = true
 				end
 			else
-				table.insert(walls, { row = step.row, fixed = step.stairs, flights = {} })
+				local given = town and town.flights and town.flights[step.row]
+				table.insert(walls, {
+					row = step.row,
+					fixed = if given then nil else step.stairs,
+					given = given,
+					flights = {},
+				})
 			end
 		end
 	end
@@ -374,7 +398,59 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 		return found[(#found + 1) // 2]
 	end
 	local square: { number }? = nil -- {gx, gz, w, d}
-	if layout then
+	-- the town plan's frontage style by route tile, and the open ground no building may take
+	local routeStyle: { [number]: string } = {}
+	local keepOpen: { [number]: boolean } = {}
+	local function keepArea(x0: number, z0: number, w: number, d: number)
+		for x = x0, x0 + w - 1 do
+			for z = z0, z0 + d - 1 do
+				if x >= 0 and x < cols and z >= 0 and z < rows then
+					keepOpen[index(x, z)] = true
+				end
+			end
+		end
+	end
+	if town then
+		for _, street in town.streets do
+			local w = street.w or 1
+			local x1 = if street.along == "x" then street.to else street.x + w - 1
+			local z1 = if street.along == "z" then street.to else street.z + w - 1
+			for x = street.x, x1 do
+				for z = street.z, z1 do
+					reserve(x, z, 5)
+					if street.style and x >= 0 and x < cols and z >= 0 and z < rows then
+						routeStyle[index(x, z)] = street.style
+					end
+				end
+			end
+		end
+		local q = town.square
+		if q then
+			square = { q[1], q[2], q[3], q[4] }
+			for x = q[1], q[1] + q[3] - 1 do
+				for z = q[2], q[2] + q[4] - 1 do
+					reserve(x, z, 30)
+				end
+			end
+		end
+		for _, k in (town.keep or {}) :: { { number } } do
+			keepArea(k[1], k[2], k[3], k[4])
+		end
+		-- every planted line, orchard and copse is ground no house is built on
+		for _, p in town.planting do
+			if p.kind == "Line" and p.x and p.z and p.to then
+				if p.along == "x" then
+					keepArea(p.x, p.z, p.to - p.x + 1, 1)
+				else
+					keepArea(p.x, p.z, 1, p.to - p.z + 1)
+				end
+			elseif (p.kind == "Rows" or p.kind == "Copse") and p.x and p.z and p.w and p.d then
+				keepArea(p.x, p.z, p.w, p.d)
+			elseif p.kind == "Single" and p.x and p.z then
+				keepArea(p.x, p.z, 1, 1)
+			end
+		end
+	elseif layout then
 		local width = layout.lane
 		if layout.style == "Street" then
 			lane(rng:int(cols // 2 - cols // 6, cols // 2 + cols // 6 - width), safeRows, rows - 1, width)
@@ -444,6 +520,10 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 	for _, wall in walls do
 		if wall.fixed then
 			table.insert(wall.flights, wall.fixed)
+		elseif wall.given then
+			for _, gx in wall.given do
+				table.insert(wall.flights, gx)
+			end
 		else
 			local best, bestGap = cols // 2, math.huge
 			for gx = 1, cols - 2 do
@@ -474,7 +554,7 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 	end
 
 	-- the village's own street, across its middle, so its cottages front a lane
-	if village and villageRows >= 3 then
+	if village and villageRows >= 3 and not town then
 		local row = coreRows + villageRows // 2
 		for gx = 1, cols - 2 do
 			reserve(gx, row, 3)
@@ -616,6 +696,161 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 		return if swapped then { 90, 270 } else { 0, 180 }
 	end
 
+	--[[
+		The town plan (Config/StationPlans): its signature pieces stand where it puts them (or the nearest free
+		spot within 3 tiles), on one level, on the route if need be (it goes round them). Every lot after them
+		fronts a street: its front's row (or column) in front is half a street at least, and the turn it gets
+		faces that street. The nearer the train, the likelier, so the stop is built up where the crew arrive.
+		A lot carries {gx, gz, turned (1) or 0, rot}.
+	]]
+	local structures: { Structure } = {}
+	local function addStructure(
+		kind: string,
+		gx: number,
+		gz: number,
+		w: number,
+		d: number,
+		rot: number
+	): number
+		local id = #structures + 1
+		structureKind[id] = kind
+		table.insert(structures, {
+			id = id,
+			kind = kind,
+			slab = 0,
+			gx = gx,
+			gz = gz,
+			w = w,
+			d = d,
+			x = tileX(gx) + (w - 1) * tile / 2,
+			z = tileZ(gz) + (d - 1) * tile / 2,
+			rot = rot,
+		})
+		return id
+	end
+	local function oneLevel(gz: number, d: number): boolean
+		for z = gz, gz + d - 1 do
+			if bankRow[z] then
+				return false
+			end
+		end
+		for _, wall in walls do
+			if gz < wall.row and gz + d > wall.row then
+				return false
+			end
+		end
+		return true
+	end
+	if town then
+		for _, piece in town.pieces do
+			local placed = false
+			for r = 0, 3 do
+				for dz = -r, r do
+					for dx = -r, r do
+						local gx, gz = piece.x + dx, piece.z + dz
+						local free = not placed
+							and math.max(math.abs(dx), math.abs(dz)) == r
+							and gx >= 1
+							and gz >= safeRows
+							and gx + piece.w <= cols - 1
+							and gz + piece.d <= rows - 1
+							and oneLevel(gz, piece.d)
+						if free then
+							for x = gx, gx + piece.w - 1 do
+								for z = gz, gz + piece.d - 1 do
+									local i = index(x, z)
+									if occupancy[i] ~= 0 or keepClear[i] or stairsAt(x, z) then
+										free = false
+									end
+								end
+							end
+						end
+						if free then
+							fill(gx, gz, piece.w, piece.d, #structures + 1)
+							if connected() then
+								addStructure(piece.kind, gx, gz, piece.w, piece.d, piece.rot or 0)
+								for x = gx, gx + piece.w - 1 do
+									for z = gz, gz + piece.d - 1 do
+										route[index(x, z)] = nil
+									end
+								end
+								placed = true
+							else
+								fill(gx, gz, piece.w, piece.d, 0)
+							end
+						end
+					end
+				end
+				if placed then
+					break
+				end
+			end
+		end
+	end
+	local function fronts(gx: number, gz: number, w: number, d: number, rot: number): boolean
+		local hits, need = 0, 0
+		if rot == 0 or rot == 180 then
+			local z = if rot == 0 then gz - 1 else gz + d
+			for x = gx, gx + w - 1 do
+				need += 1
+				hits += if laneAt(x, z) then 1 else 0
+			end
+		else
+			local x = if rot == 90 then gx - 1 else gx + w
+			for z = gz, gz + d - 1 do
+				need += 1
+				hits += if laneAt(x, z) then 1 else 0
+			end
+		end
+		return hits * 2 >= need
+	end
+	local function frontLots(
+		w: number,
+		d: number,
+		home: { number }?,
+		accept: ((number, number, number, number, number) -> number)?
+	): { Rng.Weighted<{ number }> }
+		local out: { Rng.Weighted<{ number }> } = {}
+		local function add(entries: { Rng.Weighted<{ number }> }, turned: boolean)
+			local lw, ld = if turned then d else w, if turned then w else d
+			local turns: { number } = if w == d then ALL_TURNS elseif turned then { 90, 270 } else { 0, 180 }
+			for _, entry in entries do
+				local gx, gz = entry.value[1], entry.value[2]
+				local open = true
+				for x = gx, gx + lw - 1 do
+					for z = gz, gz + ld - 1 do
+						open = open and not keepOpen[index(x, z)]
+					end
+				end
+				for _, rot in turns do
+					if open and fronts(gx, gz, lw, ld, rot) then
+						local weight = (1 + 6 * (rows - gz) / rows) ^ 2
+						if accept then
+							weight *= accept(gx, gz, lw, ld, rot)
+						end
+						if home and math.abs(gx - home[1]) + math.abs(gz - home[2]) <= 1 then
+							weight *= 1e6
+						end
+						if weight > 0 then
+							table.insert(
+								out,
+								{ weight = weight, value = { gx, gz, if turned then 1 else 0, rot } }
+							)
+						end
+					end
+				end
+			end
+		end
+		local function always(_: number): boolean
+			return true
+		end
+		add(lots(w, d, always), false)
+		if w ~= d then
+			add(lots(d, w, always), true)
+		end
+		return out
+	end
+
 	-- Enterable buildings first: they are the biggest, and the stop is built around them --
 	local buildings: { Building } = {}
 	local landmarks: { Stations.LandmarkRule } = table.clone(arch.landmarks or {})
@@ -623,6 +858,17 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 		for _, rule in village.landmarks do
 			table.insert(landmarks, rule)
 		end
+	end
+	if town then
+		table.sort(landmarks, function(a: Stations.LandmarkRule, b: Stations.LandmarkRule): boolean
+			local sa, sb = Buildings.Defs[a.kind].size, Buildings.Defs[b.kind].size
+			if sa[1] * sa[2] ~= sb[1] * sb[2] then
+				return sa[1] * sa[2] > sb[1] * sb[2]
+			elseif a.kind ~= b.kind then
+				return a.kind < b.kind
+			end
+			return (a.decor and 1 or 0) < (b.decor and 1 or 0)
+		end)
 	end
 	for _, rule in landmarks do
 		local def = Buildings.Defs[rule.kind]
@@ -644,7 +890,11 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 			end
 			return out
 		end
-		local lot = settle(both(inZones(rule.zones, d // 2)), w, d, LANDMARK + id)
+		local lot = if town
+			then settle(frontLots(w, d, town.homes and town.homes[rule.kind]), w, d, LANDMARK + id)
+			else nil
+		lot = lot
+			or settle(both(inZones(rule.zones, d // 2)), w, d, LANDMARK + id)
 			or settle(both(anyZone(rule.zones, d // 2)), w, d, LANDMARK + id)
 		if lot then
 			local gx, gz = lot[1], lot[2]
@@ -654,7 +904,7 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 				if swapped then
 					w, d = d, w
 				end
-				rot = facingOf(gx, gz, w, d, turnsFor(swapped, w == d))
+				rot = if lot[4] then lot[4] else facingOf(gx, gz, w, d, turnsFor(swapped, w == d))
 			end
 			table.insert(buildings, {
 				id = id,
@@ -710,9 +960,9 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 	end
 
 	-- Structures -------------------------------------------------------------------------
-	local structures: { Structure } = {}
 	local centred = false
-	for _, rule in arch.structures do
+	local planned: { Stations.StructureRule } = if town then {} else arch.structures
+	for _, rule in planned do
 		local footprint = Stations.Footprints[rule.kind]
 		for _ = 1, rule.count do
 			local w, d = footprint[1], footprint[2]
@@ -760,6 +1010,65 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 					z = tileZ(gz) + (d - 1) * tile / 2,
 					rot = rot,
 				})
+			end
+		end
+	end
+
+	--[[
+		The town plan's closed buildings: houses, shops and works lining the frontage left over, in the style of
+		the street they front (or the stop's), up to shells.max. Each is joined wall to wall to a neighbour at
+		shells.join, else it keeps an alley either side. None is entered: they are the place, and its cover.
+	]]
+	if town then
+		local cfg = town.shells
+		local placed, tries = 0, 0
+		while placed < cfg.max and tries < cfg.max * 3 do
+			tries += 1
+			local w, d = rng:pick(cfg.widths), cfg.depth
+			local join = rng:chance(cfg.join)
+			local function sides(gx: number, gz: number, lw: number, ld: number, rot: number): number
+				local n = 0
+				if rot == 0 or rot == 180 then
+					for z = gz, gz + ld - 1 do
+						for _, x in { gx - 1, gx + lw } do
+							if x >= 0 and x < cols and occupancy[index(x, z)] ~= 0 then
+								n += 1
+							end
+						end
+					end
+				else
+					for x = gx, gx + lw - 1 do
+						for _, z in { gz - 1, gz + ld } do
+							if z >= 0 and z < rows and occupancy[index(x, z)] ~= 0 then
+								n += 1
+							end
+						end
+					end
+				end
+				if join then
+					return if n > 0 then 4 else 1
+				end
+				return if n > 0 then 0 else 1
+			end
+			local lot = settle(frontLots(w, d, nil, sides), w, d, #structures + 1)
+			if lot then
+				local gx, gz = lot[1], lot[2]
+				local lw, ld = if lot[3] == 1 then d else w, if lot[3] == 1 then w else d
+				local rot = lot[4]
+				local style: string? = nil
+				for k = 0, math.max(lw, ld) - 1 do
+					local x, z
+					if rot == 0 or rot == 180 then
+						x, z = gx + math.min(k, lw - 1), if rot == 0 then gz - 1 else gz + ld
+					else
+						x, z = if rot == 90 then gx - 1 else gx + lw, gz + math.min(k, ld - 1)
+					end
+					if not style and x >= 0 and x < cols and z >= 0 and z < rows then
+						style = routeStyle[index(x, z)]
+					end
+				end
+				addStructure("Shell" .. (style or rng:pick(cfg.styles)), gx, gz, lw, ld, rot)
+				placed += 1
 			end
 		end
 	end
@@ -898,8 +1207,8 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 	end
 	-- The threshold: a pair of gate piers at the mouth of every route off the platform, so
 	-- stepping off it is going in through a gateway. Each stands in the tile beside the
-	-- route, against it, and claims that tile.
-	if layout then
+	-- route, against it, and claims that tile. (The town plan's station road is its own threshold.)
+	if layout and not town then
 		local gz = safeRows
 		local gx = 0
 		while gx < cols do
@@ -1355,7 +1664,8 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 			onTile("Lamp", 0, true)
 		end
 	end
-	do
+	-- (none of it under the town plan: its things are put where they belong, nothing is strewn)
+	if not town then
 		for _ = 1, cols // 4 do
 			onTile("DecorCrates", 3)
 		end
@@ -1374,7 +1684,7 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 	end
 
 	-- Broken ground: rubble and dug-in lines beside the routes (deeper in, more of it), and the road itself breaking up on them.
-	if layout then
+	if layout and not town then
 		local function nextToRoute(gx: number, gz: number): boolean
 			for _, dir in DIRECTIONS do
 				local nx, nz = gx + dir[1], gz + dir[2]
@@ -1414,8 +1724,9 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 	-- Cover: the rhythm of the crossing. Tall solid things (Config/Stations layout.cover, now
 	-- and then a sight) stand on open tiles, Cover.Spacing apart, until no stretch of yard is
 	-- far from something to run to. A cover tile's four neighbours are open ground and no two cover tiles touch, so a
-	-- Hollow can always go round. The first yard row is left to the threshold.
-	if layout then
+	-- Hollow can always go round. The first yard row is left to the threshold. Under the town plan the
+	-- buildings, walls and planted trees are the cover: nothing stands about without a reason.
+	if layout and not town then
 		local function feature(gx: number, gz: number): boolean
 			if gx < 0 or gx >= cols or gz < 0 or gz >= rows then
 				return false
@@ -1543,7 +1854,7 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 			a lane, a bank or the stairs, never beside a building or structure, and the rows by the platform
 			stay open.
 		]]
-		local treeCount = terrain.trees or G.Trees
+		local treeCount = if town then 0 else terrain.trees or G.Trees
 		local function treeTile(gx: number, gz: number): boolean
 			if gx < 1 or gx > cols - 2 or gz < safeRows + G.OpenRows or gz > rows - 2 then
 				return false
@@ -1615,6 +1926,132 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 					z = tileZ(gz) + rng:range(-j, j),
 					rot = rng:range(0, 360),
 				})
+			end
+		end
+	end
+
+	--[[
+		The town plan's planting and its things (Config/StationPlans): trees only on open ground (never a
+		route, a bank, the stairs or the payroll's spot), each a species and form of Builders/TreeVariety;
+		telegraph poles at a street's edge, each wired to the next.
+	]]
+	if town then
+		local planted = 0
+		local function plantable(gx: number, gz: number): boolean
+			if gx < 1 or gx > cols - 2 or gz < safeRows or gz > rows - 2 then
+				return false
+			end
+			local i = index(gx, gz)
+			return occupancy[i] == 0
+				and not claimed[i]
+				and not keepClear[i]
+				and not route[i]
+				and not bankRow[gz]
+				and not stairsAt(gx, gz)
+		end
+		local function treeAt(gx: number, gz: number, p: StationPlans.Planting, jitter: number)
+			if planted >= G.Trees or not plantable(gx, gz) then
+				return
+			end
+			local i = index(gx, gz)
+			claimed[i] = true
+			planted += 1
+			local species = rng:pick(p.species or { "Oak" })
+			table.insert(props, {
+				kind = "Tree",
+				slab = slabOfTile[i],
+				x = tileX(gx) + rng:range(-jitter, jitter),
+				z = tileZ(gz) + rng:range(-jitter, jitter),
+				rot = rng:range(0, 360),
+				variant = StationPlans.variant(species, rng:pick(p.forms or { 1, 2, 2, 3, 3, 4 })),
+			})
+		end
+		local belts: { StationPlans.Planting } = {}
+		for _, p in town.planting do
+			local x0, z0, every = p.x or 0, p.z or 0, p.gap or 1
+			if p.kind == "Line" and p.to then
+				for k = 0, p.to - (if p.along == "x" then x0 else z0), every do
+					local gx, gz =
+						if p.along == "x" then x0 + k else x0, if p.along == "x" then z0 else z0 + k
+					treeAt(gx, gz, p, 0.6)
+				end
+			elseif p.kind == "Rows" and p.w and p.d then
+				for gx = x0, x0 + p.w - 1, every do
+					for gz = z0, z0 + p.d - 1, every do
+						treeAt(gx, gz, p, 1)
+					end
+				end
+			elseif p.kind == "Copse" and p.w and p.d then
+				for gz = z0, z0 + p.d - 1 do
+					for gx = x0, x0 + p.w - 1 do
+						if rng:chance(p.chance or 0.5) then
+							treeAt(gx, gz, p, G.TreeJitter)
+						end
+					end
+				end
+			elseif p.kind == "Single" then
+				treeAt(x0, z0, p, 0.4)
+			elseif p.kind == "Belt" then
+				table.insert(belts, p)
+			elseif p.kind == "Poles" and p.to then
+				-- along the street's -x (or -z) edge, PostInset in, the wires running on to the next pole
+				local span = every * tile
+				for k = 0, p.to - (if p.along == "x" then x0 else z0), every do
+					local gx, gz =
+						if p.along == "x" then x0 + k else x0, if p.along == "x" then z0 else z0 + k
+					local i = index(gx, gz)
+					local last = k + every > p.to - (if p.along == "x" then x0 else z0)
+					if
+						gx > 0
+						and gx < cols - 1
+						and gz < rows - 1
+						and occupancy[i] == 0
+						and not claimed[i]
+					then
+						claimed[i] = true
+						table.insert(props, {
+							kind = "TelegraphPole",
+							slab = slabOfTile[i],
+							x = if p.along == "z" then tileX(gx) - tile / 2 + G.PostInset else tileX(gx),
+							z = if p.along == "x" then tileZ(gz) - tile / 2 + G.PostInset else tileZ(gz),
+							rot = if p.along == "z" then 0 else 90,
+							size = if last then 0 else span,
+						})
+					end
+				end
+			end
+		end
+		-- the belts last, down the sides and across the far end, round what is already there
+		for _, p in belts do
+			for gz = safeRows + G.OpenRows, rows - 2 do
+				for gx = 1, cols - 2 do
+					local inBelt = gx <= G.TreeBelt
+						or gx >= cols - 1 - G.TreeBelt
+						or gz >= rows - 1 - G.TreeBelt
+					if inBelt and rng:chance(p.chance or 0.4) then
+						treeAt(gx, gz, p, G.TreeJitter)
+					end
+				end
+			end
+		end
+		for _, spot in (town.props or {}) :: { StationPlans.PropSpot } do
+			local gx, gz = math.floor(spot.x + 0.5), math.floor(spot.z + 0.5)
+			if gx >= 0 and gx < cols and gz >= 0 and gz < rows then
+				local i = index(gx, gz)
+				if
+					spot.free
+					or (occupancy[i] == 0 and not claimed[i] and not keepClear[i] and not stairsAt(gx, gz))
+				then
+					claimed[i] = claimed[i] or not spot.free
+					table.insert(props, {
+						kind = spot.kind,
+						slab = slabOfTile[i],
+						x = -arch.length / 2 + (spot.x + 0.5) * tile,
+						z = (spot.z + 0.5) * tile,
+						rot = spot.rot or 0,
+						size = if spot.size then spot.size * tile else nil,
+					})
+				end
 			end
 		end
 	end
@@ -1693,6 +2130,7 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 		safeRows = safeRows,
 		slabs = slabs,
 		structures = structures,
+		town = if town then town.theme else nil,
 		buildings = buildings,
 		containers = containers,
 		loose = loose,

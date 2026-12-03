@@ -940,6 +940,7 @@ local Tuning = {
 			Yard = false, -- yard surfaces, seam plates, verge weeds and the canopy's valance
 			Ground = false, -- levels, banks, retaining walls and stairs (Config/Stations terrain), cobbled lanes, dead gas posts, tree belts
 			Facing = false, -- every building and structure turned to front its nearest lane (the platform row faces the train)
+			Plan = false, -- each stop laid out as a place (Config/StationPlans): streets, frontage, signature pieces, planted trees; no name boards (needs Ground and Facing)
 		} :: { [string]: boolean },
 		-- the Ground part: what goes with the levels (the same on both graphics settings: it all changes play)
 		Ground = {

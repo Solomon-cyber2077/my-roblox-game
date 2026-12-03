@@ -281,3 +281,139 @@ describe("Buildings facing their lanes", function()
 		end
 	end)
 end)
+
+describe("Town plan", function()
+	local StationPlans = require(Shared.Config.StationPlans)
+	local PLAN = { Ground = true, Facing = true, Plan = true }
+	local ids: { string } = {}
+	for id in StationPlans.List do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+
+	local function fronting(plan: any, b: any): boolean
+		local cells: { { number } } = {}
+		if b.rot == 0 or b.rot == 180 then
+			local z = if b.rot == 0 then b.gz - 1 else b.gz + b.d
+			for x = b.gx, b.gx + b.w - 1 do
+				table.insert(cells, { x, z })
+			end
+		else
+			local x = if b.rot == 90 then b.gx - 1 else b.gx + b.w
+			for z = b.gz, b.gz + b.d - 1 do
+				table.insert(cells, { x, z })
+			end
+		end
+		local hits = 0
+		for _, c in cells do
+			if c[2] < plan.safeRows or (plan.lanes :: any)[key(plan, c[1], c[2])] then
+				hits += 1
+			end
+		end
+		return hits * 2 >= #cells
+	end
+
+	it("needs the Ground and Facing parts", function()
+		expect(LayoutGen.generate("Market", 424242, 1, { Plan = true }).town == nil).toBe(true)
+		expect(LayoutGen.generate("Market", 424242, 1, PLAN).town ~= nil).toBe(true)
+	end)
+
+	it("places every building, reaches every tile and keeps the loot inside the clock", function()
+		for _, id in ids do
+			local arch = Stations.List[id]
+			for seed = 1, SEEDS do
+				local flat = LayoutGen.generate(id, seed * 7919 + 11, 1.35, {})
+				local plan = LayoutGen.generate(id, seed * 7919 + 11, 1.35, PLAN)
+				if #plan.buildings ~= #flat.buildings then
+					error(`{id} seed {seed}: {#plan.buildings}/{#flat.buildings} buildings`)
+				end
+				local reach = StationReach.measure(plan)
+				expect(reach.unreachable).toBe(0)
+				local jog = StationReach.roundTrip(reach.farthestLoot, Tuning.Crew, false)
+				local params = DifficultyModel.params(1, arch, 4, nil, math.min(arch.minStation, STOPS))
+				if params.dwell + params.lastCall < jog * 2.5 then
+					error(`{id} seed {seed}: the farthest loot is {jog} s there and back at a jog`)
+				end
+				if plan.payroll and reach.farthestPayroll > DifficultyModel.farWalk(arch) then
+					error(`{id} seed {seed}: payroll {reach.farthestPayroll} past the far walk`)
+				end
+			end
+		end
+	end)
+
+	it("stands every signature piece and lines the streets with closed buildings", function()
+		for _, id in ids do
+			local town = StationPlans.List[id]
+			for seed = 1, 3 do
+				local plan = LayoutGen.generate(id, seed * 7919 + 11, 1.35, PLAN)
+				local kinds: { [string]: number } = {}
+				local shells = 0
+				for _, s in plan.structures do
+					kinds[s.kind] = (kinds[s.kind] or 0) + 1
+					if string.sub(s.kind, 1, 5) == "Shell" then
+						shells += 1
+					end
+				end
+				local wanted: { [string]: number } = {}
+				for _, piece in town.pieces do
+					wanted[piece.kind] = (wanted[piece.kind] or 0) + 1
+				end
+				for kind, n in wanted do
+					if (kinds[kind] or 0) < n then
+						error(`{id} seed {seed}: {kinds[kind] or 0}/{n} {kind}`)
+					end
+				end
+				expect(shells > town.shells.max // 2 and shells <= town.shells.max).toBe(true)
+			end
+		end
+	end)
+
+	it("fronts its buildings on the streets and builds up nearest the train", function()
+		for _, id in ids do
+			local plan = LayoutGen.generate(id, 424242, 1, PLAN)
+			local front, total, near = 0, 0, 0
+			for _, list in { plan.buildings, plan.structures } do
+				for _, b in list do
+					if list == plan.buildings or string.sub(b.kind, 1, 5) == "Shell" then
+						total += 1
+						front += if fronting(plan, b) then 1 else 0
+						near += if b.gz < plan.rows / 2 then 1 else 0
+					end
+				end
+			end
+			if front < total * 0.85 then
+				error(`{id}: {front}/{total} buildings front a street`)
+			end
+			if near * 2 < total then
+				error(`{id}: only {near}/{total} buildings in the half by the train`)
+			end
+		end
+	end)
+
+	it("plants a mix of trees on open ground, never a lane or the stairs, and strews nothing", function()
+		for _, id in ids do
+			local plan = LayoutGen.generate(id, 424242, 1, PLAN)
+			local variants: { [number]: boolean } = {}
+			local distinct = 0
+			for _, prop in plan.props do
+				expect(prop.kind ~= "GatePier" and prop.kind ~= "Chimney" and prop.kind ~= "DecorCrates").toBe(
+					true
+				)
+				if prop.kind == "Tree" then
+					local v = prop.variant :: number
+					if not variants[v] then
+						variants[v] = true
+						distinct += 1
+					end
+					local gx, gz = StationReach.tileOf(plan, prop.x, prop.z)
+					if (plan.lanes :: any)[key(plan, gx, gz)] then
+						error(`{id}: a tree on the lane at {gx},{gz}`)
+					end
+				end
+			end
+			if distinct < 5 then
+				error(`{id}: {distinct} kinds of tree`)
+			end
+		end
+	end)
+end)

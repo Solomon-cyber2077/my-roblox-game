@@ -1,0 +1,365 @@
+--!strict
+--[[
+	The planted trees of a remade stop (Tuning.StationRemake.Parts Plan): eleven species, each in four
+	forms (1 young, 2 mature, 3 old and stag-headed, 4 dead), so forty-four trees that read apart from the
+	platform and from above: the oak's low spreading limbs, the ash's upswept ones, the elm's vase, the
+	beech holding its dead copper leaves, birch in white clumps, the poplar's column, the pine's bare trunk
+	and flat dark top, the yew's black cone, the pollard willow's knuckle of shoots, the crooked apple, the
+	lime's dense red twig dome. Every tree also leans and turns by its own rng, so no two stand alike.
+
+	Performance build: trunk, limbs, and a twig cloud or foliage mass, 5 to 12 parts. The trunk collides.
+	The variant id comes from Config/StationPlans (variant = (species - 1) * Forms + form).
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local Kit = require(Shared.Visual.Kit)
+local StationPlans = require(Shared.Config.StationPlans)
+
+local rgb = Color3.fromRGB
+local M = Enum.Material
+
+type Species = {
+	trunk: { number }, -- height range
+	girth: number, -- trunk width per stud of height
+	limbs: { number }, -- count range
+	tilt: { number }, -- limb angle from upright, degrees
+	reach: number, -- limb length as a share of the trunk
+	from: number, -- where limbs leave the trunk (share of its height)
+	bark: Color3,
+	cloud: Color3?, -- the beech's held dead leaves, the poplar's column (others: twig colour, unused)
+	cloudAlpha: number?,
+	foliage: Color3?, -- evergreen: opaque masses instead
+	stems: number?, -- several trunks from the root (birch clumps)
+}
+
+local SPECIES: { [string]: Species } = {
+	Oak = {
+		trunk = { 7, 9 },
+		girth = 0.24,
+		limbs = { 5, 6 },
+		tilt = { 55, 78 },
+		reach = 1.5,
+		from = 0.7,
+		bark = rgb(70, 61, 52),
+		cloud = rgb(58, 48, 40),
+	},
+	Ash = {
+		trunk = { 12, 15 },
+		girth = 0.1,
+		limbs = { 4, 5 },
+		tilt = { 22, 38 },
+		reach = 0.75,
+		from = 0.6,
+		bark = rgb(122, 118, 106),
+		cloud = rgb(84, 80, 72),
+		cloudAlpha = 0.55,
+	},
+	Elm = {
+		trunk = { 10, 12 },
+		girth = 0.13,
+		limbs = { 4, 5 },
+		tilt = { 28, 44 },
+		reach = 1.2,
+		from = 0.45,
+		bark = rgb(78, 68, 58),
+		cloud = rgb(62, 52, 46),
+	},
+	Beech = {
+		trunk = { 8, 10 },
+		girth = 0.18,
+		limbs = { 5, 6 },
+		tilt = { 35, 58 },
+		reach = 1.1,
+		from = 0.55,
+		bark = rgb(132, 130, 122),
+		cloud = rgb(96, 58, 36), -- the dead leaves a beech keeps all winter
+		cloudAlpha = 0.55,
+	},
+	Birch = {
+		trunk = { 13, 16 },
+		girth = 0.05,
+		limbs = { 3, 4 },
+		tilt = { 18, 32 },
+		reach = 0.45,
+		from = 0.55,
+		bark = rgb(204, 198, 186),
+		cloud = rgb(92, 62, 62),
+		cloudAlpha = 0.5,
+		stems = 3,
+	},
+	Poplar = {
+		trunk = { 18, 23 },
+		girth = 0.06,
+		limbs = { 4, 5 },
+		tilt = { 6, 14 },
+		reach = 0.5,
+		from = 0.25,
+		bark = rgb(96, 88, 76),
+		cloud = rgb(70, 64, 46),
+		cloudAlpha = 0.3,
+	},
+	Pine = {
+		trunk = { 16, 20 },
+		girth = 0.06,
+		limbs = { 3, 4 },
+		tilt = { 60, 80 },
+		reach = 0.3,
+		from = 0.78,
+		bark = rgb(150, 92, 62),
+		foliage = rgb(38, 50, 40),
+	},
+	Yew = {
+		trunk = { 3, 4 },
+		girth = 0.5,
+		limbs = { 0, 0 },
+		tilt = { 0, 0 },
+		reach = 0,
+		from = 1,
+		bark = rgb(96, 60, 46),
+		foliage = rgb(28, 38, 30),
+	},
+	Willow = {
+		trunk = { 5, 6 },
+		girth = 0.36,
+		limbs = { 7, 9 },
+		tilt = { 8, 26 },
+		reach = 1.5,
+		from = 1,
+		bark = rgb(84, 76, 62),
+		cloud = rgb(142, 128, 68), -- the young shoots off a pollard, yellow in the cold
+		cloudAlpha = 0.45,
+	},
+	Apple = {
+		trunk = { 4, 5 },
+		girth = 0.26,
+		limbs = { 4, 6 },
+		tilt = { 50, 72 },
+		reach = 1.4,
+		from = 0.85,
+		bark = rgb(104, 106, 88), -- lichened
+		cloud = rgb(70, 62, 54),
+		cloudAlpha = 0.45,
+	},
+	Lime = {
+		trunk = { 11, 13 },
+		girth = 0.12,
+		limbs = { 5, 6 },
+		tilt = { 25, 40 },
+		reach = 0.8,
+		from = 0.5,
+		bark = rgb(88, 78, 66),
+		cloud = rgb(104, 50, 40), -- red winter twigs
+		cloudAlpha = 0.3,
+	},
+}
+
+local DEAD_BARK = rgb(150, 142, 130)
+
+local TreeVariety = {}
+
+-- The species and form of a variant id.
+function TreeVariety.decode(variant: number): (string, number)
+	local forms = StationPlans.Forms
+	local at = math.clamp((variant - 1) // forms + 1, 1, #StationPlans.Species)
+	return StationPlans.Species[at], (variant - 1) % forms + 1
+end
+
+local function block(parent: Instance, size: Vector3, cf: CFrame, color: Color3, collide: boolean?)
+	return Kit.block(parent, size, cf, color, { material = M.Wood, collide = collide == true })
+end
+
+-- A tree at `frame` (its foot): the variant's species and form, turned and leaned by `rng`.
+function TreeVariety.build(parent: Instance, frame: CFrame, variant: number, rng: Random)
+	local name, form = TreeVariety.decode(variant)
+	local sp = SPECIES[name]
+	local scale = if form == 1 then 0.6 elseif form == 3 then 1.12 else 1
+	local dead = form == 4
+	local bark = if dead then Kit.jitter(DEAD_BARK, 0.06, rng:NextNumber()) else sp.bark
+	local h = rng:NextNumber(sp.trunk[1], sp.trunk[2]) * scale
+	if dead then
+		h *= rng:NextNumber(0.55, 0.8) -- the top broken out
+	end
+	local lean = if form >= 3 then rng:NextNumber(4, 11) else rng:NextNumber(0, 4)
+	local base = frame * Kit.angles(0, rng:NextNumber(0, 360), 0) * Kit.angles(lean, 0, 0)
+	local stems = if sp.stems and form ~= 1 then sp.stems else 1
+
+	if name == "Yew" then
+		-- a short split bole under a dark cone (clipped young, broad when old), brown when dead
+		local width = 2.2 * scale
+		block(parent, Vector3.new(width, h, width), base * CFrame.new(0, h / 2, 0), bark, true)
+		local tiers = if form == 1 then 3 elseif form == 3 then 2 else 3
+		local spread = if form == 1 then 7 elseif form == 2 then 11 else 13
+		local color = if dead
+			then rgb(92, 70, 48)
+			else Kit.jitter(sp.foliage :: Color3, 0.08, rng:NextNumber())
+		local y = h * 0.5
+		for k = 1, tiers do
+			local d = spread * (1 - (k - 1) * 0.28) * rng:NextNumber(0.9, 1.1)
+			local t = (if form == 1 then 5 else 6.5) * scale
+			Kit.post(
+				parent,
+				t,
+				d,
+				base
+					* CFrame.new(rng:NextNumber(-0.8, 0.8), y + t / 2, 0)
+					* Kit.angles(rng:NextNumber(-3, 3), 0, rng:NextNumber(-3, 3)),
+				color,
+				{
+					material = M.Grass,
+					collide = false,
+				}
+			)
+			y += t * 0.72
+		end
+		if form == 3 then -- the old tree split open, one half leaning out
+			block(
+				parent,
+				Vector3.new(1.6, 5, 1.6),
+				base * CFrame.new(2, 2.4, 0) * Kit.angles(0, 0, -24),
+				bark
+			)
+		end
+		return
+	end
+
+	for s = 1, stems do
+		local stemCf = base
+		local sh = h
+		if stems > 1 then
+			sh = h * (if s == 1 then 1 else rng:NextNumber(0.7, 0.9))
+			stemCf = base
+				* CFrame.new((s - 2) * 0.9, 0, rng:NextNumber(-0.6, 0.6))
+				* Kit.angles(rng:NextNumber(-6, 6), 0, (s - 2) * 7)
+		end
+		local girth = math.max(sp.girth * sp.trunk[2] * scale, 0.5)
+		if stems > 1 then
+			girth *= 0.8
+		end
+		block(parent, Vector3.new(girth, sh, girth), stemCf * CFrame.new(0, sh / 2, 0), bark, true)
+
+		-- the limbs, from `from` up the trunk, spread round it; a stag-headed tree has one bare dead limb
+		-- standing up above the rest, a dead one only broken stubs
+		local count = rng:NextInteger(sp.limbs[1], sp.limbs[2])
+		if form == 1 then
+			count = math.max(count - 2, 2)
+		elseif dead then
+			count = math.min(count, 3)
+		end
+		if stems > 1 then
+			count = math.max(count - 1, 2)
+		end
+		local turn0 = rng:NextNumber(0, 360)
+		local tips: { Vector3 } = {}
+		for k = 1, count do
+			local at = sh * (sp.from + (1 - sp.from) * (k - 1) / math.max(count, 1) * 0.8)
+			local len = sh * sp.reach * rng:NextNumber(0.75, 1.15) * (if dead then 0.4 else 1)
+			local tilt = rng:NextNumber(sp.tilt[1], sp.tilt[2])
+			local turn = turn0 + k * (360 / count) + rng:NextNumber(-25, 25)
+			local cf = stemCf * CFrame.new(0, at, 0) * Kit.angles(0, turn, 0) * Kit.angles(0, 0, -tilt)
+			local thick = math.max(girth * 0.45, 0.3)
+			block(parent, Vector3.new(thick, len, thick), cf * CFrame.new(0, len / 2, 0), bark)
+			table.insert(tips, (cf * CFrame.new(0, len, 0)).Position)
+			-- the limb forks once two thirds out, the fork turned up and away: the crown's silhouette comes
+			-- from its branching (no leaf ball), so an oak's spread, an ash's upsweep and an elm's vase read
+			if form == 2 or form == 3 then
+				local fl = len * rng:NextNumber(0.5, 0.75)
+				local fork = cf
+					* CFrame.new(0, len * 0.65, 0)
+					* Kit.angles(0, rng:NextNumber(-70, 70), 0)
+					* Kit.angles(0, 0, rng:NextNumber(18, 38))
+				block(
+					parent,
+					Vector3.new(thick * 0.6, fl, thick * 0.6),
+					fork * CFrame.new(0, fl / 2, 0),
+					bark
+				)
+			end
+		end
+		if form == 3 then
+			local len = sh * 0.45
+			local cf = stemCf
+				* CFrame.new(0, sh * 0.92, 0)
+				* Kit.angles(0, rng:NextNumber(0, 360), 0)
+				* Kit.angles(0, 0, 12)
+			block(
+				parent,
+				Vector3.new(girth * 0.4, len, girth * 0.4),
+				cf * CFrame.new(0, len / 2, 0),
+				DEAD_BARK
+			)
+		end
+
+		-- the crown's mass: the twig cloud (or the evergreen's foliage) over the limbs' ends
+		if not dead and s == 1 then
+			local top = (stemCf * CFrame.new(0, sh, 0)).Position
+			local mid = top
+			if #tips > 0 then
+				local sum = Vector3.zero
+				for _, tip in tips do
+					sum += tip
+				end
+				mid = (sum / #tips + top) / 2
+			end
+			local radius = 0
+			for _, tip in tips do
+				radius = math.max(radius, (Vector3.new(tip.X, mid.Y, tip.Z) - mid).Magnitude)
+			end
+			radius = math.max(radius, 2.5 * scale)
+			if sp.foliage then
+				-- the pine's flat dark clumps at the top of its bare trunk
+				local color = Kit.jitter(sp.foliage, 0.08, rng:NextNumber())
+				for k = 1, if form == 1 then 1 else 2 do
+					local d = (radius * 2 + 3) * rng:NextNumber(0.75, 1) * (if k == 2 then 0.7 else 1)
+					local off = Vector3.new(rng:NextNumber(-2, 2), (k - 1) * 2.6, rng:NextNumber(-2, 2))
+					Kit.post(
+						parent,
+						(2.6 * scale + 1) * rng:NextNumber(0.8, 1.2),
+						d,
+						CFrame.new(mid + off) * Kit.angles(rng:NextNumber(-4, 4), 0, rng:NextNumber(-4, 4)),
+						color,
+						{
+							material = M.Grass,
+							collide = false,
+						}
+					)
+				end
+			elseif name == "Poplar" then
+				local tall = sh * 0.8
+				Kit.block(
+					parent,
+					Vector3.new(radius * 1.4 + 2, tall, radius * 1.4 + 2),
+					stemCf * CFrame.new(0, sh * 0.25 + tall / 2, 0),
+					sp.cloud :: Color3,
+					{ material = M.Fabric, collide = false, transparency = sp.cloudAlpha, shadow = false }
+				)
+			elseif name == "Beech" then
+				-- the beech alone keeps a mass: the dead copper leaves it holds all winter
+				local size = radius * 2 + (if form == 1 then 1 else 3)
+				local alpha = (sp.cloudAlpha or 0.4) + (if form == 3 then 0.15 else 0)
+				Kit.ball(parent, size, CFrame.new(mid + Vector3.new(0, 1, 0)), sp.cloud :: Color3, {
+					material = M.Fabric,
+					collide = false,
+					transparency = alpha,
+					shadow = false,
+				})
+			end
+		end
+	end
+	if dead and rng:NextNumber() < 0.5 then
+		-- the top that broke out, lying where it fell
+		local len = h * rng:NextNumber(0.3, 0.5)
+		block(
+			parent,
+			Vector3.new(len, 0.9, 0.9),
+			frame
+				* Kit.angles(0, rng:NextNumber(0, 360), 0)
+				* CFrame.new(len / 2 + 1.4, 0.3, 0)
+				* Kit.angles(0, 0, 3),
+			DEAD_BARK
+		)
+	end
+end
+
+return TreeVariety

@@ -15,6 +15,7 @@ local Tutorial = require(ReplicatedStorage.Shared.Config.Tutorial)
 
 local Lettering = require(script.Parent.Lettering)
 local StationDressing = require(script.Parent.StationDressing)
+local TownKit = require(script.Parent.TownKit)
 
 export type Palette = { ground: Color3, accent: Color3, trim: Color3, light: Color3 }
 
@@ -27,6 +28,7 @@ export type Context = {
 	palette: Palette,
 	rng: Random,
 	label: string?,
+	variant: number?, -- a planted tree's species and form (Builders/TreeVariety)
 }
 
 local StructureKit = {}
@@ -1074,6 +1076,8 @@ function StructureKit.building(kind: string, ctx: Context)
 	local builder = Builders[kind]
 	if builder then
 		builder(ctx)
+	elseif TownKit.has(kind) then
+		TownKit.build(kind, ctx)
 	end
 end
 
@@ -1409,6 +1413,8 @@ function StructureKit.prop(kind: string, ctx: Context)
 	local builder = Props[kind]
 	if builder then
 		builder(ctx)
+	elseif TownKit.has(kind) then
+		TownKit.build(kind, ctx)
 	else
 		StationDressing.build(kind, ctx)
 	end
