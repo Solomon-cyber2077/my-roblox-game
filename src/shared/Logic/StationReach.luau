@@ -2,7 +2,8 @@
 --[[
 	How far the loot is from the train, on foot. Pure: a breadth-first walk over a
 	station plan's tiles (Logic/LayoutGen), four ways, round structures and barriers
-	(plan.blocked). Enterable buildings are walked through: their doors let you in.
+	(plan.blocked) and a remade stop's walls (plan.wallsZ, wallsX: up the stairs only). Enterable
+	buildings are walked through: their doors let you in.
 
 	It starts from the platform tiles in front of the train (|x| within Stations.Reach
 	DoorHalfSpan), so a distance is studs from the nearest door to the tile's centre.
@@ -40,6 +41,15 @@ function StationReach.measure(plan: any): Reach
 	local dist: { [number]: number } = {}
 	local queue: { number } = {}
 	local half = Stations.Reach.DoorHalfSpan
+	-- a remade stop's walls (plan.wallsZ / wallsX): crossed only up their stairs
+	local wallsZ: { [number]: boolean } = plan.wallsZ or {}
+	local wallsX: { [number]: boolean } = plan.wallsX or {}
+	local function walled(key: number, n: number, dx: number, dz: number): boolean
+		if dz ~= 0 then
+			return wallsZ[if dz > 0 then key else n] == true
+		end
+		return wallsX[if dx > 0 then key else n] == true
+	end
 	for gx = 0, cols - 1 do
 		local x = -plan.length / 2 + (gx + 0.5) * tile
 		if math.abs(x) <= half and not blocked[gx] then
@@ -56,7 +66,7 @@ function StationReach.measure(plan: any): Reach
 			local nx, nz = gx + dir[1], gz + dir[2]
 			if nx >= 0 and nx < cols and nz >= 0 and nz < rows then
 				local n = nz * cols + nx
-				if not blocked[n] and dist[n] == nil then
+				if not blocked[n] and dist[n] == nil and not walled(key, n, dir[1], dir[2]) then
 					dist[n] = dist[key] + tile
 					table.insert(queue, n)
 				end

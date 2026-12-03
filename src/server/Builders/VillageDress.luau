@@ -1008,7 +1008,8 @@ local function seams(plan: any, model: Model, slabParts: { [number]: BasePart })
 		local top = slabParts[slab.id]
 		-- a checkerboard of the floor tiles (every building's foundation has one too)
 		local carries = slab.kind == "Foundation" or (slab.kind == "Floor" and (slab.gx + slab.gz) % 2 == 0)
-		if top and carries then
+		-- a bank's wedge (the Ground part) slopes: no flat plate over it
+		if top and carries and not top:IsA("WedgePart") then
 			-- the lowest depth no touching neighbour (edges or corners) has taken
 			local taken: { [number]: boolean } = {}
 			for gx = slab.gx - 1, slab.gx + slab.w do

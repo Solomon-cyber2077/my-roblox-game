@@ -23,6 +23,15 @@ local Stations = load(Shared.Config.Stations)
 local Tuning = load(Shared.Config.Tuning)
 
 local seed = tonumber(process.args[1]) or 424242
+-- AUDIT_REMAKE=Ground,Facing: laid out with those station remake parts on (as lune run audit)
+local remake: { [string]: boolean }? = nil
+if process.env.AUDIT_REMAKE then
+	local parts: { [string]: boolean } = {}
+	for name in string.gmatch(process.env.AUDIT_REMAKE, "[^,]+") do
+		parts[name] = true
+	end
+	remake = parts
+end
 local crew = Tuning.Crew
 local stops = Tuning.Run.StationCount
 
@@ -45,7 +54,7 @@ print(
 )
 for _, id in Stations.Order do
 	local arch = Stations.List[id]
-	local plan = LayoutGen.generate(id, seed, 1)
+	local plan = LayoutGen.generate(id, seed, 1, remake)
 	local reach = StationReach.measure(plan)
 	local jog = StationReach.roundTrip(reach.farthestLoot, crew, false)
 	local sprint = StationReach.roundTrip(reach.farthestLoot, crew, true)

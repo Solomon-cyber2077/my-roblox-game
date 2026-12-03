@@ -389,7 +389,7 @@ local function wanderPoint(): Vector3?
 	local farZ = math.max(nearZ + 6, math.min(plan.depth - 4, fog + 12))
 	local x = rng:NextNumber(-plan.length / 2 + 10, plan.length / 2 - 10)
 	local z = rng:NextNumber(nearZ, farZ)
-	return StationService.ToWorld(x, 3, z)
+	return StationService.ToWorld(x, 3 + StationService.Ground(x, z), z)
 end
 
 -- Walks toward `goal`: straight when the way is clear, otherwise along a computed path.
@@ -1641,16 +1641,12 @@ local function reachIn(hollow: Hollow, prey: Player, preyRoot: BasePart, dt: num
 	local position = hollow.root.Position
 	local own = StationService.ToLocal(position)
 	local preyLocal = StationService.ToLocal(preyRoot.Position)
-	local px, pz = preyLocal.X - building.x, preyLocal.Z - building.z
-	local opening, covered = ReachIn.choose(
-		reach.openings,
-		px,
-		preyLocal.Y - FEET,
-		pz,
-		own.X - building.x,
-		own.Z - building.z,
-		reach.track.cooldown
-	)
+	-- in the building's own plan axes (a building turned to face its lane is turned back) and floor height
+	local px, pz = LayoutGen.turn(-building.rot, preyLocal.X - building.x, preyLocal.Z - building.z)
+	local ox, oz = LayoutGen.turn(-building.rot, own.X - building.x, own.Z - building.z)
+	local floor = StationService.Ground(building.x, building.z)
+	local opening, covered =
+		ReachIn.choose(reach.openings, px, preyLocal.Y - FEET - floor, pz, ox, oz, reach.track.cooldown)
 	reach.track = ReachIn.aim(reach.track, opening)
 	if opening == nil then
 		-- no way in from anywhere near them: it waits outside
@@ -1661,8 +1657,10 @@ local function reachIn(hollow: Hollow, prey: Player, preyRoot: BasePart, dt: num
 	end
 	local o = opening :: ReachIn.Opening
 	local sx, sz = ReachIn.stand(o)
-	local standAt = StationService.ToWorld(building.x + sx, own.Y, building.z + sz)
-	local frameAt = StationService.ToWorld(building.x + o.x, o.sill + 2, building.z + o.z)
+	local standX, standZ = LayoutGen.toStation(building, sx, sz)
+	local frameX, frameZ = LayoutGen.toStation(building, o.x, o.z)
+	local standAt = StationService.ToWorld(standX, own.Y, standZ)
+	local frameAt = StationService.ToWorld(frameX, o.sill + 2 + floor, frameZ)
 	local there = flat(standAt - position).Magnitude <= ReachIn.Config.Arrive
 	local before = reach.track.phase
 	local fired
@@ -1876,7 +1874,9 @@ local function think(hollow: Hollow)
 		-- pushed into the light somehow: back out first
 		endStalk(hollow)
 		hollow.humanoid.WalkSpeed = walk
-		hollow.humanoid:MoveTo(StationService.ToWorld(ownLocal.X, 3, edge + 8))
+		hollow.humanoid:MoveTo(
+			StationService.ToWorld(ownLocal.X, 3 + StationService.Ground(ownLocal.X, edge + 8), edge + 8)
+		)
 		setState(hollow, "Repelled")
 		return
 	end
@@ -1892,7 +1892,8 @@ local function think(hollow: Hollow)
 			setState(hollow, "Repelled")
 			hollow.humanoid.WalkSpeed = walk
 			if targetLocal.Z < edge then
-				hollow.humanoid:MoveTo(spaced(hollow, StationService.ToWorld(targetLocal.X, 3, edge + 2)))
+				local stand = 3 + StationService.Ground(targetLocal.X, edge + 2)
+				hollow.humanoid:MoveTo(spaced(hollow, StationService.ToWorld(targetLocal.X, stand, edge + 2)))
 			else
 				hollow.humanoid:MoveTo(position)
 			end
@@ -2291,7 +2292,7 @@ local function climbBack(kind: string, wanderer: boolean, near: Vector3, face: V
 			end
 			local slab = LayoutGen.slabAt(plan, x, z)
 			if slab and slab.kind == "Floor" and not StationService.IsCollapsed(slab.id) then
-				local height = HollowBuilder.rootHeight(kind)
+				local height = HollowBuilder.rootHeight(kind) + StationService.Ground(x, z)
 				local position = StationService.ToWorld(x, height, z)
 				if safeLightAt(position) then
 					return nil
@@ -2517,7 +2518,7 @@ sightingThink = function(hollow: Hollow, dt: number)
 	end
 	run.withdrawAt = os.clock()
 	local here = StationService.ToLocal(position)
-	run.away = StationService.ToWorld(here.X, 3, here.Z + 60)
+	run.away = StationService.ToWorld(here.X, 3 + StationService.Ground(here.X, here.Z + 60), here.Z + 60)
 	hollow.model:SetAttribute("Frozen", nil)
 	hollow.model:SetAttribute("Target", nil)
 	setState(hollow, "Prowl")
@@ -2740,7 +2741,7 @@ function HollowService.Prepare(plan: LayoutGen.Plan)
 					clear = false
 				end
 			end
-			local worldX, worldZ = building.x + x, building.z + z
+			local worldX, worldZ = LayoutGen.toStation(building, x, z)
 			for _, sleeper in sleepers do
 				if
 					math.abs(worldX - sleeper.x) < clearance * 2
@@ -2769,7 +2770,7 @@ function HollowService.Prepare(plan: LayoutGen.Plan)
 			break
 		end
 		local kind = if Tuning.HollowBenched[sleeper.kind] then "Stalker" else sleeper.kind
-		local height = HollowBuilder.rootHeight(kind)
+		local height = HollowBuilder.rootHeight(kind) + StationService.Ground(sleeper.x, sleeper.z)
 		local position = StationService.ToWorld(sleeper.x, sleeper.y + height, sleeper.z)
 		local facing = StationService.ToWorld(
 			sleeper.x - math.sin(math.rad(sleeper.rot)),
@@ -2825,8 +2826,8 @@ function HollowService.TrySpawn(
 		return false, nil
 	end
 	local chosen = if kind and (Tuning.HollowKinds :: any)[kind] then kind else pickKind()
-	local height = HollowBuilder.rootHeight(chosen)
 	local localZ = if fromEdge then plan.depth - 3 else slab.z
+	local height = HollowBuilder.rootHeight(chosen) + StationService.Ground(slab.x, localZ)
 	local position = StationService.ToWorld(slab.x, height, localZ)
 	if safeLightAt(position) then
 		return false, nil

@@ -504,6 +504,15 @@ end
 table.sort(archetypes)
 -- AUDIT_SEEDS=n also builds every stop from n seeds (424242, 424243, ...)
 local STATION_SEEDS = tonumber(process.env.AUDIT_SEEDS) or 1
+-- AUDIT_REMAKE=Ground,Facing lays the stops out with those station remake parts on (Tuning.StationRemake.Parts)
+local REMAKE: { [string]: boolean }? = nil
+if process.env.AUDIT_REMAKE then
+	local parts: { [string]: boolean } = {}
+	for name in string.gmatch(process.env.AUDIT_REMAKE, "[^,]+") do
+		parts[name] = true
+	end
+	REMAKE = parts
+end
 for i = 1, STATION_SEEDS * #archetypes do
 	local id = archetypes[(i - 1) % #archetypes + 1]
 	local seed = 424242 + (i - 1) // #archetypes
@@ -518,7 +527,7 @@ for i = 1, STATION_SEEDS * #archetypes do
 		-- largest stop it builds, Schoolhouse #424244 at 372k, measured 294.5k drawn (2026-10-13)
 		budget = { parts = 9000, tris = 375000, lights = 96, lit = 64, shadows = 0, emitters = 60 },
 		build = function()
-			local plan = LayoutGen.generate(id, seed, 1)
+			local plan = LayoutGen.generate(id, seed, 1, REMAKE :: any)
 			local edge = Tuning.World.PlatformEdgeZ
 			local model = StationBuilder.build(plan, CFrame.new(0, 0, edge), Stations.List[id].name).model
 			return {

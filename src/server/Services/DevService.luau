@@ -175,7 +175,7 @@ Commands.tp = function(player, args)
 		then 12
 		elseif where == "mid" then info.depth * 0.55
 		else info.depth * 0.85
-	local position = Registry.StationService.ToWorld(0, 4, depth)
+	local position = Registry.StationService.ToWorld(0, 4 + Registry.StationService.Ground(0, depth), depth)
 	teleport(player, CFrame.new(position))
 end
 

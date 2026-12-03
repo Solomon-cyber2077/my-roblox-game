@@ -4,7 +4,8 @@
 	on StructureKit's Context (the frame stands on the ground at the piece's centre; for
 	pieces with a length, ctx.width is it, running along the frame's X).
 
-	  Trees        Oak, Pine, Poplar, Birch, DeadTree: trunks you bump into, crowns overhead
+	  Trees        Oak, Pine, Poplar, Birch, DeadTree: trunks you bump into, crowns overhead; Snag, a lean
+	               one for a remade stop's tree belts
 	  Boundaries   FencePicket, FenceIron, FenceRail, WallStone, Hedge: one tile long each,
 	               the frame's +Z the outside
 	  The platform Canopy (iron columns, a slate roof, a fretwork valance along its edge,
@@ -12,7 +13,7 @@
 	               platform's end and the old warning), Trolley, Churns, FireBuckets,
 	               Timetable, Planter
 	  The yard     Haystack, Cart, Pump, Wheelbarrow, Puddle, Barrels, Bonfire, Graves,
-	               MineCart, Swings, Topiary, Well, PillarBox, SignalPost, Scarecrow
+	               MineCart, Swings, Topiary, Well, PillarBox, SignalPost, Scarecrow, GasPost (dead)
 	  The ground   Siding (one tile of track), Wreck, Rubble, BrokenRoad, Deck, Trench: what
 	               LayoutGen lays along a stop's routes and across its zone boundaries
 
@@ -1661,6 +1662,53 @@ Builders.YardLamp = function(ctx)
 	wedge(ctx, Vector3.new(1.3, 0.5, 0.65), f(ctx, 0, 11.35, -0.325), C.iron, M.Metal)
 	wedge(ctx, Vector3.new(1.3, 0.5, 0.65), f(ctx, 0, 11.35, 0.325) * Kit.angles(0, 180, 0), C.iron, M.Metal)
 	Kit.pointLight(glass, ctx.palette.light, 1.6, 30, false)
+end
+
+-- A lean dead tree for a remade stop's belts and copses (Tuning.StationRemake Ground): a leaning trunk and
+-- two crooked limbs. With the remake's trees on, the village kit draws it as one of its dead or dying trees
+-- fitted to the trunk (Tuning.StationRemake.Trees.Snag); the trunk collides as before.
+Builders.Snag = function(ctx)
+	local rng = ctx.rng
+	local h = rng:NextNumber(16, 28)
+	local color = shade(ctx, C.deadBark, 0.1)
+	local trunk = ctx.frame * Kit.angles(rng:NextNumber(-5, 5), 0, rng:NextNumber(-8, 8))
+	block(ctx, Vector3.new(h * 0.075, h, h * 0.075), trunk * CFrame.new(0, h / 2, 0), color, M.Wood, true)
+	for i = 1, 2 do
+		local len = h * rng:NextNumber(0.28, 0.44)
+		local side = if i == 1 then 1 else -1
+		local limb = trunk
+			* CFrame.new(0, h * (0.5 + i * 0.14), 0)
+			* Kit.angles(0, rng:NextNumber(0, 360), side * rng:NextNumber(30, 55))
+		block(ctx, Vector3.new(h * 0.04, len, h * 0.04), limb * CFrame.new(0, len / 2, 0), color, M.Wood)
+	end
+end
+
+-- A dead gas post along a remade stop's lanes (Tuning.StationRemake Ground; owner: "Dead, unlit posts"):
+-- cast iron on a plinth, the lamplighter's ladder bar, an empty lantern gone dark and its cap, leaning a
+-- little. No light, no flame: the lanes stay as dark as the yard. The shaft and lantern collide.
+Builders.GasPost = function(ctx)
+	local rng = ctx.rng
+	local base = ctx.frame * Kit.angles(rng:NextNumber(-3.5, 3.5), 0, rng:NextNumber(-3, 3))
+	local iron = shade(ctx, C.iron, 0.08)
+	post(ctx, 1.6, 1.0, base * CFrame.new(0, 0.8, 0), iron, M.Metal, true)
+	post(ctx, 7.6, 0.46, base * CFrame.new(0, 5.4, 0), iron, M.Metal, true)
+	block(ctx, Vector3.new(1.9, 0.14, 0.14), base * CFrame.new(0, 8.6, 0), iron, M.Metal)
+	block(
+		ctx,
+		Vector3.new(1.0, 1.25, 1.0),
+		base * CFrame.new(0, 9.85, 0) * Kit.angles(0, 45, 0),
+		rgb(18, 20, 19),
+		M.Glass,
+		true
+	)
+	wedge(ctx, Vector3.new(1.4, 0.5, 0.7), base * CFrame.new(0, 10.72, -0.35), iron, M.Metal)
+	wedge(
+		ctx,
+		Vector3.new(1.4, 0.5, 0.7),
+		base * CFrame.new(0, 10.72, 0.35) * Kit.angles(0, 180, 0),
+		iron,
+		M.Metal
+	)
 end
 
 Builders.Scarecrow = function(ctx)

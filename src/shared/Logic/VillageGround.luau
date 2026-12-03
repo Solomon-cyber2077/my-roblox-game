@@ -30,6 +30,12 @@ local Buildings = require(Shared.Config.Buildings)
 local Kit = require(Shared.Config.VillageKit)
 local Tuning = require(Shared.Config.Tuning)
 local Rng = require(Shared.Util.Rng)
+local LayoutGen = require(script.Parent.LayoutGen)
+
+-- A point in a building's own plan in station-local coordinates (turned to face its lane: Logic/LayoutGen)
+local function toStation(building: any, lx: number, lz: number): (number, number)
+	return LayoutGen.toStation(building, lx, lz)
+end
 
 export type Ground = "Path" | "Yard" | "Grass" | "Mud"
 export type Spot = { x: number, z: number, yaw: number, piece: string, scale: number }
@@ -49,6 +55,11 @@ type Plan = {
 	loose: { { x: number, z: number } }?,
 	props: { { kind: string, x: number, z: number, rot: number, size: number? } }?,
 	blocked: { [number]: boolean },
+	-- the Ground part (Logic/LayoutGen): cobbled lanes and the walls crossed only up their stairs
+	lanes: { [number]: boolean }?,
+	ground: { steps: { { kind: string, z0: number, flights: { { number } }? } }, tile: number }?,
+	wallsZ: { [number]: boolean }?,
+	wallsX: { [number]: boolean }?,
 }
 
 local VillageGround = {}
@@ -95,8 +106,11 @@ local function doorCells(plan: Plan): { { number } }
 		for _, door in building.plan.doors do
 			if door.exterior and door.y < 1 then
 				local step = plan.tile * 0.75
-				local x = building.x + door.x + (if door.axis == "Z" then door.outward * step else 0)
-				local z = building.z + door.z + (if door.axis == "X" then door.outward * step else 0)
+				local x, z = toStation(
+					building,
+					door.x + (if door.axis == "Z" then door.outward * step else 0),
+					door.z + (if door.axis == "X" then door.outward * step else 0)
+				)
 				local gx, gz = cellOf(plan, x, z)
 				table.insert(found, { gx, gz })
 			end
@@ -138,7 +152,10 @@ function VillageGround.classify(plan: Plan): { [number]: Ground }
 				for _, d in DIRECTIONS do
 					local nx, nz = gx + d[1], gz + d[2]
 					local ni = nz * cols + nx
-					if open(nx, nz) and from[ni] == nil then
+					local walls = if d[2] ~= 0 then plan.wallsZ else plan.wallsX
+					local wallKey = if d[1] + d[2] > 0 then i else ni
+					local walled = walls ~= nil and walls[wallKey] == true
+					if open(nx, nz) and from[ni] == nil and not walled then
 						from[ni] = i
 						table.insert(queue, ni)
 					end
@@ -152,7 +169,14 @@ function VillageGround.classify(plan: Plan): { [number]: Ground }
 		end
 	end
 
-	-- cobbles: the forecourt row, and every tile touching a building
+	-- cobbles: the Ground part's lanes, the forecourt row, and every tile touching a building
+	if plan.lanes then
+		for i in plan.lanes do
+			if floor[i] then
+				class[i] = "Yard"
+			end
+		end
+	end
 	local rng = Rng.new(Rng.derive(plan.seed, "villageGround", plan.archetype))
 	local order = sorted(floor)
 	local wet = {} -- a few seeded wet hollows that spread to their neighbours
@@ -286,8 +310,11 @@ function VillageGround.verges(plan: Plan, ground: { [number]: Ground }): { Spot 
 				end
 				if not inDoor and rng:chance(cfg.WallWeeds) then
 					local off = side.fixed + side.outward * (wall / 2 + rng:range(0.5, 1.4))
-					local x = building.x + (if side.axis == "X" then a else off)
-					local z = building.z + (if side.axis == "X" then off else a)
+					local x, z = toStation(
+						building,
+						if side.axis == "X" then a else off,
+						if side.axis == "X" then off else a
+					)
 					local gx, gz = cellOf(plan, x, z)
 					if gz >= plan.safeRows and floor[gz * cols + gx] then
 						add(x, z)
@@ -315,9 +342,33 @@ local function doorSpots(plan: Plan): { { number } }
 	for _, building in plan.buildings do
 		for _, door in building.plan.doors do
 			if door.exterior and door.y < 1 then
-				local x = building.x + door.x + (if door.axis == "Z" then door.outward * 2 else 0)
-				local z = building.z + door.z + (if door.axis == "X" then door.outward * 2 else 0)
+				local x, z = toStation(
+					building,
+					door.x + (if door.axis == "Z" then door.outward * 2 else 0),
+					door.z + (if door.axis == "X" then door.outward * 2 else 0)
+				)
 				table.insert(found, { x, z })
+			end
+		end
+	end
+	return found
+end
+
+-- Points across every flight of stairs, its landing and the tile below it (the Ground part): cover and the
+-- stalking grounds keep their clearance from these, so nothing stands on a way up.
+local function stairSpots(plan: Plan): { { number } }
+	local found = {}
+	local ground = plan.ground
+	if ground then
+		for _, step in ground.steps do
+			local flights: { { number } } = step.flights or {}
+			for _, flight in flights do
+				local x0, x1 = flight[1], flight[2]
+				for _, dz in { -1.5, -0.5, 0.5 } do
+					for _, fx in { 0, 0.5, 1 } do
+						table.insert(found, { x0 + (x1 - x0) * fx, step.z0 + dz * ground.tile })
+					end
+				end
 			end
 		end
 	end
@@ -357,6 +408,9 @@ function VillageGround.cover(plan: Plan, ground: { [number]: Ground }): { CoverS
 		end
 	end
 	for _, d in doorSpots(plan) do
+		table.insert(keep, d)
+	end
+	for _, d in stairSpots(plan) do
 		table.insert(keep, d)
 	end
 	-- the props cover stands clear of: a tree by its trunk only (a hedge may grow round one, as hedgerow
@@ -603,7 +657,8 @@ local function lamps(plan: Plan): { { number } }
 	for _, building in plan.buildings do
 		for _, lamp in building.plan.lamps do
 			if lamp.works and lamp.kind == "Ceiling" then
-				table.insert(out, { building.x + lamp.x, building.z + lamp.z, Tuning.Stalk.LampPool })
+				local x, z = toStation(building, lamp.x, lamp.z)
+				table.insert(out, { x, z, Tuning.Stalk.LampPool })
 			end
 		end
 	end
@@ -633,7 +688,8 @@ local function corners(plan: Plan): { { number } }
 	for _, building in plan.buildings do
 		local hx, hz = building.plan.outerX + 1.5, building.plan.outerZ + 1.5
 		for _, c in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
-			table.insert(out, { building.x + c[1] * hx, building.z + c[2] * hz })
+			local x, z = toStation(building, c[1] * hx, c[2] * hz)
+			table.insert(out, { x, z })
 		end
 	end
 	return out
@@ -738,6 +794,9 @@ function VillageGround.grounds(plan: Plan, ground: { [number]: Ground }, cover: 
 		end
 	end
 	for _, d in doorSpots(plan) do
+		table.insert(keep, d)
+	end
+	for _, d in stairSpots(plan) do
 		table.insert(keep, d)
 	end
 	local others: { { number } } = {} -- x, z, radius

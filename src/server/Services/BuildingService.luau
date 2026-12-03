@@ -301,10 +301,11 @@ function BuildingService.BuildingAt(position: Vector3): LayoutGen.Building?
 	for _, state in active do
 		local building = state.building
 		local plan = building.plan
-		if
-			math.abs(localPos.X - building.x) < plan.outerX
-			and math.abs(localPos.Z - building.z) < plan.outerZ
-		then
+		-- a building turned a quarter (Tuning.StationRemake.Parts Facing) has its sides the other way round
+		local turned = building.rot % 180 == 90
+		local outerX = if turned then plan.outerZ else plan.outerX
+		local outerZ = if turned then plan.outerX else plan.outerZ
+		if math.abs(localPos.X - building.x) < outerX and math.abs(localPos.Z - building.z) < outerZ then
 			return building
 		end
 	end
@@ -317,17 +318,21 @@ function BuildingService.ExitPoint(position: Vector3): Vector3?
 	for _, state in active do
 		local building = state.building
 		local plan = building.plan
+		local turned = building.rot % 180 == 90
+		local outerX = if turned then plan.outerZ else plan.outerX
+		local outerZ = if turned then plan.outerX else plan.outerZ
 		if
-			math.abs(localPos.X - building.x) <= plan.outerX + 1
-			and math.abs(localPos.Z - building.z) <= plan.outerZ + 1
+			math.abs(localPos.X - building.x) <= outerX + 1
+			and math.abs(localPos.Z - building.z) <= outerZ + 1
 		then
 			local best: Vector3? = nil
 			local bestDistance = math.huge
 			for _, exit in plan.exits do
-				local x, z = building.x + exit.x, building.z + exit.z
+				local x, z = LayoutGen.toStation(building, exit.x, exit.z)
 				local distance = (Vector3.new(x, 0, z) - Vector3.new(localPos.X, 0, localPos.Z)).Magnitude
 				if distance < bestDistance then
-					best, bestDistance = StationService.ToWorld(x, 3, z), distance
+					best, bestDistance =
+						StationService.ToWorld(x, 3 + StationService.Ground(x, z), z), distance
 				end
 			end
 			return best

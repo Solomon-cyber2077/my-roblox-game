@@ -112,7 +112,9 @@ local function spawnPickup(itemId: string, position: Vector3, floorY: number?): 
 		return false
 	end
 	local base = built.slabParts[slab.id]
-	local ground = StationService.ToWorld(localPos.X, (floorY or 0) + 0.75, math.max(localPos.Z, 1))
+	local z = math.max(localPos.Z, 1)
+	local ground =
+		StationService.ToWorld(localPos.X, (floorY or 0) + 0.75 + LayoutGen.groundAt(plan, localPos.X, z), z)
 	local piece = StationBuilder.pickup(itemId, built.model, base, ground)
 	local body = piece.PrimaryPart :: BasePart
 	local prompt = makePrompt(body, "Pickup", Items[itemId].name, "Pick up", PICKUP_HOLD, slab.id)
