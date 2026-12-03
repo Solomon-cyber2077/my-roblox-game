@@ -377,40 +377,41 @@ Builders.ShellWorks = function(ctx)
 end
 
 Builders.ShellVilla = function(ctx)
+	-- a detached villa: a steep gabled main range, a front wing under its own gable to one side, the
+	-- porch in the angle between them, tall chimneys on the gable ends
 	local rng = ctx.rng
-	local w, d = math.min(ctx.width - 6, 30), ctx.depth - 7
-	local h = 19
-	local z = 1.5
+	local w, d = math.min(ctx.width - 5, 32), ctx.depth - 9
+	local h = 17
+	local z = 2.2
 	local color = Kit.jitter(C.stucco, 0.05, rng:NextNumber())
+	local roofColor = if rng:NextNumber() < 0.7 then C.slate else C.tile
 	part(ctx, Vector3.new(w, h, d), at(ctx, 0, h / 2, z), color, M.Plaster, true)
-	-- hipped: the ridge along the front, its ends sloping too
-	local pitch = rng:NextNumber(0.5, 0.65)
-	roof(ctx, 0, z, w - 4, d, h, pitch, C.slate, M.Slate)
-	local run = d / 2 + 0.5
-	slope(ctx, d + 0.8, run * pitch, 2.5, -w / 2 + 1.0, h, z, 90, C.slate)
-	slope(ctx, d + 0.8, run * pitch, 2.5, w / 2 - 1.0, h, z, 270, C.slate)
-	for _, x in { -w / 2 + 2, w / 2 - 2 } do
-		part(
-			ctx,
-			Vector3.new(2, run * pitch + 4, 2.6),
-			at(ctx, x, h + (run * pitch + 4) / 2, z),
-			C.brickDark,
-			M.Brick
-		)
+	local pitch = rng:NextNumber(0.85, 1.05)
+	roof(ctx, 0, z, w, d, h, pitch, roofColor, M.Slate)
+	local ridge = (d / 2 + 0.5) * pitch
+	for _, x in { -w / 2 + 1.4, w / 2 - 1.4 } do
+		part(ctx, Vector3.new(2.2, ridge + 4, 2.8), at(ctx, x, h + (ridge + 4) / 2, z), C.brickDark, M.Brick)
 	end
-	local face = z - d / 2 - 0.15
-	-- the bay, the porch on two posts, and the windows
+	local face = z - d / 2
 	local side = if rng:NextNumber() < 0.5 then -1 else 1
-	part(ctx, Vector3.new(7, 9, 2.4), at(ctx, side * w / 4, 4.5, face - 1.2), color, M.Plaster, true)
-	opening(ctx, 5, 4, side * w / 4, 4.6, face - 2.5)
-	part(ctx, Vector3.new(6, 0.6, 4), at(ctx, -side * w / 5, 8.4, face - 2), C.slate, M.Slate)
-	for _, px in { -2.6, 2.6 } do
-		part(ctx, Vector3.new(0.5, 8, 0.5), at(ctx, -side * w / 5 + px, 4, face - 3.6), C.stucco, M.Plaster)
+	local ww, wd = math.min(10, w / 2.6), 3.6
+	local wx = side * (w / 2 - ww / 2 - 1)
+	part(ctx, Vector3.new(ww, h - 0.6, wd), at(ctx, wx, (h - 0.6) / 2, face - wd / 2), color, M.Plaster, true)
+	roof(ctx, wx, face - wd / 2 - 0.3, ww, wd + 0.6, h - 0.6, pitch * 1.1, roofColor, M.Slate, true)
+	opening(ctx, 4.2, 4.6, wx, 4.6, face - wd - 0.15)
+	opening(ctx, 3.2, 4.2, wx, 12.4, face - wd - 0.15)
+	local px = -side * 2.2
+	part(ctx, Vector3.new(6, 0.6, 4), at(ctx, px, 8.4, face - 2), C.slate, M.Slate)
+	for _, dx in { -2.6, 2.6 } do
+		part(ctx, Vector3.new(0.5, 8, 0.5), at(ctx, px + dx, 4, face - 3.6), C.stucco, M.Plaster)
 	end
-	part(ctx, Vector3.new(2.8, 6.6, 0.3), at(ctx, -side * w / 5, 3.3, face), C.timber, M.WoodPlanks)
-	for k = -1, 1 do
-		opening(ctx, 2.4, 3.8, k * w / 3.2, 13.6, face)
+	part(ctx, Vector3.new(2.8, 6.6, 0.3), at(ctx, px, 3.3, face - 0.15), C.timber, M.WoodPlanks)
+	for _, x in { -side * (w / 2 - 3), px } do
+		opening(ctx, 2.4, 3.8, x, 12.6, face - 0.15)
 	end
+	-- the back is seen from the street behind: a window up and down
+	opening(ctx, 2.4, 3.8, -w / 4, 12.6, z + d / 2 + 0.15)
+	opening(ctx, 2.6, 3.4, w / 4, 5, z + d / 2 + 0.15)
 end
 
 Builders.ShellPavilion = function(ctx)
