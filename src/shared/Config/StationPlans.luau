@@ -42,6 +42,14 @@ export type Planting = {
 }
 export type PropSpot = { kind: string, x: number, z: number, rot: number?, size: number?, free: boolean? }
 export type Shells = { max: number, widths: { number }, depth: number, styles: { string }, join: number }
+-- The full build (Tuning.StationRemake.Parts Full) over the plan: the place built out to its edges
+export type Full = {
+	pieces: { Piece }, -- the landmarks: big closed buildings that stand over the roofs and through the fog
+	shells: number, -- closed buildings over shells.max
+	plot: number, -- the deepest yard or garden behind a closed house, in tiles
+	backland: { string }, -- what stands on the ground behind the frontage (Builders/TownKit)
+	more: number, -- back-land pieces at most
+}
 export type Plan = {
 	theme: string,
 	streets: { Street },
@@ -53,6 +61,7 @@ export type Plan = {
 	flights: { [number]: { number } }?,
 	planting: { Planting },
 	props: { PropSpot }?,
+	full: Full?,
 }
 
 -- The tree species, in order: a tree's variant is (species - 1) * Forms + form (Builders/TreeVariety)
@@ -460,6 +469,115 @@ local Plans: { [string]: Plan } = {
 		planting = { { kind = "Belt", species = { "Pine", "Birch" }, chance = 0.3 } },
 	},
 }
+
+--[[
+	The full build of each stop. Every closed house gets its back plot (a yard, a garden, a wash-house), the
+	ground behind the frontage is built up with the stop's own back land, and each stop has a landmark or two
+	in its middle ground, tall enough to read over the roofs and through the fog: what the place is for.
+]]
+local FULL: { [string]: Full } = {
+	-- the corn exchange off the Shambles and the maltings' kiln cowls over the east side
+	Market = {
+		pieces = {
+			{ kind = "CornExchange", x = 9, z = 10, w = 5, d = 4 },
+			{ kind = "Maltings", x = 33, z = 11, w = 4, d = 3, rot = 90 },
+		},
+		shells = 14,
+		plot = 3,
+		backland = { "Yard", "Garden", "Stables", "Store" },
+		more = 40,
+	},
+	-- the tower mill on the rise behind the barns, rick yards and stock pens round the farms
+	Halt = {
+		pieces = { { kind = "Windmill", x = 22, z = 9, w = 3, d = 3 } },
+		shells = 8,
+		plot = 3,
+		backland = { "Ricks", "Pens", "Garden", "Stables" },
+		more = 36,
+	},
+	-- the gasholder's guide frame over the top yard, coal bins and stores along the lanes
+	CoalYard = {
+		pieces = { { kind = "Gasholder", x = 5, z = 21, w = 3, d = 3 } },
+		shells = 12,
+		plot = 2,
+		backland = { "Bins", "Yard", "Store", "Garden" },
+		more = 36,
+	},
+	-- the long engine shed, its smoke vents along the ridge
+	SignalWorks = {
+		pieces = { { kind = "EngineShed", x = 4, z = 12, w = 6, d = 3 } },
+		shells = 12,
+		plot = 2,
+		backland = { "Yard", "Store", "Bins", "Stables" },
+		more = 36,
+	},
+	-- the brickworks that made the viaduct (two bottle kilns at the east end), lock-ups under its face
+	Viaduct = {
+		pieces = {
+			{ kind = "BottleKilns", x = 43, z = 7, w = 3, d = 3 },
+			-- the arches' lock-ups: sheds leaning on the viaduct's face all along it, the lane open between them
+			{ kind = "ArchSheds", x = 3, z = 12, w = 9, d = 1 },
+			{ kind = "ArchSheds", x = 13, z = 12, w = 9, d = 1 },
+			{ kind = "ArchSheds", x = 29, z = 12, w = 9, d = 1 },
+			{ kind = "ArchSheds", x = 39, z = 12, w = 9, d = 1 },
+		},
+		shells = 12,
+		plot = 2,
+		backland = { "Yard", "Store", "Garden" },
+		more = 28,
+	},
+	-- the screens on their iron legs, where the coal was sorted
+	Minehead = {
+		pieces = { { kind = "Screens", x = 5, z = 10, w = 4, d = 3 } },
+		shells = 12,
+		plot = 2,
+		backland = { "Bins", "Yard", "Store", "Garden" },
+		more = 40,
+	},
+	-- the church: its spire is the first thing seen from the train
+	Schoolhouse = {
+		pieces = { { kind = "Church", x = 3, z = 19, w = 6, d = 3, rot = 270 } },
+		shells = 10,
+		plot = 3,
+		backland = { "Garden", "Stables", "Yard", "Ricks" },
+		more = 36,
+	},
+	-- the laundry and its louvred roof, down among the pines
+	Infirmary = {
+		pieces = { { kind = "Laundry", x = 24, z = 9, w = 5, d = 3 } },
+		shells = 8,
+		plot = 2,
+		backland = { "Garden", "Store", "Stables" },
+		more = 30,
+	},
+	-- the winter garden: a glass house the size of a chapel off the terrace
+	RailwayHotel = {
+		pieces = { { kind = "WinterGarden", x = 30, z = 13, w = 5, d = 3 } },
+		shells = 8,
+		plot = 2,
+		backland = { "Stables", "Garden", "Store" },
+		more = 30,
+	},
+	-- the mill: four storeys of windows and its chimney over the high street's backs
+	PostTown = {
+		pieces = { { kind = "Mill", x = 4, z = 11, w = 7, d = 3 } },
+		shells = 14,
+		plot = 3,
+		backland = { "Yard", "Store", "Garden", "Stables" },
+		more = 40,
+	},
+	-- the iron hall, the camp's one big roof
+	EmergencyVillage = {
+		pieces = { { kind = "IronHall", x = 9, z = 12, w = 4, d = 2 } },
+		shells = 10,
+		plot = 1,
+		backland = { "Garden", "Store", "Pens" },
+		more = 22,
+	},
+}
+for id, full in FULL do
+	Plans[id].full = table.freeze(full)
+end
 
 for _, plan in Plans do
 	table.freeze(plan)

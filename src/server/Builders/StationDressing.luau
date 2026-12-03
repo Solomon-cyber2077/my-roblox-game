@@ -43,6 +43,7 @@ export type Context = {
 	palette: { ground: Color3, accent: Color3, trim: Color3, light: Color3 },
 	rng: Random,
 	label: string?,
+	lean: boolean?, -- the full build: a boundary's small parts (stones, pickets, railings) Quality only
 }
 
 local StationDressing = {}
@@ -415,13 +416,16 @@ Builders.FencePicket = function(ctx)
 		-- a few have fallen out; the rest lean a little
 		if not nearPost and ctx.rng:NextNumber() > 0.15 then
 			local tall = 2.8 + ctx.rng:NextNumber() * 0.25
-			block(
+			local picket = block(
 				ctx,
 				Vector3.new(0.42, tall, 0.1),
 				f(ctx, x, tall / 2 + 0.08, 0.38) * Kit.angles(0, 0, ctx.rng:NextNumber(-5, 5)),
 				white,
 				M.Wood
 			)
+			if ctx.lean then
+				picket:AddTag("Detail")
+			end
 		end
 		x += 1.0
 	end
@@ -440,7 +444,7 @@ Builders.FenceIron = function(ctx)
 	local x = -length / 2 + 1.0
 	while x < length / 2 - 0.5 do
 		if ctx.rng:NextNumber() > 0.08 then
-			post(
+			local bar = post(
 				ctx,
 				3.5,
 				0.1,
@@ -448,6 +452,9 @@ Builders.FenceIron = function(ctx)
 				C.iron,
 				M.Metal
 			)
+			if ctx.lean then
+				bar:AddTag("Detail")
+			end
 		end
 		x += 2.25
 	end
@@ -499,14 +506,17 @@ Builders.WallStone = function(ctx)
 				long = math.min(long * 0.5, length / 2 - x)
 			end
 			first = false
-			block(
+			local stone = block(
 				ctx,
 				Vector3.new(long - 0.04, course.h, course.depth + ctx.rng:NextNumber(-0.04, 0.04)),
 				f(ctx, x + long / 2, course.y0 + course.h / 2, 0),
 				shade(ctx, C.stone, 0.1),
 				M.Slate,
-				true
+				not ctx.lean
 			)
+			if ctx.lean then
+				stone:AddTag("Detail")
+			end
 			x += long
 		end
 	end
@@ -518,6 +528,23 @@ Builders.WallStone = function(ctx)
 		M.Concrete,
 		true
 	)
+	if ctx.lean then
+		-- the full build: one core the length of the tile carries the wall (and its collision) under the copes;
+		-- the coursed stones over it are Quality only
+		-- the cores of neighbouring tiles overlap a little; alternate ones a touch thinner and higher off
+		-- the ground, so no two faces lie in one plane
+		local start = (ctx.frame * CFrame.new(-length / 2, 0, 0)).Position -- a tile's start, so a short corner piece still alternates
+		local odd = (math.floor(start.X / 12 + 0.25) + math.floor(start.Z / 12 + 0.25)) % 2
+		local bottom = 0.1 + 0.04 * odd
+		block(
+			ctx,
+			Vector3.new(length + 0.3, 2.25 - bottom, 1.3 - 0.06 * odd),
+			f(ctx, 0, (2.25 + bottom) / 2, 0),
+			shade(ctx, C.stone, 0.1),
+			M.Slate,
+			true
+		)
+	end
 end
 
 Builders.Hedge = function(ctx)

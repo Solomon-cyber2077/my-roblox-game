@@ -417,3 +417,101 @@ describe("Town plan", function()
 		end
 	end)
 end)
+
+describe("Town plan, full build", function()
+	local StationPlans = require(Shared.Config.StationPlans)
+	local PLAN = { Ground = true, Facing = true, Plan = true }
+	local FULL = { Ground = true, Facing = true, Plan = true, Full = true }
+	local ids: { string } = {}
+	for id in StationPlans.List do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+
+	-- open inner tiles: no building, structure or lane on them (the edge and the platform left out)
+	local function open(plan: any): number
+		local taken: { [number]: boolean } = {}
+		for _, f in footprints(plan) do
+			for x = f.gx, f.gx + f.w - 1 do
+				for z = f.gz, f.gz + f.d - 1 do
+					taken[key(plan, x, z)] = true
+				end
+			end
+		end
+		local n = 0
+		for gz = plan.safeRows, plan.rows - 2 do
+			for gx = 1, plan.cols - 2 do
+				local k = key(plan, gx, gz)
+				if not taken[k] and not (plan.lanes :: any)[k] then
+					n += 1
+				end
+			end
+		end
+		return n
+	end
+
+	it("needs the Plan part, and leaves the plan alone without it", function()
+		expect(
+			LayoutGen.generate("Market", 424242, 1, { Ground = true, Facing = true, Full = true }).full == nil
+		).toBe(true)
+		expect(LayoutGen.generate("Market", 424242, 1, PLAN).full == nil).toBe(true)
+		expect(LayoutGen.generate("Market", 424242, 1, FULL).full).toBe(true)
+	end)
+
+	it("places every building, reaches every tile and keeps the loot inside the clock", function()
+		for _, id in ids do
+			local arch = Stations.List[id]
+			for seed = 1, SEEDS do
+				local flat = LayoutGen.generate(id, seed * 7919 + 11, 1.35, {})
+				local plan = LayoutGen.generate(id, seed * 7919 + 11, 1.35, FULL)
+				if #plan.buildings ~= #flat.buildings then
+					error(`{id} seed {seed}: {#plan.buildings}/{#flat.buildings} buildings`)
+				end
+				local reach = StationReach.measure(plan)
+				expect(reach.unreachable).toBe(0)
+				local jog = StationReach.roundTrip(reach.farthestLoot, Tuning.Crew, false)
+				local params = DifficultyModel.params(1, arch, 4, nil, math.min(arch.minStation, STOPS))
+				if params.dwell + params.lastCall < jog * 2.5 then
+					error(`{id} seed {seed}: the farthest loot is {jog} s there and back at a jog`)
+				end
+				if plan.payroll and reach.farthestPayroll > DifficultyModel.farWalk(arch) then
+					error(`{id} seed {seed}: payroll {reach.farthestPayroll} past the far walk`)
+				end
+			end
+		end
+	end)
+
+	it("stands every landmark, gives the closed houses their plots and builds up the back land", function()
+		for _, id in ids do
+			local full = StationPlans.List[id].full :: any
+			for seed = 1, 3 do
+				local plan = LayoutGen.generate(id, seed * 7919 + 11, 1.35, FULL)
+				local before = LayoutGen.generate(id, seed * 7919 + 11, 1.35, PLAN)
+				local kinds: { [string]: number } = {}
+				local plots = 0
+				for _, s in plan.structures do
+					kinds[s.kind] = (kinds[s.kind] or 0) + 1
+					if s.plot then
+						plots += 1
+					end
+				end
+				for _, piece in full.pieces do
+					if not kinds[piece.kind] then
+						error(`{id} seed {seed}: no {piece.kind}`)
+					end
+				end
+				local back = 0
+				for _, kind in full.backland do
+					back += kinds[kind] or 0
+				end
+				if plots + back < 10 then
+					error(`{id} seed {seed}: {plots} plots, {back} back-land pieces`)
+				end
+				-- the place is built out: a tenth of what lay open at least (Viaduct, on its banks, has least room)
+				if open(plan) > open(before) * 0.9 then
+					error(`{id} seed {seed}: {open(plan)} tiles open of {open(before)}`)
+				end
+			end
+		end
+	end)
+end)

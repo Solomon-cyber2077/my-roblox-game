@@ -29,6 +29,8 @@ export type Context = {
 	rng: Random,
 	label: string?,
 	variant: number?, -- a planted tree's species and form (Builders/TreeVariety)
+	plot: number?, -- studs of yard or garden behind a closed house, at its back (the full build)
+	lean: boolean?, -- the full build's boundary: one wall or rail run per tile, its small parts Quality only
 }
 
 local StructureKit = {}

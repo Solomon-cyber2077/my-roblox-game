@@ -941,10 +941,12 @@ local Tuning = {
 			Ground = false, -- levels, banks, retaining walls and stairs (Config/Stations terrain), cobbled lanes, dead gas posts, tree belts
 			Facing = false, -- every building and structure turned to front its nearest lane (the platform row faces the train)
 			Plan = false, -- each stop laid out as a place (Config/StationPlans): streets, frontage, signature pieces, planted trees; no name boards (needs Ground and Facing)
+			Full = false, -- the town plan built out (Config/StationPlans full): back plots behind the closed houses, back land, each stop's landmarks; lighter boundary walls and fences (needs Plan)
 		} :: { [string]: boolean },
 		-- the Ground part: what goes with the levels (the same on both graphics settings: it all changes play)
 		Ground = {
 			StairSteps = 6, -- treads in a flight (the tile in front of a wall)
+			BankTreeDrop = 0.8, -- studs a tree on a bank (the full build's hedgerows) is sunk into the slope
 			SideFlights = 0.2, -- a wall without a flight of its own gets one where the lane crosses and one this far in from each side
 			FlightGap = 6, -- tiles at least between two flights in one wall
 			WallThick = 1.2, -- the retaining wall, standing on the lower tile against the upper one
