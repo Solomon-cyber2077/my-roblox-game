@@ -25,6 +25,7 @@ local Shared = ReplicatedStorage.Shared
 local Kit = require(Shared.Visual.Kit)
 local StationDressing = require(script.Parent.StationDressing)
 local TreeVariety = require(script.Parent.TreeVariety)
+local TownFull = require(script.Parent.TownFull)
 
 local rgb = Color3.fromRGB
 local M = Enum.Material
@@ -39,6 +40,8 @@ export type Context = {
 	rng: Random,
 	label: string?,
 	variant: number?,
+	plot: number?,
+	lean: boolean?,
 }
 
 local C = {
@@ -1047,12 +1050,29 @@ Builders.Tree = function(ctx)
 end
 
 function TownKit.has(kind: string): boolean
-	return Builders[kind] ~= nil
+	return Builders[kind] ~= nil or TownFull.has(kind)
 end
 
 function TownKit.build(kind: string, ctx: Context)
 	local builder = Builders[kind]
-	if builder then
+	if not builder then
+		TownFull.build(kind, ctx)
+		return
+	end
+	local plot = ctx.plot
+	if plot and plot > 0 and string.sub(kind, 1, 5) == "Shell" then
+		-- the full build: the house on the front of its footprint, its yard or garden behind it
+		local house: Context = table.clone(ctx)
+		house.depth = ctx.depth - plot
+		house.frame = ctx.frame * CFrame.new(0, 0, -plot / 2)
+		house.plot = nil
+		builder(house)
+		local back: Context = table.clone(ctx)
+		back.depth = plot
+		back.frame = ctx.frame * CFrame.new(0, 0, ctx.depth / 2 - plot / 2)
+		back.plot = nil
+		TownFull.plot(string.sub(kind, 6), back)
+	else
 		builder(ctx)
 	end
 end

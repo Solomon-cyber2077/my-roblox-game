@@ -288,7 +288,18 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 			local under = Kit.block(
 				slabModel,
 				Vector3.new(slab.sizeX - 0.8, depth, slab.sizeZ - 0.8),
-				B(slab.x, drop - depth / 2, slab.z) * Kit.angles(0, rng:NextNumber() * 6 - 3, 0),
+				-- (the full build's long plots turn less, so their corners keep off the next slab's earth)
+				B(slab.x, drop - depth / 2, slab.z)
+					* Kit.angles(
+						0,
+						(rng:NextNumber() * 6 - 3)
+							* (
+								if plan.full
+									then math.min(1, plan.tile / 2 / math.max(slab.sizeX, slab.sizeZ))
+									else 1
+							),
+						0
+					),
 				Kit.jitter(EARTH, 0.12, rng:NextNumber()),
 				{ material = Enum.Material.Ground }
 			)
@@ -458,6 +469,7 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 			depth = depth,
 			palette = palette,
 			rng = Random.new(plan.seed % 1000003 + structure.id * 7919),
+			plot = if structure.plot then structure.plot * plan.tile else nil,
 		})
 		attachTo(piece, structure.slab)
 	end
@@ -599,7 +611,7 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 	-- Props -----------------------------------------------------------------------------------
 	for _, prop in plan.props do
 		local piece = Kit.model(prop.kind, model)
-		local frame = L(prop.x, 0, prop.z) * Kit.angles(0, prop.rot, 0)
+		local frame = L(prop.x, -(prop.drop or 0), prop.z) * Kit.angles(0, prop.rot, 0)
 		StructureKit.prop(prop.kind, {
 			parent = piece,
 			base = slabParts[prop.slab],
@@ -610,6 +622,7 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 			rng = Random.new(math.floor(prop.x * 31 + prop.z * 17) + plan.seed % 7907),
 			label = stationName,
 			variant = prop.variant,
+			lean = plan.full,
 		})
 		StationKit.dress(prop.kind, piece, frame, prop.size) -- the Blender kit, once uploaded
 		attachTo(piece, prop.slab)

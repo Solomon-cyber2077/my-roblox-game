@@ -73,6 +73,8 @@ export type Structure = {
 	x: number,
 	z: number,
 	rot: number,
+	-- the town plan's full build: the tiles of yard or garden behind a closed house (its back, away from rot)
+	plot: number?,
 }
 
 export type Container = {
@@ -98,6 +100,7 @@ export type Prop = {
 	rot: number,
 	size: number?,
 	variant: number?,
+	drop: number?, -- studs sunk below the ground at its spot (a tree on a bank, its roots in the slope)
 }
 
 -- The ground's steps in station-local studs (Logic/LayoutGen.groundAt): a bank slopes from z0 to z1; a
@@ -107,7 +110,7 @@ export type Step = { kind: string, z0: number, z1: number, rise: number, flights
 export type Ground = { steps: { Step }, tile: number, treads: number }
 
 -- Which parts of the station remake to lay out (Tuning.StationRemake.Parts names); nil reads Tuning.
-export type Remake = { Ground: boolean?, Facing: boolean?, Plan: boolean? }
+export type Remake = { Ground: boolean?, Facing: boolean?, Plan: boolean?, Full: boolean? }
 
 export type Plan = {
 	archetype: string,
@@ -141,6 +144,8 @@ export type Plan = {
 	wallsX: { [number]: boolean }?,
 	-- the town plan the stop was laid out by (Config/StationPlans theme; nil: the layout's own)
 	town: string?,
+	-- the town plan's full build (Tuning.StationRemake.Parts Full): back plots, back land, landmarks
+	full: boolean?,
 }
 
 local CONTAINER_ORDER = { "Crate", "Locker", "CoalBin", "ToolChest", "Vault" }
@@ -191,6 +196,8 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 			and remakePart("Plan")
 		then StationPlans.List[archetypeId]
 		else nil
+	-- the full build over the town plan (Config/StationPlans full): back plots, back land and landmarks
+	local full: StationPlans.Full? = if town and remakePart("Full") then town.full else nil
 
 	local tile = Tuning.World.TileSize
 	local safe = Tuning.World.SafeStrip
@@ -742,7 +749,11 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 		return true
 	end
 	if town then
-		for _, piece in town.pieces do
+		local townPieces: { StationPlans.Piece } = table.clone(town.pieces)
+		for _, piece in (if full then full.pieces else {}) :: { StationPlans.Piece } do
+			table.insert(townPieces, piece)
+		end
+		for _, piece in townPieces do
 			local placed = false
 			for r = 0, 3 do
 				for dz = -r, r do
@@ -1022,7 +1033,8 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 	if town then
 		local cfg = town.shells
 		local placed, tries = 0, 0
-		while placed < cfg.max and tries < cfg.max * 3 do
+		local most = cfg.max + (if full then full.shells else 0)
+		while placed < most and tries < most * 3 do
 			tries += 1
 			local w, d = rng:pick(cfg.widths), cfg.depth
 			local join = rng:chance(cfg.join)
@@ -1069,6 +1081,130 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 				end
 				addStructure("Shell" .. (style or rng:pick(cfg.styles)), gx, gz, lw, ld, rot)
 				placed += 1
+			end
+		end
+	end
+
+	--[[
+		The full build (Config/StationPlans full). Every closed house takes the ground behind it as its
+		plot, up to full.plot tiles deep: a yard or a garden walled off from its neighbours, as town plots
+		run back from their street. Then the ground left behind the frontage is built up with the stop's back
+		land (yards, stables, stores, rick yards), each fronting its nearest lane with an alley round it.
+		Nothing is put where it would cut ground off from the platform.
+	]]
+	if full then
+		-- the tiles round the plan's own things (a mine cart on its rails) stay open
+		local nearThing: { [number]: boolean } = {}
+		for _, spot in ((town :: StationPlans.Plan).props or {}) :: { StationPlans.PropSpot } do
+			local sx, sz = math.floor(spot.x + 0.5), math.floor(spot.z + 0.5)
+			for x = sx - 1, sx + 1 do
+				for z = sz - 1, sz + 1 do
+					if x >= 0 and x < cols and z >= 0 and z < rows then
+						nearThing[index(x, z)] = true
+					end
+				end
+			end
+		end
+		local function openTile(x: number, z: number): boolean
+			if x < 0 or x >= cols or z < safeRows or z >= rows or onEdge(x, z) then
+				return false
+			end
+			local i = index(x, z)
+			return occupancy[i] == 0
+				and not nearThing[i]
+				and route[i] == nil
+				and not keepOpen[i]
+				and not keepClear[i]
+				and not stairsAt(x, z)
+		end
+		for _, s in structures do
+			if string.sub(s.kind, 1, 5) == "Shell" then
+				for k = full.plot, 1, -1 do
+					-- the strip behind the house, k tiles deep
+					local x0, z0, sw, sd
+					if s.rot == 0 then
+						x0, z0, sw, sd = s.gx, s.gz + s.d, s.w, k
+					elseif s.rot == 180 then
+						x0, z0, sw, sd = s.gx, s.gz - k, s.w, k
+					elseif s.rot == 90 then
+						x0, z0, sw, sd = s.gx + s.w, s.gz, k, s.d
+					else
+						x0, z0, sw, sd = s.gx - k, s.gz, k, s.d
+					end
+					local ok = true
+					for x = x0, x0 + sw - 1 do
+						for z = z0, z0 + sd - 1 do
+							ok = ok and openTile(x, z)
+						end
+					end
+					local gx, gz = math.min(s.gx, x0), math.min(s.gz, z0)
+					local w = if s.rot % 180 == 0 then s.w else s.w + k
+					local d = if s.rot % 180 == 0 then s.d + k else s.d
+					if ok and terrain and not level(gz, d) then
+						ok = false
+					end
+					if ok then
+						fill(x0, z0, sw, sd, s.id)
+						if connected() then
+							s.gx, s.gz, s.w, s.d = gx, gz, w, d
+							s.x = tileX(gx) + (w - 1) * tile / 2
+							s.z = tileZ(gz) + (d - 1) * tile / 2
+							s.plot = k
+							break
+						end
+						fill(x0, z0, sw, sd, 0)
+					end
+				end
+			end
+		end
+		local SIZES = { { 3, 3 }, { 3, 2 }, { 2, 3 }, { 2, 2 }, { 4, 3 }, { 3, 4 } }
+		local backKind: { [number]: boolean } = {}
+		for _ = 1, full.more do
+			local size = rng:pick(SIZES)
+			local w, d = size[1], size[2]
+			local candidates: { Rng.Weighted<{ number }> } = {}
+			for gz = safeRows, rows - d do
+				for gx = 1, cols - 1 - w do
+					local ok = not terrain or level(gz, d)
+					for x = gx, gx + w - 1 do
+						for z = gz, gz + d - 1 do
+							ok = ok and openTile(x, z)
+						end
+					end
+					-- back land may stand wall to wall with a closed house's plot or other back land, never
+					-- against an enterable building (its doors) or a signature piece; it leans on what is built
+					local touching = 0
+					if ok then
+						for x = gx - 1, gx + w do
+							for z = gz - 1, gz + d do
+								if x >= 0 and x < cols and z >= 0 and z < rows then
+									local o = occupancy[index(x, z)]
+									local kind = structureKind[o] or ""
+									if
+										o >= LANDMARK
+										or (o > 0 and string.sub(kind, 1, 5) ~= "Shell" and not backKind[o])
+									then
+										ok = false
+									elseif o > 0 then
+										touching += 1
+									end
+								end
+							end
+						end
+					end
+					if ok then
+						-- the nearer the train, the likelier: the stop is built up where the crew look
+						table.insert(
+							candidates,
+							{ weight = (1 + 4 * (rows - gz) / rows) ^ 2 * (1 + touching), value = { gx, gz } }
+						)
+					end
+				end
+			end
+			local lot = settle(candidates, w, d, #structures + 1)
+			if lot then
+				local rot = facingOf(lot[1], lot[2], w, d, ALL_TURNS)
+				backKind[addStructure(rng:pick(full.backland), lot[1], lot[2], w, d, rot)] = true
 			end
 		end
 	end
@@ -1646,6 +1782,15 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 				break
 			end
 		end
+		if apart and full then
+			-- the full build packs the lanes' sides: the lamp's corner keeps off anything standing there
+			for _, d in { { 1, 0 }, { 0, 1 }, { 1, 1 } } do
+				local nx, nz = cell[1] + d[1], cell[2] + d[2]
+				if nx < cols and nz < rows and occupancy[index(nx, nz)] ~= 0 then
+					apart = false
+				end
+			end
+		end
 		if apart then
 			table.insert(pools, cell)
 			local i = index(cell[1], cell[2])
@@ -2021,6 +2166,46 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 				end
 			end
 		end
+		-- the full build: a hedgerow of trees along the top of every bank, every other tile, roots in the slope
+		if full and terrain then
+			local hedge: StationPlans.Planting = { kind = "Line", species = { "Oak", "Ash", "Elm", "Lime" } }
+			for _, p in town.planting do
+				if p.kind == "Line" and p.species then
+					hedge = { kind = "Line", species = p.species }
+					break
+				end
+			end
+			for _, step in terrain.steps do
+				if step.kind == "Bank" then
+					local gz = step.row + (step.rows or 1) - 1
+					for gx = 1 + rng:int(0, 1), cols - 2, 2 do
+						local i = index(gx, gz)
+						if
+							planted < G.Trees
+							and occupancy[i] == 0
+							and not claimed[i]
+							and not route[i]
+							and not keepClear[i]
+						then
+							claimed[i] = true
+							planted += 1
+							table.insert(props, {
+								kind = "Tree",
+								slab = slabOfTile[i],
+								x = tileX(gx) + rng:range(-2, 2),
+								z = tileZ(gz) + rng:range(-1.5, 1.5),
+								rot = rng:range(0, 360),
+								variant = StationPlans.variant(
+									rng:pick(hedge.species or { "Oak" }),
+									rng:pick({ 2, 3, 3, 4 })
+								),
+								drop = G.BankTreeDrop,
+							})
+						end
+					end
+				end
+			end
+		end
 		-- the belts last, down the sides and across the far end, round what is already there
 		for _, p in belts do
 			for gz = safeRows + G.OpenRows, rows - 2 do
@@ -2131,6 +2316,7 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 		slabs = slabs,
 		structures = structures,
 		town = if town then town.theme else nil,
+		full = if full then true else nil,
 		buildings = buildings,
 		containers = containers,
 		loose = loose,
