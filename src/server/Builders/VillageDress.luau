@@ -570,10 +570,18 @@ function VillageDress.building(plan: any, model: Model, frame: CFrame, base: Bas
 		end
 	end
 
-	-- the boiler house's stack, up from a back corner of its roof
+	-- the boiler house's stack, built from the ground against the back wall at one corner (not stood on the
+	-- roof), drawn taller so its top stands where it did
 	if style.stack and VillageDress.has("MillChimney") then
 		local side = if rng:NextNumber() < 0.5 then -1 else 1
-		VillageDress.place("MillChimney", model, at(side * (ox - 3.2), H + 1, oz - 3.2), Vector3.one, base)
+		local tall = Config.Pieces.MillChimney.size[2]
+		VillageDress.place(
+			"MillChimney",
+			model,
+			at(side * (ox - 2.6), 0, oz + 2.6),
+			Vector3.new(1, (tall + H + 1) / tall, 1),
+			base
+		)
 	end
 
 	-- the shop front: BuildingBuilder's name board over the door is its fascia; a pilaster from the ground
