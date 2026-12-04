@@ -129,7 +129,7 @@ end
 
 -- Server time the turn ends: with no press by then (plus the largest tolerance), it is a miss.
 function SkillCheck.endsAt(check: Check): number
-	return check.startsAt + check.sweep + C.LatencyMax
+	return check.startsAt + check.sweep + C.PressReach
 end
 
 -- Seconds to stamp a press earlier for the player's own frame time (the marker they saw is a frame old).
@@ -190,7 +190,7 @@ function SkillCheck.pressTime(claimed: any, arrived: number, tolerance: number):
 	if type(claimed) ~= "number" or claimed ~= claimed or math.abs(claimed) == math.huge then
 		return nil
 	end
-	local tol = math.clamp(tolerance, 0, C.LatencyMax + C.TouchLead) -- the most judgePress ever reaches
+	local tol = math.clamp(tolerance, 0, C.PressReach) -- the most judgePress ever reaches
 	return math.clamp(claimed, arrived - tol, arrived)
 end
 
@@ -202,7 +202,8 @@ end
 -- LatencyMax alone, a phone on a 100 ms ping had its honest stamp pulled late again (owner's run, 12-04:
 -- "i have to click before it reaches the bar").
 function SkillCheck.judgePress(check: Check, claimed: any, arrived: number, tolerance: number): Result
-	local reach = math.min(math.max(tolerance, 0) + C.FrameLeadMax + C.TouchLead, C.LatencyMax + C.TouchLead)
+	-- a fixed reach (PressReach): the ping-based one swung with phone Wi-Fi spikes (owner's run, 12-04)
+	local reach = C.PressReach
 	local at = SkillCheck.pressTime(claimed, arrived, reach)
 	if at == nil then
 		return SkillCheck.judge(check, arrived, tolerance)

@@ -94,8 +94,8 @@ export type Options = {
 	round: boolean?,
 	-- the lamp's glass, which soots over as the flame gutters
 	glass: BasePart?,
-	-- a lamp inside a shade, where a tight part budget matters more than the glow: its core and
-	-- halo are tagged Detail, so Performance keeps the outer flame and the light
+	-- a lamp inside a shade, where a tight part budget matters more than the glow: its halo is
+	-- tagged Detail, so Performance keeps the core, the outer flame and the light
 	-- (Controllers/DetailController)
 	lean: boolean?,
 }
@@ -118,8 +118,9 @@ function GasFlame.build(holder: BasePart, burner: CFrame, height: number, color:
 			layerColor(color, shape.lift),
 			shape.transparency
 		)
-		-- the tip is a Quality touch; a lean lamp keeps only its outer flame under Performance
-		if name == "FlameTip" or (o.lean and name == "FlameCore") then
+		-- the tip is a Quality touch. A lean lamp keeps its white core under Performance too: without it the
+		-- train's lamps showed only a faint smudge, not a flame (owner's phone run, 12-04)
+		if name == "FlameTip" then
 			part:AddTag("Detail")
 		end
 	end

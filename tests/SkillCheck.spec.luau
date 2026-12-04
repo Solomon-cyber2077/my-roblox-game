@@ -184,7 +184,7 @@ describe("SkillCheck", function()
 
 	it("ends an unpressed check after one turn and the largest tolerance", function()
 		local check = SkillCheck.new(1, 20, 50, fixed(0.2))
-		expect(SkillCheck.endsAt(check)).toBeCloseTo(20 + C.SweepSeconds + C.LatencyMax)
+		expect(SkillCheck.endsAt(check)).toBeCloseTo(20 + C.SweepSeconds + C.PressReach)
 		expect(SkillCheck.angleAt(check, 20 + C.SweepSeconds)).toBeCloseTo(360)
 	end)
 end)

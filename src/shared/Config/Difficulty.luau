@@ -181,6 +181,10 @@ return table.freeze({
 		-- phone grab gap). Capped; the server's LatencyMax clamp still bounds any stamp
 		FrameLead = 2, -- frames: the drawn marker is a frame old and the screen shows it a frame later
 		FrameLeadMax = 0.07, -- seconds
+		-- a claimed press time is trusted this far back from its arrival, whatever the ping reads. A ping
+		-- based reach swung with every phone Wi-Fi spike, so the same perfect tap landed Good one time and
+		-- Miss the next (owner's phone run, 12-04: "skill check fluctuates in accuracy")
+		PressReach = 0.45,
 		MinPressGap = 0.12, -- presses closer together than this are ignored
 		FinishByStop = table.freeze({ 12, 11.5, 11, 10.5, 10, 9.5, 9 }), -- the grab clock by stop
 		FinishMargin = 1, -- the clock always exceeds the time the minimum checks need by this
