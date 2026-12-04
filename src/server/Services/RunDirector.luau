@@ -61,6 +61,8 @@ type RunState = {
 	params: Types.HazardParams?,
 	info: Types.StationInfo?,
 	plan: LayoutGen.Plan?,
+	-- the next stop's plan, made when the ride to it starts so its station is built during the ride
+	ahead: { seed: number, archetype: string, lootMul: number, plan: LayoutGen.Plan }?,
 	outcome: Types.Outcome?,
 	lineEnd: boolean, -- the route's last stop is departing: the run ends a Victory
 	departed: boolean, -- false only during the Last Call grace, while the station is still docked
@@ -191,6 +193,8 @@ local function cleanupRun()
 	Registry.TrainService.SetDoors(false)
 	Registry.CrewService.EndRun()
 	state.info, state.plan, state.params, state.chosen = nil, nil, nil, nil
+	state.ahead = nil
+	Registry.StationService.DiscardPrepared()
 	state.village = nil
 	state.cashOut = nil
 	StateService.Set({ "run", "cashOut" }, nil)
@@ -358,6 +362,14 @@ Enter.Cruise = function()
 		params.lootMul = Mystery.lootMul(params.lootMul)
 	end
 	state.cruiseSeconds = DifficultyModel.cruiseSeconds(option.distanceKm)
+	do
+		-- the stop is known now: build its station during the ride, so arriving only slides it in
+		local ahead = state.params :: Types.HazardParams
+		local seed = Rng.derive(state.seed, "station", state.nextStop)
+		local plan = LayoutGen.generate(option.archetype, seed, ahead.lootMul)
+		state.ahead = { seed = seed, archetype = option.archetype, lootMul = ahead.lootMul, plan = plan }
+		Registry.StationService.Prepare(plan, arch.name, seed)
+	end
 	Registry.TrainService.BeginLeg(option.distanceKm, state.cruiseSeconds, level, d, state.tutorial)
 	local coalCost = Ledger.legCoalCost(train, option.distanceKm)
 	local destination: Types.Destination = if state.sealed
@@ -424,7 +436,15 @@ Enter.Arrival = function()
 	local params = state.params :: Types.HazardParams
 	local arch = Stations.List[option.archetype]
 	local layoutSeed = Rng.derive(state.seed, "station", state.nextStop)
-	local plan = LayoutGen.generate(option.archetype, layoutSeed, params.lootMul)
+	local ahead = state.ahead
+	state.ahead = nil
+	local same = ahead ~= nil
+		and ahead.seed == layoutSeed
+		and ahead.archetype == option.archetype
+		and ahead.lootMul == params.lootMul
+	local plan = if same and ahead
+		then ahead.plan
+		else LayoutGen.generate(option.archetype, layoutSeed, params.lootMul)
 	local startedAt = now() + Tuning.Run.ArrivalSeconds
 	local info: Types.StationInfo = {
 		archetype = option.archetype,
@@ -442,7 +462,7 @@ Enter.Arrival = function()
 	}
 	state.info = info
 	state.plan = plan
-	Registry.StationService.Spawn(plan, info)
+	Registry.StationService.Spawn(plan, info, if same then layoutSeed else nil)
 	StateService.Set({ "run", "station" }, info)
 	if state.sealed then
 		-- the reveal: the full destination replaces the sealed one (UI/Unseal plays it)
