@@ -120,7 +120,7 @@ local Plans: { [string]: Plan } = {
 			depth = 2,
 			styles = { "Brick", "Shop" },
 			join = 0.75,
-			open = 3,
+			open = 1, -- one walk-in house: Market sat at the phone part limit (owner 12-04)
 		},
 		flights = { [23] = { 18 } },
 		planting = {
@@ -482,7 +482,7 @@ local Plans: { [string]: Plan } = {
 			depth = 2,
 			styles = { "Brick", "Shop" },
 			join = 0.85,
-			open = 3,
+			open = 1, -- one walk-in house: Mardol overheated a phone (owner 12-04)
 		},
 		flights = { [24] = { 20, 21, 8, 33 } },
 		planting = {
