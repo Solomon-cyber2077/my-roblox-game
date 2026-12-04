@@ -331,6 +331,9 @@ end
 -- part it stands on. Mirrors BuildingBuilder's own roof and chimney arithmetic.
 function VillageDress.building(plan: any, model: Model, frame: CFrame, base: BasePart, seed: number)
 	local def = Buildings.Defs[plan.kind]
+	if def.layout == "House" then
+		return -- the town plan's walk-in houses have no village dressing (their roof is not a station's)
+	end
 	local rng = Random.new((seed * 31 + 7) % 2147483647)
 	local ox, oz, H = plan.outerX, plan.outerZ, plan.height
 	local function at(x: number, y: number, z: number): CFrame

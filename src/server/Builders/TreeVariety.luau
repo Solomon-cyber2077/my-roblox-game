@@ -9,6 +9,10 @@
 
 	Performance build: trunk, limbs, and a twig cloud or foliage mass, 5 to 12 parts. The trunk collides.
 	The variant id comes from Config/StationPlans (variant = (species - 1) * Forms + form).
+
+	Quality build (Builders/TownDetail, tagged Detail, from its own rng so the tree's own draws are
+	unchanged): fine twigs off every limb and fork end and the leader, bark in the species' way (ridged,
+	the birch's dark marks, the pine's plates, the beech smooth) and the root flare at the foot.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Kit = require(Shared.Visual.Kit)
 local StationPlans = require(Shared.Config.StationPlans)
+local TownDetail = require(script.Parent.TownDetail)
 
 local rgb = Color3.fromRGB
 local M = Enum.Material
@@ -156,6 +161,121 @@ local SPECIES: { [string]: Species } = {
 }
 
 local DEAD_BARK = rgb(150, 142, 130)
+local BIRCH_MARK = rgb(46, 42, 40)
+local TWIG = 0.14 -- a twig's thickness at full size
+local ROOT_REACH = 1.2 -- a root's greatest height over its base share of the stem
+
+-- The highest a stem's roots climb up it; the bark detail starts above, clear of them.
+local function rootTop(girth: number): number
+	return (0.5 + girth * 0.8) * ROOT_REACH
+end
+
+-- Quality: the bark on a stem `girth` square and `sh` tall: a ridge (or plate) on two opposite faces;
+-- the birch's dark marks, one to a face; the beech left smooth.
+local function barkDetail(
+	dd: TownDetail.D,
+	stemCf: CFrame,
+	girth: number,
+	sh: number,
+	name: string,
+	color: Color3
+)
+	if name == "Beech" then
+		return
+	end
+	local start = rootTop(girth) + 0.1
+	local first = dd.rng:NextInteger(0, 3)
+	for k = 0, 1 do
+		local faceCf = stemCf * Kit.angles(0, ((first + k * 2) % 4) * 90, 0)
+		if name == "Birch" then
+			local len = math.min(girth - 0.2, dd.rng:NextNumber(0.2, 0.45))
+			if len > 0.1 then
+				local room = math.max(0, (girth - len) / 2 - 0.08)
+				TownDetail.block(
+					dd,
+					Vector3.new(len, 0.09, 0.06),
+					faceCf
+						* CFrame.new(
+							dd.rng:NextNumber(-room, room),
+							math.max(start, sh * dd.rng:NextNumber(0.15, 0.6)),
+							-(girth / 2 + 0.02)
+						),
+					BIRCH_MARK,
+					M.Wood
+				)
+			end
+		else
+			local plate = name == "Pine"
+			local wide = math.min(
+				if plate then 0.32 elseif name == "Yew" then 0.3 else dd.rng:NextNumber(0.12, 0.2),
+				girth - 0.16
+			)
+			local room = math.max(0, (girth - wide) / 2 - 0.08)
+			local top = sh * 0.85
+			local len = math.min(
+				if plate then dd.rng:NextNumber(0.5, 0.8) else sh * dd.rng:NextNumber(0.3, 0.6),
+				top - start
+			)
+			if len < 0.4 then
+				continue
+			end
+			local y = start + dd.rng:NextNumber(0, top - start - len) + len / 2
+			TownDetail.block(
+				dd,
+				Vector3.new(wide, len, 0.1),
+				faceCf * CFrame.new(dd.rng:NextNumber(-room, room), y, -(girth / 2 + 0.03)),
+				Kit.shade(color, if plate then 1.12 else 0.8),
+				M.Wood
+			)
+		end
+	end
+end
+
+-- Quality: three root buttresses round a stem's foot (one face left plain), sunk far enough that a
+-- leaning tree's uphill roots still meet the ground.
+local function roots(dd: TownDetail.D, stemCf: CFrame, girth: number, color: Color3)
+	local plain = dd.rng:NextInteger(0, 3)
+	for k = 0, 3 do
+		if k == plain then
+			continue
+		end
+		local turn = k * 90
+		local high = rootTop(girth) * dd.rng:NextNumber(0.8 / ROOT_REACH, 1)
+		local run = (0.4 + girth * 0.6) * dd.rng:NextNumber(0.8, 1.2)
+		local sink = 0.1 + (girth / 2 + run) * 0.2
+		TownDetail.wedge(
+			dd,
+			Vector3.new(girth * dd.rng:NextNumber(0.45, 0.6), high + sink, run),
+			stemCf * Kit.angles(0, turn, 0) * CFrame.new(0, (high - sink) / 2, -(girth / 2 + run / 2)),
+			color,
+			M.Wood
+		)
+	end
+end
+
+-- Quality: a fine twig off a branch end `from` (its Y along the branch), splayed out from it, now and
+-- then with a smaller twig of its own (`sub`: the chance).
+local function twig(dd: TownDetail.D, from: CFrame, sub: number, scale: number, color: Color3)
+	local len = dd.rng:NextNumber(1, 2.2) * scale
+	local cf = from
+		* Kit.angles(0, dd.rng:NextNumber(0, 360), 0)
+		* Kit.angles(0, 0, dd.rng:NextNumber(18, 48))
+	TownDetail.block(dd, Vector3.new(TWIG, len, TWIG), cf * CFrame.new(0, len / 2, 0), color, M.Wood)
+	if dd.rng:NextNumber() < sub then
+		local short = len * dd.rng:NextNumber(0.4, 0.6)
+		local scf = cf
+			* CFrame.new(0, len * dd.rng:NextNumber(0.45, 0.7), 0)
+			* Kit.angles(0, dd.rng:NextNumber(0, 360), 0)
+			* Kit.angles(0, 0, dd.rng:NextNumber(25, 45))
+		TownDetail.block(
+			dd,
+			Vector3.new(TWIG * 0.7, short, TWIG * 0.7),
+			scf * CFrame.new(0, short / 2, 0),
+			color,
+			M.Wood
+		)
+	end
+end
 
 local TreeVariety = {}
 
@@ -174,6 +294,7 @@ end
 function TreeVariety.build(parent: Instance, frame: CFrame, variant: number, rng: Random)
 	local name, form = TreeVariety.decode(variant)
 	local sp = SPECIES[name]
+	local dd = TownDetail.new(parent, frame)
 	local scale = if form == 1 then 0.6 elseif form == 3 then 1.12 else 1
 	local dead = form == 4
 	local bark = if dead then Kit.jitter(DEAD_BARK, 0.06, rng:NextNumber()) else sp.bark
@@ -189,6 +310,8 @@ function TreeVariety.build(parent: Instance, frame: CFrame, variant: number, rng
 		-- a short split bole under a dark cone (clipped young, broad when old), brown when dead
 		local width = 2.2 * scale
 		block(parent, Vector3.new(width, h, width), base * CFrame.new(0, h / 2, 0), bark, true)
+		barkDetail(dd, base, width, h, name, bark)
+		roots(dd, base, width, bark)
 		local tiers = if form == 1 then 3 elseif form == 3 then 2 else 3
 		local spread = if form == 1 then 7 elseif form == 2 then 11 else 13
 		local color = if dead
@@ -238,6 +361,13 @@ function TreeVariety.build(parent: Instance, frame: CFrame, variant: number, rng
 			girth *= 0.8
 		end
 		block(parent, Vector3.new(girth, sh, girth), stemCf * CFrame.new(0, sh / 2, 0), bark, true)
+		barkDetail(dd, stemCf, girth, sh, name, bark)
+		if s == 1 and form ~= 1 then
+			roots(dd, stemCf, girth, bark)
+		end
+		-- the branch ends the Quality twigs grow from: every limb end (a third of those twigs forked
+		-- again) and half the fork ends
+		local ends: { { cf: CFrame, sub: number } } = {}
 
 		-- the limbs, from `from` up the trunk, spread round it; a stag-headed tree has one bare dead limb
 		-- standing up above the rest, a dead one only broken stubs
@@ -261,6 +391,9 @@ function TreeVariety.build(parent: Instance, frame: CFrame, variant: number, rng
 			local thick = math.max(girth * 0.45, 0.3)
 			block(parent, Vector3.new(thick, len, thick), cf * CFrame.new(0, len / 2, 0), bark)
 			table.insert(tips, (cf * CFrame.new(0, len, 0)).Position)
+			if not dead then
+				table.insert(ends, { cf = cf * CFrame.new(0, len, 0), sub = 0.35 })
+			end
 			-- the limb forks once two thirds out, the fork turned up and away: the crown's silhouette comes
 			-- from its branching (no leaf ball), so an oak's spread, an ash's upsweep and an elm's vase read
 			if form == 2 or form == 3 then
@@ -275,6 +408,15 @@ function TreeVariety.build(parent: Instance, frame: CFrame, variant: number, rng
 					fork * CFrame.new(0, fl / 2, 0),
 					bark
 				)
+				if not dead and dd.rng:NextNumber() < 0.5 then
+					table.insert(ends, { cf = fork * CFrame.new(0, fl, 0), sub = 0 })
+				end
+			end
+		end
+		if not sp.foliage then
+			local twigColor = if name == "Beech" then Kit.shade(sp.bark, 0.75) else sp.cloud or bark
+			for _, e in ends do
+				twig(dd, e.cf, if name == "Willow" then 0 else e.sub, scale, twigColor)
 			end
 		end
 		if form == 3 then
