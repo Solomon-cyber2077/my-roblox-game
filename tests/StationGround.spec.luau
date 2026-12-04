@@ -474,9 +474,19 @@ describe("Town plan, full build", function()
 			for seed = 1, SEEDS do
 				local flat = LayoutGen.generate(id, seed * 7919 + 11, 1.35, {})
 				local plan = LayoutGen.generate(id, seed * 7919 + 11, 1.35, FULL)
-				if #plan.buildings ~= #flat.buildings then
-					error(`{id} seed {seed}: {#plan.buildings}/{#flat.buildings} buildings`)
+				-- the stop's own buildings, all of them; the walk-in houses come on top, no more than it opens
+				local own, houses = 0, 0
+				for _, b in plan.buildings do
+					if Buildings.Defs[b.kind].layout == "House" or b.kind == "HutHouse" then
+						houses += 1
+					else
+						own += 1
+					end
 				end
+				if own ~= #flat.buildings then
+					error(`{id} seed {seed}: {own}/{#flat.buildings} buildings`)
+				end
+				expect(houses).toBeAtMost(StationPlans.List[id].shells.open or 0)
 				local reach = StationReach.measure(plan)
 				expect(reach.unreachable).toBe(0)
 				local jog = StationReach.roundTrip(reach.farthestLoot, Tuning.Crew, false)
@@ -514,8 +524,15 @@ describe("Town plan, full build", function()
 				for _, kind in full.backland do
 					back += kinds[kind] or 0
 				end
-				if plots + back < 10 then
-					error(`{id} seed {seed}: {plots} plots, {back} back-land pieces`)
+				-- a walk-in house fills a frontage lot the same as a closed house with its plot
+				local houses = 0
+				for _, b in plan.buildings do
+					if Buildings.Defs[b.kind].layout == "House" or b.kind == "HutHouse" then
+						houses += 1
+					end
+				end
+				if plots + back + houses < 10 then
+					error(`{id} seed {seed}: {plots} plots, {back} back-land pieces, {houses} walk-in houses`)
 				end
 				-- the place is built out: a tenth of what lay open at least (Viaduct, on its banks, has least room)
 				if open(plan) > open(before) * 0.9 then
