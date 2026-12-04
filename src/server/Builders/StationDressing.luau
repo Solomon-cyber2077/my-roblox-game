@@ -1636,30 +1636,9 @@ Builders.EdgeMark = function(ctx)
 		C.burlap,
 		M.Fabric
 	)
-	-- ember cracks: the ground between the rope and the lip glows red in a few seams
-	for side = -1, 1, 2 do -- one in each half of the tile, so two never cross
-		local x = side * ctx.rng:NextNumber(math.min(1.8, half - 1), math.max(half - 1.2, 1.8))
-		local z = ctx.rng:NextNumber(1.2, Stations.Edge.RailBack - 0.8)
-		local seam = Kit.neon(
-			ctx.parent,
-			Vector3.new(ctx.rng:NextNumber(1.2, 2.6), 0.06, 0.14),
-			f(ctx, x, 0, z) * CFrame.Angles(0, ctx.rng:NextNumber(-0.6, 0.6), 0),
-			C.ember
-		)
-		seam.Name = "EmberCrack"
-		seam.Transparency = 0.35
-	end
-	-- a red oil danger lamp on a timber post every few tiles (StationBuilder lights some of them)
-	local at = ctx.frame.Position
-	if math.floor((at.X + at.Z) / 12 + 0.5) % Stations.Danger.Every == 0 then
-		local x = half - 0.6
-		block(ctx, Vector3.new(0.34, 4.6, 0.34), f(ctx, x, 2.3, -0.3), C.woodDark, M.Wood)
-		block(ctx, Vector3.new(0.5, 0.12, 0.5), f(ctx, x, 4.66, -0.3), C.iron, M.Metal)
-		local glass = Kit.neon(ctx.parent, Vector3.new(0.36, 0.5, 0.36), f(ctx, x, 5.0, -0.3), C.ember)
-		glass.Name = "DangerGlass"
-		glass:AddTag("DangerLamp")
-		block(ctx, Vector3.new(0.5, 0.14, 0.5), f(ctx, x, 5.32, -0.3), C.iron, M.Metal)
-	end
+	-- no red glow at the edge: the ember seams and the red oil danger lamps are gone (owner's phone run,
+	-- 12-04: "red glowing things on the edges of the platform which i do NOT want"). The rope and stakes
+	-- still mark the edge.
 end
 
 -- A yard lamp: a gas lamp on a post, lighting a pool of the route round it. Not a SafeLight

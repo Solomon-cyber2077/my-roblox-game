@@ -1408,8 +1408,31 @@ function Hud.mount(gui: ScreenGui)
 	-- touch: with a tool in hand, a tap on the world uses it, as E does on a keyboard (owner, 12-01: "the player
 	-- has to click that item on the hot bar to use it rather than the screen itself"). A drag to steer or look is
 	-- not a tap, and a tap on any button is the button's
-	UserInputService.TouchTapInWorld:Connect(function(_, processedByUI)
+	-- Roblox can report a tap on a ContextActionService button (RUN, LOOK, PING) or the jump button as a tap
+	-- on the world, so pressing RUN used the item in hand (owner's phone run, 12-04): any button under the
+	-- tap, or a touch begun on one a moment ago, keeps the tap for the button
+	local buttonTouchAt = 0
+	local function buttonAt(position: Vector2): boolean
+		local inset = GuiService:GetGuiInset()
+		for _, at in { position, position - inset } do
+			for _, object in (playerGui :: PlayerGui):GetGuiObjectsAtPosition(at.X, at.Y) do
+				if object:IsA("GuiButton") and object.Visible then
+					return true
+				end
+			end
+		end
+		return false
+	end
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed and input.UserInputType == Enum.UserInputType.Touch then
+			buttonTouchAt = os.clock()
+		end
+	end)
+	UserInputService.TouchTapInWorld:Connect(function(position, processedByUI)
 		if processedByUI or not container.Visible or handSlot == nil then
+			return
+		end
+		if os.clock() - buttonTouchAt < 0.4 or buttonAt(position) then
 			return
 		end
 		local inv = State.GetPrivate({ "inventory" })

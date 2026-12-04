@@ -12,6 +12,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Kit = require(ReplicatedStorage.Shared.Visual.Kit)
+local GasFlame = require(ReplicatedStorage.Shared.Visual.GasFlame)
 local SignArt = require(script.Parent.SignArt)
 
 local FurnitureKit = {}
@@ -687,11 +688,34 @@ end
 -- A storm lantern left burning on an upturned crate by the way in.
 Builders.Lantern = function(ctx)
 	local crate = box(ctx, Vector3.new(1.3, 1.6, 1.3), at(ctx, 0, 0.8, 0), C.woodLight, M.WoodPlanks)
-	Kit.post(ctx.parent, 0.15, 0.7, at(ctx, 0, 1.675, 0), C.iron, { material = M.Metal, collide = false })
-	local glass = box(ctx, Vector3.new(0.5, 0.7, 0.5), at(ctx, 0, 2.1, 0), rgb(255, 200, 130), M.Neon, false)
-	glass.CastShadow = false
-	Kit.post(ctx.parent, 0.15, 0.6, at(ctx, 0, 2.525, 0), C.iron, { material = M.Metal, collide = false })
-	box(ctx, Vector3.new(0.06, 0.4, 0.5), at(ctx, 0, 2.8, 0), C.iron, M.Metal, false)
+	-- a storm lantern: a tin font, a glass chimney with a real flame (Visual/GasFlame) between four wire
+	-- guards, a vented cap and a bail handle. It was a glowing box (owner's phone run, 12-04: "a block of
+	-- light as the light inside"). Named HangingLantern so the flame breathes (StationVisualsController)
+	local tin = rgb(74, 70, 62)
+	Kit.post(ctx.parent, 0.32, 0.6, at(ctx, 0, 1.76, 0), tin, { material = M.Metal, collide = false })
+	local glass = Kit.post(
+		ctx.parent,
+		0.62,
+		0.42,
+		at(ctx, 0, 2.23, 0),
+		rgb(214, 196, 160),
+		{ material = M.Glass, transparency = 0.4, collide = false, shadow = false }
+	)
+	glass.Name = "HangingLantern"
+	GasFlame.build(glass, at(ctx, 0, 1.98, 0), 0.3, rgb(255, 196, 130), {
+		halo = Vector3.new(0.38, 0.56, 0.38),
+		haloAt = at(ctx, 0, 2.23, 0),
+		round = true,
+		glass = glass,
+	})
+	for _, c in { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } } do
+		box(ctx, Vector3.new(0.04, 0.62, 0.04), at(ctx, c[1] * 0.25, 2.23, c[2] * 0.25), tin, M.Metal, false):AddTag(
+			"Detail"
+		)
+	end
+	Kit.post(ctx.parent, 0.14, 0.56, at(ctx, 0, 2.6, 0), tin, { material = M.Metal, collide = false })
+	Kit.post(ctx.parent, 0.14, 0.26, at(ctx, 0, 2.74, 0), tin, { material = M.Metal, collide = false })
+	box(ctx, Vector3.new(0.04, 0.36, 0.5), at(ctx, 0, 2.95, 0), C.iron, M.Metal, false)
 	local light = Kit.pointLight(glass, rgb(255, 196, 130), 0.9, 16, false)
 	light:SetAttribute("Base", 0.9)
 	return crate

@@ -11,6 +11,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Kit = require(ReplicatedStorage.Shared.Visual.Kit)
+local GasFlame = require(ReplicatedStorage.Shared.Visual.GasFlame)
 local Tutorial = require(ReplicatedStorage.Shared.Config.Tutorial)
 
 local Lettering = require(script.Parent.Lettering)
@@ -789,24 +790,90 @@ Builders.SignalBox = function(ctx)
 			)
 		end
 	end
-	for _, z in { -d / 2 - 0.4, d / 2 + 0.4 } do
+	-- the operating floor's glazing: real panes in a timber frame, solid, with the lamp burning inside.
+	-- It was a glowing see-through box you could walk into (owner's phone run, 12-04)
+	local frameColor = ctx.palette.accent
+	local glass = C.glass:Lerp(C.glassWarm, 0.35)
+	for _, side in
+		{
+			{ axis = "X", at = -d / 2 - 0.4, span = w },
+			{ axis = "X", at = d / 2 + 0.4, span = w },
+			{ axis = "Z", at = -w / 2 - 0.4, span = d },
+			{ axis = "Z", at = w / 2 + 0.4, span = d },
+		}
+	do
+		local alongX = side.axis == "X"
+		local function place(along: number, y: number): CFrame
+			return if alongX then f(ctx, along, y, side.at) else f(ctx, side.at, y, along)
+		end
+		local function size(along: number, y: number, thick: number): Vector3
+			return if alongX then Vector3.new(along, y, thick) else Vector3.new(thick, y, along)
+		end
+		Kit.block(ctx.parent, size(side.span - 0.9, 3.9, 0.16), place(0, 10.6), glass, {
+			material = Enum.Material.Glass,
+			transparency = 0.55,
+			collide = true,
+			shadow = false,
+		})
+		-- sill, head and a glazing bar at mid height
 		Kit.block(
 			ctx.parent,
-			Vector3.new(w, 4.4, 0.25),
-			f(ctx, 0, 10.6, z),
-			C.glassWarm,
-			{ material = Enum.Material.Neon, transparency = 0.55, collide = false }
+			size(side.span + 0.25, 0.32, 0.42),
+			place(0, 8.53),
+			frameColor,
+			{ collide = false }
 		)
-	end
-	for _, x in { -w / 2 - 0.4, w / 2 + 0.4 } do
 		Kit.block(
 			ctx.parent,
-			Vector3.new(0.25, 4.4, d),
-			f(ctx, x, 10.6, 0),
-			C.glassWarm,
-			{ material = Enum.Material.Neon, transparency = 0.55, collide = false }
+			size(side.span + 0.25, 0.34, 0.44),
+			place(0, 12.62),
+			frameColor,
+			{ collide = false }
 		)
+		Kit.block(
+			ctx.parent,
+			size(side.span - 1.1, 0.12, 0.28),
+			place(0, 10.6),
+			frameColor,
+			{ collide = false, shadow = false }
+		):AddTag("Detail")
+		-- mullions about every 2.6 studs
+		local bays = math.max(math.floor(side.span / 2.6 + 0.5), 1)
+		for i = 1, bays - 1 do
+			Kit.block(
+				ctx.parent,
+				size(0.18, 3.7, 0.26),
+				place(-side.span / 2 + i * side.span / bays, 10.6),
+				frameColor,
+				{ collide = false, shadow = false }
+			):AddTag("Detail")
+		end
 	end
+	-- the signalman's lamp, hung from the ceiling in the middle of the operating floor
+	Kit.post(
+		ctx.parent,
+		1.2,
+		0.08,
+		f(ctx, 0, 12.3, 0),
+		C.iron,
+		{ material = Enum.Material.Metal, collide = false }
+	)
+	local lantern = Kit.post(
+		ctx.parent,
+		0.9,
+		0.64,
+		f(ctx, 0, 11.3, 0),
+		C.glass:Lerp(ctx.palette.light, 0.3),
+		{ material = Enum.Material.Glass, transparency = 0.45, collide = false, shadow = false }
+	)
+	lantern.Name = "HangingLantern"
+	GasFlame.build(lantern, f(ctx, 0, 10.95, 0), 0.36, ctx.palette.light, {
+		halo = Vector3.new(0.56, 0.8, 0.56),
+		haloAt = f(ctx, 0, 11.3, 0),
+		round = true,
+		glass = lantern,
+	})
+	Kit.pointLight(lantern, ctx.palette.light, 0.9, 16, false)
 	Kit.block(
 		ctx.parent,
 		Vector3.new(w + 1.4, 1.4, d + 1.4),
@@ -1258,7 +1325,31 @@ Props.Lamp = function(ctx)
 		C.iron,
 		{ material = Enum.Material.Metal, collide = false }
 	)
-	local lens = Kit.neon(ctx.parent, Vector3.new(0.9, 1.2, 0.9), f(ctx, 0, 10.1, 0), ctx.palette.light)
+	-- smoked glass round a gas flame (Visual/GasFlame), as the yard lamps and hanging lanterns: a bare
+	-- glowing block read as no flame at all (owner's phone run, 12-04: "most dont" have the right flame).
+	-- Named HangingLantern so its flame breathes and gutters (Controllers/StationVisualsController)
+	local lens = Kit.block(
+		ctx.parent,
+		Vector3.new(0.9, 1.2, 0.9),
+		f(ctx, 0, 10.1, 0),
+		C.glass:Lerp(ctx.palette.light, 0.3),
+		{ material = Enum.Material.Glass, transparency = 0.45, collide = false, shadow = false }
+	)
+	lens.Name = "HangingLantern"
+	GasFlame.build(lens, f(ctx, 0, 9.62, 0), 0.5, ctx.palette.light, {
+		halo = Vector3.new(0.8, 1.1, 0.8),
+		haloAt = f(ctx, 0, 10.1, 0),
+		glass = lens,
+	})
+	for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+		Kit.block(
+			ctx.parent,
+			Vector3.new(0.08, 1.2, 0.08),
+			f(ctx, c[1] * 0.46, 10.1, c[2] * 0.46),
+			C.iron,
+			{ material = Enum.Material.Metal, collide = false, shadow = false }
+		):AddTag("Detail")
+	end
 	Kit.block(
 		ctx.parent,
 		Vector3.new(1.4, 0.35, 1.4),
