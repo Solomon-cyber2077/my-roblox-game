@@ -22,7 +22,7 @@
 	flights:  wall row -> the columns of its stairs (instead of the remake's own choice)
 	planting: Line (along a row or column, every `gap` tiles), Rows (an orchard grid), Copse (each tile
 	          of an area at `chance`), Single, Belt (the sides and the far end at `chance`), Poles
-	          (telegraph poles every `gap` tiles along a street's edge, wired pole to pole)
+	          (dead, shattered lamp posts every `gap` tiles along a street's edge; no wires)
 	props:    single things put down where they belong ({kind, x, z, rot?, size?}; free: overhead, no tile)
 ]]
 
@@ -462,7 +462,7 @@ local Plans: { [string]: Plan } = {
 	},
 
 	-- The post town on the old road: the high street climbs straight from the station, shops stepping up
-	-- the bank and the wall, telegraph poles wired along it, the clock at the crossroads.
+	-- the bank and the wall, dead lamp posts along it, the clock at the crossroads.
 	PostTown = {
 		theme = "post town high street",
 		streets = {

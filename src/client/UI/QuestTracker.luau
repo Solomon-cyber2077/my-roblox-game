@@ -5,7 +5,9 @@
 	private `quests` list (NpcService), read aboard on the wall opposite the route board. The train
 	is rebuilt each run, so the board is found again whenever it goes.
 	On a computer the errands are also on the right edge of the screen: always in the hall, and
-	in a run for SHOW_SECONDS after an errand changes. A phone (gui Compact) has the board only.
+	in a run for SHOW_SECONDS after an errand changes. On any device the slip also shows, in large
+	print, while you stand at the board (NEAR_BOARD studs), because the board's own lettering is
+	too small to read on a phone (owner 2026-12-04).
 	The run's notes are pencilled along the board's foot: where the train is bound and how bad it
 	is, the stop it is standing at, and what is wrong aboard (the firebox out, steam leaks, coal
 	short of the leg).
@@ -29,6 +31,7 @@ type Entry = { npc: string, name: string, title: string, text: string, status: s
 
 local CANVAS = Vector2.new(540, 580) -- the face is 2.7 x 2.9 studs
 local SHOW_SECONDS = 6
+local NEAR_BOARD = 10 -- studs from the errand board: the readable slip shows on screen
 local NOTES_H = 86 -- the run notes along the board's foot, over the company's line
 
 local function marks(tier: number): string
@@ -75,12 +78,13 @@ local function runNotes(): (string, string)
 	return where, warning
 end
 
--- The computer's screen list (a phone has only the board).
-local function screenList(gui: ScreenGui): ({ Entry }) -> ()
+-- The screen list: a computer's errand slip, and on any device the readable copy of the board
+-- while you stand at it (`board` returns the board's face, or nil).
+local function screenList(gui: ScreenGui, board: () -> BasePart?): ({ Entry }) -> ()
 	-- a slip of the same aged card as the board, its punched edge on the left
 	local frame = Ui.ticket({
 		Name = "QuestTracker",
-		Size = UDim2.fromOffset(270, 0),
+		Size = UDim2.fromOffset(340, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Position = UDim2.new(1, -14, 0, 150),
 		AnchorPoint = Vector2.new(1, 0),
@@ -101,9 +105,12 @@ local function screenList(gui: ScreenGui): ({ Entry }) -> ()
 	local count, shownKey, changedAt = 0, "", -math.huge
 	RunService.Heartbeat:Connect(function()
 		local recent = os.clock() - changedAt < SHOW_SECONDS
-		frame.Visible = gui:GetAttribute("Compact") ~= true
-			and count > 0
-			and (not Session.isMember() or recent)
+		local face = board()
+		local character = Players.LocalPlayer.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local near = face ~= nil and root ~= nil and (root.Position - face.Position).Magnitude < NEAR_BOARD
+		frame.Visible = count > 0
+			and (near or (gui:GetAttribute("Compact") ~= true and (not Session.isMember() or recent)))
 	end)
 	return function(list: { Entry })
 		for _, child in body:GetChildren() do
@@ -123,7 +130,7 @@ local function screenList(gui: ScreenGui): ({ Entry }) -> ()
 		local header = Ui.text({
 			Text = "CREW ERRANDS",
 			Font = Theme.Font.display,
-			TextSize = 15,
+			TextSize = 22,
 			Color = Theme.Color.ink,
 			LayoutOrder = 0,
 		})
@@ -133,7 +140,7 @@ local function screenList(gui: ScreenGui): ({ Entry }) -> ()
 			local title = Ui.text({
 				Text = `{entry.title}{if entry.helper then "  (lending a hand)" else ""}`,
 				Font = Theme.Font.bodyBold,
-				TextSize = 16,
+				TextSize = 21,
 				Color = if entry.status == "Failed" then Theme.Color.inkSoft else Theme.Color.ink,
 				LayoutOrder = i * 2 - 1,
 			})
@@ -141,7 +148,7 @@ local function screenList(gui: ScreenGui): ({ Entry }) -> ()
 			local line = Ui.text({
 				Text = `{if done then "✓ " else ""}{entry.text} — {entry.name}`,
 				Font = Theme.Font.hand,
-				TextSize = 15,
+				TextSize = 20,
 				Color = if done then Theme.Color.goldInk else Theme.Color.inkSoft,
 				Wrapped = true,
 				Size = UDim2.fromScale(1, 0),
@@ -397,7 +404,10 @@ function QuestTracker.mount(gui: ScreenGui)
 		end
 	end
 
-	local renderScreen = screenList(gui)
+	local renderScreen = screenList(gui, function(): BasePart?
+		local face = surface.Adornee
+		return if face and face.Parent and face:IsA("BasePart") then face else nil
+	end)
 	State.Observe("private", { "quests" }, function(list: { Entry }?)
 		entries = list or {}
 		render()

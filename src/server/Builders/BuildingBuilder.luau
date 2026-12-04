@@ -616,6 +616,26 @@ function BuildingBuilder.build(
 			material = M.Wood,
 			collide = false,
 		})
+		-- the open side is solid to rail height (owner's phone run, 12-04: "the railing has no collision"):
+		-- an unseen panel from the string to the handrail, so no one walks off between the balusters. It
+		-- takes no raycasts, so it never blocks a Hollow's sight or a camera.
+		do
+			local q0 = point(a0, edge, lift + RAIL_HEIGHT / 2 + 0.5).Position
+			local q1 = point(a1, edge, lift + stair.rise + RAIL_HEIGHT / 2 + 0.5).Position
+			local guard = Kit.block(
+				flight,
+				Vector3.new(STRING, RAIL_HEIGHT + 1, (q1 - q0).Magnitude),
+				Kit.between(q0, q1),
+				trim,
+				{
+					collide = true,
+					transparency = 1,
+				}
+			)
+			guard.Name = "RailGuard"
+			guard.CanQuery = false
+			guard.CanTouch = false
+		end
 		for k = BALUSTER_EVERY, n - 1, BALUSTER_EVERY do
 			local along = a0 + (k - 0.5) * t
 			local foot = lift + (along - a0) / run * stair.rise

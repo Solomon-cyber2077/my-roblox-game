@@ -1,10 +1,9 @@
 --!strict
 --[[
 	The route board on the crew saloon's end wall (Builders/TrainInterior builds its parts).
-	Near it, the junction's tickets leave the screen and hang on the board: RouteVote hands
-	over the same Ticket handles, so a ticket is only ever in one place. Far from it, in
-	the train camera, in another car or with more lines than the board has slots, they stay
-	on screen, and voting never needs the walk. A two-way ballot hangs in TicketSlot1-2 under
+	Once you have voted, the junction's tickets leave the screen and hang on the board: RouteVote
+	hands over the same Ticket handles, so a ticket is only ever in one place. Before your vote
+	they stay on screen, so voting never needs the walk; near the board its prompts move a vote. A two-way ballot hangs in TicketSlot1-2 under
 	Lantern1-2; a three-way one in the narrower WideSlot1-3, its middle line under Lantern3.
 	A sealed mystery's lantern flickers in a neutral lamp colour, never a danger colour.
 

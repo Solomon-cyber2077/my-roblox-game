@@ -4,8 +4,10 @@
 	Logic/TicketModel) across the top of the screen, clear of the crew: the station, its
 	danger seal, the track, the coal and a stamp for every crew vote (UI/Stamp). A dial on
 	each sweeps the vote timer; at lock-in the winner is punched and the rest go slack.
-	Clicking a ticket's button casts (or moves) your vote; its flap unfolds the ticket by a
-	line or two (the leg's length and coal), one ticket at a time.
+	Clicking a ticket's button casts your vote; its flap unfolds the ticket by a
+	line or two (the leg's length and coal), one ticket at a time. Once your vote is in the
+	tickets leave the screen and hang only on the saloon's route board, where its prompts
+	can still move the vote.
 ]]
 
 local Players = game:GetService("Players")
@@ -75,6 +77,7 @@ function RouteVote.mount(gui: ScreenGui)
 	layout.Parent = ticketRow
 
 	local openIndex: number? = nil -- the one ticket unfolded
+	local boardHeld = false -- your vote is in, so the tickets hang on the board, off the screen
 	local render: () -> ()
 	-- Near the saloon's route board the tickets hang on it instead of the screen (UI/RouteBoard)
 	local board = RouteBoard.new(function()
@@ -210,6 +213,7 @@ function RouteVote.mount(gui: ScreenGui)
 				handle.slot.Parent = ticketRow
 			end
 			openIndex = nil
+			boardHeld = false
 			if route == nil or phase ~= "Junction" then
 				clearTickets()
 			end
@@ -248,7 +252,9 @@ function RouteVote.mount(gui: ScreenGui)
 				tickets[index] = handle
 			end
 		end
-		-- one copy of each ticket: on the board when near it, else on the screen
+		-- one copy of each ticket: on the screen until you vote, then only on the board (owner 2026-12-04:
+		-- "route cards should disappear after the player chooses a route and only appear on the board for
+		-- those that chose already"). The board's prompts still let you move your vote there.
 		board.update({
 			active = true,
 			tickets = tickets,
@@ -259,7 +265,8 @@ function RouteVote.mount(gui: ScreenGui)
 			train = train,
 			vote = castVote,
 		})
-		local onBoard = board.engaged()
+		local onBoard = mine ~= nil
+		boardHeld = onBoard
 		for index, handle in tickets do
 			local host: Instance = if onBoard then board.host(index) or ticketRow else ticketRow
 			if handle.slot.Parent ~= host then
@@ -307,7 +314,7 @@ function RouteVote.mount(gui: ScreenGui)
 
 	-- The dials sweep from the vote's start to its end (run.phaseStartedAt -> phaseEndsAt)
 	RunService.RenderStepped:Connect(function()
-		if not (container.Visible or board.engaged()) or #tickets == 0 or Session.phase() ~= "Junction" then
+		if not (container.Visible or boardHeld) or #tickets == 0 or Session.phase() ~= "Junction" then
 			return
 		end
 		local sweep, numeral = TicketModel.dial(

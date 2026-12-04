@@ -1629,13 +1629,13 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 			onPlatform("Sign", -arch.length / 3, safe - 6, 7.4, 0.6)
 			onPlatform("Sign", arch.length / 3, safe - 6, 7.4, 0.6)
 		end
-		-- a luggage trolley, milk churns, the fire buckets and the timetable, wherever they fit
+		-- a luggage trolley, milk churns and the fire buckets, wherever they fit (the timetable bill is
+		-- gone: it stood in view of the saloon door, owner's phone run 12-04: "remove that sign")
 		for _, spot in
 			{
 				{ kind = "Trolley", x = canopy + 13, z = 15.5, hx = 3.2, hz = 1.8, rot = 8 },
 				{ kind = "Churns", x = -(canopy + 10), z = 16.5, hx = 2.4, hz = 1.6, rot = 0 },
 				{ kind = "FireBuckets", x = 9.5, z = 21.6, hx = 2.2, hz = 0.8, rot = 0 },
-				{ kind = "Timetable", x = -11, z = 21.4, hx = 2.4, hz = 0.8, rot = 0 },
 				{ kind = "Planter", x = canopy * 0.55, z = 16.2, hx = 2, hz = 1, rot = 0 },
 				{ kind = "Planter", x = -canopy * 0.55, z = 16.2, hx = 2, hz = 1, rot = 0 },
 			}
@@ -2179,7 +2179,7 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 			elseif p.kind == "Belt" then
 				table.insert(belts, p)
 			elseif p.kind == "Poles" and p.to then
-				-- along the street's -x (or -z) edge, PostInset in, the wires running on to the next pole
+				-- along the street's -x (or -z) edge, PostInset in: dead lamp posts, no wires (owner 2026-12-04)
 				local span = every * tile
 				for k = 0, p.to - (if p.along == "x" then x0 else z0), every do
 					local gx, gz =
@@ -2195,7 +2195,7 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 					then
 						claimed[i] = true
 						table.insert(props, {
-							kind = "TelegraphPole",
+							kind = "LampPost",
 							slab = slabOfTile[i],
 							x = if p.along == "z" then tileX(gx) - tile / 2 + G.PostInset else tileX(gx),
 							z = if p.along == "x" then tileZ(gz) - tile / 2 + G.PostInset else tileZ(gz),

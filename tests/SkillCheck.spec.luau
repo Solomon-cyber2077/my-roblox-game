@@ -190,9 +190,9 @@ describe("SkillCheck", function()
 end)
 
 describe("SkillCheck.frameLead", function()
-	it("stamps a press one frame earlier, capped", function()
-		expect(SkillCheck.frameLead(1 / 144)).toBeCloseTo(1 / 144)
-		expect(SkillCheck.frameLead(1 / 28)).toBeCloseTo(1 / 28)
+	it("stamps a press FrameLead frames earlier, capped", function()
+		expect(SkillCheck.frameLead(1 / 144)).toBeCloseTo(C.FrameLead / 144)
+		expect(SkillCheck.frameLead(1 / 28)).toBeCloseTo(math.min(C.FrameLead / 28, C.FrameLeadMax))
 		expect(SkillCheck.frameLead(0.5)).toBe(C.FrameLeadMax) -- a frozen frame cannot buy more
 		expect(SkillCheck.frameLead(nil)).toBe(0)
 		expect(SkillCheck.frameLead(0 / 0)).toBe(0)

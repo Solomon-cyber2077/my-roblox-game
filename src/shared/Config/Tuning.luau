@@ -420,10 +420,10 @@ local Tuning = {
 		MinZoom = 0.5, -- first person
 		MaxZoom = 30,
 		StartZoom = 11, -- close third person on every spawn
-		LockZoom = 10, -- the Camera setting's Locked resting distance (both PC and touch); never first person
+		LockZoom = 10, -- the Camera setting's Locked resting distance (both PC and touch)
 		-- Locked still zooms, between these (owner, 12-01: "while in third person locked, players should be able to
-		-- zoom in and out"): close enough to read the shoulder, never into first person
-		LockZoomMin = 5,
+		-- zoom in and out"; 12-04: zoom all the way into first person too)
+		LockZoomMin = 0.5,
 		LockZoomMax = 18,
 		StartPitch = 12, -- degrees the view looks down on a spawn, set behind the body so play starts facing forward
 		FaceTurnRate = 18, -- Locked: how fast the body turns to the view (gap closes by 1 - e^(-rate*dt))
@@ -595,6 +595,7 @@ local Tuning = {
 	-- today's look either way.
 	GrabLook = {
 		Enabled = true,
+		FirstPerson = true, -- every grab is seen through your own eyes (owner 2026-12-04); your body is hidden on your screen only
 		Muffle = { MidDb = -14, HighDb = -30, AmbienceShare = 0.3, ChokedDb = -8 }, -- the world under a grab
 		CloseVolume = 0.55, -- the Hollow's own sound, in your ear, at this share of its cue volume
 		-- the Stalker's seeping colour: the edge haze and the inner ring textures (uploaded image ids); empty: plain fog patches instead

@@ -16,7 +16,7 @@
 	A house may stand roofless, burnt out. Doors and windows are boarded or dark: none is entered.
 
 	Pieces: MarketCross, Churchyard, TitheBarn, Pond, Paddock, Staithes, Turntable, Viaduct, EngineHouse,
-	SpoilHeap, Playground, Allotments, WalledGarden. Props: TelegraphPole, ViaductArch, Tree.
+	SpoilHeap, Playground, Allotments, WalledGarden. Props: LampPost, ViaductArch, Tree.
 
 	Quality build: every builder also hangs its fittings on (gutters, downpipes, sills, lintels, courses,
 	door frames, chimney pots, ridge tiles, copings...) through Builders/TownDetail, tagged Detail and
@@ -1864,79 +1864,59 @@ end
 
 -- Props ------------------------------------------------------------------------------------------
 
--- A telegraph pole at a street's edge, its arms across the street line, wired on to the next pole
--- `width` studs along (local +Z), the wires sagging.
-Builders.TelegraphPole = function(ctx)
+-- A dead street lamp at a street's edge (owner 2026-12-04: "no powerlines, instead just make them lamp posts
+-- with shattered lamps"): a cast-iron column on a plinth, a swan-neck arm over the street, the lantern's
+-- frame hanging dark with its panes smashed out, a few shards left in the corners. No light, no wires.
+-- The column collides.
+Builders.LampPost = function(ctx)
 	local rng = ctx.rng
-	local base = ctx.frame * Kit.angles(rng:NextNumber(-2, 2), 0, rng:NextNumber(-2, 2))
-	local h = 24
-	local wood = rgb(70, 58, 46)
-	Kit.post(ctx.parent, h, 0.9, base * CFrame.new(0, h / 2, 0), wood, { material = M.Wood, collide = true })
-	for k, y in { h - 1.2, h - 3.4 } do
-		part(ctx, Vector3.new(4.4 - k * 0.8, 0.4, 0.4), base * CFrame.new(0, y, 0), wood, M.Wood)
-	end
-	-- Quality: insulators on the arms, iron braces under them, climbing pegs up the pole, a weather cap
+	local base = ctx.frame * Kit.angles(rng:NextNumber(-2.5, 2.5), 0, rng:NextNumber(-2, 2))
+	local iron = C.iron
+	local h = 12
+	Kit.post(ctx.parent, 1.4, 1.1, base * CFrame.new(0, 0.7, 0), iron, { material = M.Metal, collide = true })
+	Kit.post(
+		ctx.parent,
+		h,
+		0.42,
+		base * CFrame.new(0, h / 2, 0),
+		iron,
+		{ material = M.Metal, collide = true }
+	)
+	-- the arm reaches out over the street (local +X), the lantern hangs from its end
+	part(ctx, Vector3.new(2.2, 0.2, 0.2), base * CFrame.new(1.1, h - 0.3, 0), iron, M.Metal)
+	part(
+		ctx,
+		Vector3.new(0.14, 0.9, 0.14),
+		base * CFrame.new(1.2, h - 0.85, 0) * Kit.angles(0, 0, 40),
+		iron,
+		M.Metal
+	)
+	local lamp = base * CFrame.new(2.1, h - 1.25, 0)
+	-- the lantern's cap and floor, its four corner bars; the panes between them are gone
+	part(ctx, Vector3.new(1.0, 0.22, 1.0), lamp * CFrame.new(0, 0.62, 0), iron, M.Metal)
+	part(ctx, Vector3.new(0.8, 0.14, 0.8), lamp * CFrame.new(0, -0.55, 0), iron, M.Metal)
+	-- Quality: the corner bars, and a few shards of glass still caught in the frame
 	local dd = TownDetail.new(ctx.parent, ctx.frame)
-	for k, y in { h - 1.2, h - 3.4 } do
-		for _, x in (if k == 1 then { -1.62, 1.62 } else { -1.2, 1.2 }) :: { number } do
-			TownDetail.block(
-				dd,
-				Vector3.new(0.26, 0.42, 0.26),
-				base * CFrame.new(x, y + 0.41, 0),
-				TownDetail.Color.porcelain,
-				M.Slate
-			)
-		end
-	end
-	for _, sx in { -1, 1 } do
-		TownDetail.bar(
-			dd,
-			(base * CFrame.new(0, h - 2.6, 0)).Position,
-			(base * CFrame.new(sx * 1.3, h - 1.4, 0)).Position,
-			0.12,
-			C.iron,
-			M.Metal
-		)
-	end
-	local peg, side = 7 + TownDetail.jit(dd, 0.3), 1
-	while peg < h - 4 do
+	for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
 		TownDetail.block(
 			dd,
-			Vector3.new(0.6, 0.12, 0.12),
-			base * CFrame.new(side * 0.7, peg, 0),
-			C.iron,
+			Vector3.new(0.08, 1.1, 0.08),
+			lamp * CFrame.new(c[1] * 0.38, 0.03, c[2] * 0.38),
+			iron,
 			M.Metal
 		)
-		peg += 1.4
-		side = -side
 	end
-	TownDetail.block(
-		dd,
-		Vector3.new(1, 0.18, 1),
-		base * CFrame.new(0, h + 0.09, 0) * Kit.angles(12, 0, 0),
-		wood,
-		M.Wood
-	)
-	local span = ctx.width
-	if span > 0 then
-		for _, x in { -1.8, 0, 1.8 } do
-			local a = (base * CFrame.new(x, h - 1, 0)).Position
-			local b = (ctx.frame * CFrame.new(x, h - 1, span)).Position
-			local mid = (a + b) / 2 - Vector3.new(0, 1.4, 0)
-			for _, seg in { { a, mid }, { mid, b } } do
-				Kit.block(
-					ctx.parent,
-					Vector3.new(0.08, 0.08, (seg[2] - seg[1]).Magnitude),
-					Kit.between(seg[1], seg[2]),
-					rgb(20, 20, 20),
-					{
-						material = M.Metal,
-						collide = false,
-						shadow = false,
-					}
-				)
-			end
-		end
+	for k = 1, 2 do
+		local sx = if rng:NextNumber() < 0.5 then -1 else 1
+		TownDetail.block(
+			dd,
+			Vector3.new(0.04, rng:NextNumber(0.25, 0.45), rng:NextNumber(0.18, 0.3)),
+			lamp
+				* CFrame.new(sx * 0.38, (k - 1.5) * 0.5, rng:NextNumber(-0.15, 0.15))
+				* Kit.angles(rng:NextNumber(-12, 12), 0, 0),
+			rgb(52, 58, 56),
+			M.Glass
+		)
 	end
 end
 
