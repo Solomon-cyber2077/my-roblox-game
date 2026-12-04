@@ -962,6 +962,7 @@ local Tuning = {
 			CopseChance = 0.75, -- the chance each tile round a seed gets a tree
 			TreeJitter = 2.5, -- studs a tree stands off its tile's middle
 			OpenRows = 3, -- tile rows past the platform kept free of the new trees
+			GapReach = 3, -- tiles: the town plan plants a tree where nothing in the crossing stands this near
 		},
 		-- the stops remade so far: all eleven since step 5 (the Halt in full; the others' landmark buildings
 		-- still to get pieces of their own)

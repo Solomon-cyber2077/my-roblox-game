@@ -124,7 +124,9 @@ describe("VillageGround", function()
 				for _, b in plan.buildings do
 					for _, door in b.plan.doors do
 						if door.exterior and door.y < 1 then
-							table.insert(keep, { b.x + door.x, b.z + door.z })
+							-- turned with its building (the Facing part), as the logic places it
+							local dx, dz = LayoutGen.toStation(b, door.x, door.z)
+							table.insert(keep, { dx, dz })
 						end
 					end
 				end

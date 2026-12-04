@@ -12,8 +12,9 @@
 	whose outside has its own frame) and every window a board inside its sill. Nothing is left where a
 	wall is missing (the house stairwell open to its rooms) or where the flight stands against a wall.
 
-	All of it is the same on every graphics setting: each part carries the Interior attribute, so the
-	Performance pass (StationBuilder's Detail tagging) never takes it. None of it collides.
+	All of it is micro detail: each part is tagged Detail, so the Performance setting leaves it out
+	(Controllers/DetailController) and the rooms keep their walls, floors, stairs and lamps. None of it
+	collides.
 
 	Building-local studs (Logic/BuildingGen): the frame is the building's origin on the floor.
 ]]
@@ -84,7 +85,7 @@ local FINISH: { [string]: Profile } = {
 }
 
 local function finished(part: BasePart): BasePart
-	part:SetAttribute("Interior", true)
+	part:AddTag("Detail")
 	part.CastShadow = false
 	return part
 end
