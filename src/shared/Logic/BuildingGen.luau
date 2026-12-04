@@ -783,6 +783,15 @@ function BuildingGen.generate(kind: string, seed: number): Plan
 				-- a house's flight (built by Builders/BuildingBuilder, no item): its foot kept clear
 				table.insert(occupied, { x0 = s.x0, z0 = rect.z0, x1 = s.x1, z1 = s.z0 })
 			else
+				-- a landing kept clear at the foot of the flight (it rises from x0): a bench sat
+				-- right against the bottom step (owner's phone run, 12-04: "the stairs are too close
+				-- to the bench")
+				table.insert(occupied, {
+					x0 = s.x0 - B.StairLanding,
+					z0 = s.z0 - 1,
+					x1 = s.x0,
+					z1 = s.z1,
+				})
 				table.insert(items, {
 					kind = "Stairs",
 					x = (s.x0 + s.x1) / 2,

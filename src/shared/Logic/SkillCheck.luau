@@ -190,7 +190,7 @@ function SkillCheck.pressTime(claimed: any, arrived: number, tolerance: number):
 	if type(claimed) ~= "number" or claimed ~= claimed or math.abs(claimed) == math.huge then
 		return nil
 	end
-	local tol = math.clamp(tolerance, 0, C.LatencyMax)
+	local tol = math.clamp(tolerance, 0, C.LatencyMax + C.TouchLead) -- the most judgePress ever reaches
 	return math.clamp(claimed, arrived - tol, arrived)
 end
 
@@ -198,9 +198,11 @@ end
 -- player saw it), else on arrival with the look-back window. The claim may reach back by the
 -- client's own stamp leads too (FrameLeadMax + TouchLead): without them a phone's honest stamp,
 -- ~55-75 ms early, was clamped later than the player saw it, so a hit shown as Good on the phone
--- could land as a Miss here (owner's phone playtest, 11-08). LatencyMax still bounds it.
+-- could land as a Miss here (owner's phone playtest, 11-08). LatencyMax + TouchLead bounds it: capped at
+-- LatencyMax alone, a phone on a 100 ms ping had its honest stamp pulled late again (owner's run, 12-04:
+-- "i have to click before it reaches the bar").
 function SkillCheck.judgePress(check: Check, claimed: any, arrived: number, tolerance: number): Result
-	local reach = math.min(math.max(tolerance, 0) + C.FrameLeadMax + C.TouchLead, C.LatencyMax)
+	local reach = math.min(math.max(tolerance, 0) + C.FrameLeadMax + C.TouchLead, C.LatencyMax + C.TouchLead)
 	local at = SkillCheck.pressTime(claimed, arrived, reach)
 	if at == nil then
 		return SkillCheck.judge(check, arrived, tolerance)

@@ -6,7 +6,7 @@
 	  Bed        48   the formation, ballast and rails; embankments down to the
 	                  ground, a causeway wall over a sinkhole, a deck over a gorge
 	  Sleepers   48   timber sleepers
-	  Trackside  60   telegraph poles with sagging wires, signals, fences, verges
+	  Trackside  60   dead lamp posts, signals, fences, verges
 	  Near      120   the ground (top y -14) with a patchwork or field strips,
 	                  hedgerows, mounds, trees, buildings and the odd eerie sight
 	  Mid       400   lower ground, hills, forest belts, power lines, clumps
@@ -495,41 +495,16 @@ local function buildTrackside(model: Model, x0: number, length: number, rng: Rng
 	local ctx: Props.Ctx = { rng = rng, biome = def, shadow = true }
 	local poleX = x0 + length / 2
 	if free(poleX, -13, 2) then
-		-- telegraph pole on the far side, wires sagging to the next pole
+		-- a dead lamp post on the far side, its lantern smashed and dark: no wires, no light (owner 2026-12-04)
 		local z = -13
 		local base = embankmentY(z)
-		local top = base + 22
-		Kit.post(model, 22, 0.7, CFrame.new(poleX - x0, base + 11, z), rgb(70, 56, 44), {
-			material = M.Wood,
-			collide = false,
-			shadow = true,
-		})
-		Kit.block(model, Vector3.new(0.4, 0.4, 4), CFrame.new(poleX - x0, top - 1.5, z), rgb(64, 52, 42), {
-			material = M.Wood,
-			collide = false,
-			shadow = false,
-		})
-		if free(poleX + length, -13, 2) then
-			for _, dz in { -1.6, 1.6 } do
-				local y = top - 1.3
-				local from = Vector3.new(poleX - x0, y, z + dz)
-				local sagMid = Vector3.new(poleX - x0 + length / 2, y - 1.6, z + dz)
-				local to = Vector3.new(poleX - x0 + length, y, z + dz)
-				for _, pair in { { from, sagMid }, { sagMid, to } } do
-					local a, b = pair[1], pair[2]
-					Kit.block(
-						model,
-						Vector3.new(0.08, 0.08, (b - a).Magnitude),
-						Kit.between(a, b),
-						rgb(30, 30, 32),
-						{
-							collide = false,
-							shadow = false,
-						}
-					)
-				end
-			end
-		end
+		local x = poleX - x0
+		local iron = rgb(38, 40, 42)
+		local opts = { material = M.Metal, collide = false, shadow = false }
+		Kit.post(model, 12, 0.42, CFrame.new(x, base + 6, z), iron, opts)
+		Kit.block(model, Vector3.new(0.2, 0.2, 2), CFrame.new(x, base + 11.7, z + 1), iron, opts)
+		Kit.block(model, Vector3.new(0.9, 0.2, 0.9), CFrame.new(x, base + 11.2, z + 1.9), iron, opts)
+		Kit.block(model, Vector3.new(0.7, 0.12, 0.7), CFrame.new(x, base + 10.1, z + 1.9), iron, opts)
 	end
 	if not clearTrack(x0) and not clearTrack(x0 + length) then
 		return

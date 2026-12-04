@@ -107,6 +107,7 @@ local dying: RBXScriptConnection? = nil
 type Saved = { humanoid: Humanoid?, autoRotate: boolean }
 local saved: Saved? = nil
 local eyeOffset = Vector3.new(0, 4, 10)
+local hiddenParts: { [BasePart]: number } = {} -- your own parts hidden for the first-person grab view, with their old modifier
 local faceLight: Attachment? = nil -- the Stoker's face light while he holds you (Tuning.BruteRemake.FaceLight)
 
 local function audio(cue: string, gain: number?, pitch: number?)
@@ -317,6 +318,29 @@ local function closeSound(kind: string?)
 	end
 end
 
+-- First-person grab view (Tuning.GrabLook.FirstPerson): your own body is hidden on your screen only, so the
+-- eye can sit in your head without the inside of it filling the view. `on = false` restores every part.
+local function hideOwnBody(model: Model?, on: boolean)
+	if not on then
+		for part, old in hiddenParts do
+			if part.Parent then
+				part.LocalTransparencyModifier = old
+			end
+		end
+		table.clear(hiddenParts)
+		return
+	end
+	if model == nil then
+		return
+	end
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and hiddenParts[d] == nil then
+			hiddenParts[d] = d.LocalTransparencyModifier
+			d.LocalTransparencyModifier = 1
+		end
+	end
+end
+
 local function lock(model: Model)
 	if saved then
 		return
@@ -348,9 +372,16 @@ local function lock(model: Model)
 		end
 		local cam = Workspace.CurrentCamera
 		cam.CameraType = Enum.CameraType.Scriptable -- a phase change's camera reset must not hand it back
-		local eye = body.Position + eyeOffset
 		-- the view is dragged round to its face
 		local target = holderHead(own) or body.Position
+		local eye = body.Position + eyeOffset
+		local head = own:FindFirstChild("Head") :: BasePart?
+		if Tuning.GrabLook.FirstPerson and head then
+			-- through your own eyes (owner 2026-12-04: "auto go first person for every grab")
+			local toward = target - head.Position
+			eye = head.Position + (if toward.Magnitude > 0.1 then toward.Unit * 0.35 else Vector3.zero)
+			hideOwnBody(own, true) -- every frame: a tool or limb added mid-grab is hidden too
+		end
 		local roll
 		eye, target, roll = shaped(eye, target, body, dt)
 		local want = CFrame.lookAt(eye, target) * CFrame.Angles(0, 0, roll)
@@ -363,6 +394,9 @@ end
 -- Gives back everything `lock` took. Safe to run twice, or with nothing locked.
 local function unlock()
 	RunService:UnbindFromRenderStep(LOOK_STEP)
+	safely("show own body", function()
+		hideOwnBody(nil, false)
+	end)
 	local was = saved
 	saved = nil
 	local player = Players.LocalPlayer

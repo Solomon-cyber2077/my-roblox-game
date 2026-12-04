@@ -1349,6 +1349,7 @@ local Buildings = {
 	},
 	RowBackDoor = 12, -- a Row building's middle room has its own back door only past this half width
 	StairRise = 0.8, -- the highest step in any flight (a crew member or a Hollow walks up it)
+	StairLanding = 6, -- studs kept clear of furniture past the foot of a station building's flight
 	-- the street style a walk-in house is built in (Config/StationPlans shells, Builders/TownKit styles)
 	HouseFor = {
 		Brick = "BrickHouse",
