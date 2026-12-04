@@ -2279,6 +2279,92 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 				end
 			end
 		end
+		--[[
+			No stretch of the crossing far from something to run to: where nothing stands within
+			G.GapReach tiles (buildings, structures, walls, trees, props, containers, loose items), a tree
+			goes on the nearest plantable tile. Fixed species, form and turn, no draws, so a stop with no
+			gap comes out exactly as before.
+		]]
+		do
+			local reach = G.GapReach
+			local near: { [number]: boolean } = {}
+			local function mark(gx: number, gz: number)
+				if gx >= 0 and gx < cols and gz >= 0 and gz < rows then
+					near[index(gx, gz)] = true
+				end
+			end
+			for gz = 0, rows - 1 do
+				for gx = 0, cols - 1 do
+					local i = index(gx, gz)
+					if
+						occupancy[i] ~= 0
+						or claimed[i]
+						or (gz < rows - 1 and walled(gx, gz, gx, gz + 1))
+						or (gx < cols - 1 and walled(gx, gz, gx + 1, gz))
+					then
+						mark(gx, gz)
+					end
+				end
+			end
+			for _, list in { props, containers, loose } :: { { any } } do
+				for _, thing in list do
+					if thing.slab ~= 1 then
+						mark(
+							math.clamp(math.floor((thing.x + arch.length / 2) / tile), 0, cols - 1),
+							math.floor(thing.z / tile)
+						)
+					end
+				end
+			end
+			local species = "Oak"
+			for _, p in town.planting do
+				if p.species and p.species[1] then
+					species = p.species[1]
+					break
+				end
+			end
+			local function clear(gx: number, gz: number): boolean
+				for dz = -reach, reach do
+					for dx = -reach, reach do
+						if near[index(gx + dx, gz + dz)] and gx + dx >= 0 and gx + dx < cols then
+							return false
+						end
+					end
+				end
+				return true
+			end
+			for gz = safeRows + 1, rows - 2 do
+				for gx = 1, cols - 2 do
+					if clear(gx, gz) then
+						-- the nearest plantable tile, rings outward, in a fixed order
+						local done = false
+						for r = 0, reach do
+							for dz = -r, r do
+								for dx = -r, r do
+									if not done and math.max(math.abs(dx), math.abs(dz)) == r then
+										local tx, tz = gx + dx, gz + dz
+										if plantable(tx, tz) then
+											local i = index(tx, tz)
+											claimed[i] = true
+											mark(tx, tz)
+											table.insert(props, {
+												kind = "Tree",
+												slab = slabOfTile[i],
+												x = tileX(tx),
+												z = tileZ(tz),
+												rot = (tx * 47 + tz * 29) % 360,
+												variant = StationPlans.variant(species, 3),
+											})
+											done = true
+										end
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
 	end
 
 	local blocked: { [number]: boolean } = {}

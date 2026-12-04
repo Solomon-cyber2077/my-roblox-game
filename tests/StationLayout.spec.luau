@@ -40,6 +40,12 @@ local function features(plan): { [number]: boolean }
 			end
 		end
 	end
+	-- the ground's retaining walls (the Ground part) stand between tiles: either side is beside one
+	for _, walls in { plan.wallsX or {}, plan.wallsZ or {} } do
+		for k in walls do
+			out[k] = true
+		end
+	end
 	return out
 end
 
@@ -73,7 +79,7 @@ describe("Station layouts", function()
 				end
 			end
 			for seed = 1, 6 do
-				local plan = LayoutGen.generate(id, seed * 37, 1)
+				local plan = LayoutGen.generate(id, seed * 37, 1, {}) -- the layout's own cover (the town plan has none of its own)
 				local solid = {}
 				for _, list in { plan.structures, plan.buildings } do
 					for _, block in list do
@@ -216,7 +222,7 @@ describe("Station layouts", function()
 
 	it("stands the market fountain in an open square ringed by stalls", function()
 		for seed = 1, 6 do
-			local plan = LayoutGen.generate("Market", seed, 1)
+			local plan = LayoutGen.generate("Market", seed, 1, {}) -- the layout's own square (the town plan lays its own)
 			local fountain, stalls = nil, {}
 			for _, s in plan.structures do
 				if s.kind == "Fountain" then
@@ -264,7 +270,7 @@ describe("Station layouts", function()
 				kinds[kind] = true
 			end
 			for seed = 1, 4 do
-				local plan = LayoutGen.generate(id, seed * 11, 1)
+				local plan = LayoutGen.generate(id, seed * 11, 1, {}) -- the layout's own ground scatter
 				local count = 0
 				for _, prop in plan.props do
 					if kinds[prop.kind] and prop.z ~= (math.floor(prop.z / plan.tile) + 0.5) * plan.tile then

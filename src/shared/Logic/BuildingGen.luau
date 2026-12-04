@@ -976,7 +976,8 @@ function BuildingGen.generate(kind: string, seed: number): Plan
 					kind = "Ceiling",
 				})
 			end
-		else
+		elseif not (lantern and def.layout == "House") then
+			-- (a walk-in house's lantern is its room's light: no ceiling lamp over it, for the stop's light budget)
 			local works = rng:chance(roomDef.lamp) or (r == frontRoom and not lantern)
 			table.insert(lamps, {
 				x = (rect.x0 + rect.x1) / 2,

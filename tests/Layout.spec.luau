@@ -233,7 +233,7 @@ describe("LayoutGen", function()
 				dressing[kind] = true
 			end
 			for seed = 1, 4 do
-				local plan = LayoutGen.generate(id, seed * 17, 1)
+				local plan = LayoutGen.generate(id, seed * 17, 1, {}) -- the layout's own yard dressing
 				local count = 0
 				for _, prop in plan.props do
 					if dressing[prop.kind] then
