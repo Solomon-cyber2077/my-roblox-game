@@ -17,7 +17,8 @@
 	pieces:   the inaccessible structures that are the place's signature (Builders/TownKit or StructureKit)
 	homes:    an enterable building's preferred lot, {x, z} its corner (it still fronts a street)
 	shells:   the closed buildings lining the frontage: widths in tiles along the street, depth back from it,
-	          the chance a house joins its neighbour wall to wall (else an alley), at most `max`
+	          the chance a house joins its neighbour wall to wall (else an alley), at most `max`; the first
+	          `open` houses as wide as a walk-in house (Config/Buildings HouseFor) are walk-in houses
 	flights:  wall row -> the columns of its stairs (instead of the remake's own choice)
 	planting: Line (along a row or column, every `gap` tiles), Rows (an orchard grid), Copse (each tile
 	          of an area at `chance`), Single, Belt (the sides and the far end at `chance`), Poles
@@ -41,7 +42,14 @@ export type Planting = {
 	forms: { number }?, -- which of a species' forms (1 young .. 4 dead), default all
 }
 export type PropSpot = { kind: string, x: number, z: number, rot: number?, size: number?, free: boolean? }
-export type Shells = { max: number, widths: { number }, depth: number, styles: { string }, join: number }
+export type Shells = {
+	max: number,
+	widths: { number },
+	depth: number,
+	styles: { string },
+	join: number,
+	open: number?,
+}
 export type Plan = {
 	theme: string,
 	streets: { Street },
@@ -97,7 +105,14 @@ local Plans: { [string]: Plan } = {
 			GeneralStore = { 21, 3 },
 			Chapel = { 10, 28 },
 		},
-		shells = { max = 18, widths = { 1, 2, 2, 3 }, depth = 2, styles = { "Brick", "Shop" }, join = 0.75 },
+		shells = {
+			max = 18,
+			widths = { 1, 2, 2, 3 },
+			depth = 2,
+			styles = { "Brick", "Shop" },
+			join = 0.75,
+			open = 3,
+		},
 		flights = { [23] = { 18 } },
 		planting = {
 			{
@@ -139,7 +154,7 @@ local Plans: { [string]: Plan } = {
 			{ kind = "Paddock", x = 23, z = 24, w = 8, d = 3 },
 		},
 		homes = { BookingHall = { 14, 3 }, StationmasterHouse = { 18, 3 }, Inn = { 11, 24 } },
-		shells = { max = 10, widths = { 1, 2 }, depth = 2, styles = { "Cottage" }, join = 0.5 },
+		shells = { max = 10, widths = { 1, 2 }, depth = 2, styles = { "Cottage" }, join = 0.5, open = 2 },
 		planting = {
 			{ kind = "Single", species = { "Willow" }, x = 24, z = 16, forms = { 2, 3 } },
 			{ kind = "Single", species = { "Willow" }, x = 20, z = 16, forms = { 1, 2 } },
@@ -184,7 +199,7 @@ local Plans: { [string]: Plan } = {
 			{ kind = "CoalTower", x = 34, z = 3, w = 2, d = 2 },
 		},
 		homes = { CoalOffice = { 17, 3 } },
-		shells = { max = 18, widths = { 1, 1, 2 }, depth = 2, styles = { "Brick" }, join = 0.85 },
+		shells = { max = 18, widths = { 1, 1, 2 }, depth = 2, styles = { "Brick" }, join = 0.85, open = 3 },
 		flights = { [19] = { 20, 33 } },
 		planting = {
 			{ kind = "Copse", species = { "Birch" }, x = 23, z = 25, w = 13, d = 4, chance = 0.35 },
@@ -214,7 +229,7 @@ local Plans: { [string]: Plan } = {
 			{ kind = "Turntable", x = 4, z = 19, w = 3, d = 3 },
 			{ kind = "CableDrums", x = 14, z = 10, w = 1, d = 1 },
 		},
-		shells = { max = 16, widths = { 1, 2, 3 }, depth = 2, styles = { "Brick" }, join = 0.6 },
+		shells = { max = 16, widths = { 1, 2, 3 }, depth = 2, styles = { "Brick" }, join = 0.6, open = 3 },
 		flights = { [25] = { 19, 8, 30 } },
 		planting = {
 			{ kind = "Line", species = { "Poplar" }, along = "x", x = 4, z = 30, to = 34, gap = 2 },
@@ -239,7 +254,14 @@ local Plans: { [string]: Plan } = {
 			{ kind = "Viaduct", x = 2, z = 13, w = 21, d = 2 },
 			{ kind = "Viaduct", x = 28, z = 13, w = 21, d = 2 },
 		},
-		shells = { max = 18, widths = { 1, 2 }, depth = 2, styles = { "Brick", "Shop" }, join = 0.9 },
+		shells = {
+			max = 18,
+			widths = { 1, 2 },
+			depth = 2,
+			styles = { "Brick", "Shop" },
+			join = 0.9,
+			open = 3,
+		},
 		planting = {
 			{ kind = "Copse", species = { "Birch", "Ash" }, x = 2, z = 15, w = 48, d = 2, chance = 0.25 },
 			{ kind = "Single", species = { "Ash" }, x = 27, z = 12, forms = { 3 } },
@@ -267,7 +289,7 @@ local Plans: { [string]: Plan } = {
 			{ kind = "TunnelMouth", x = 13, z = 32, w = 4, d = 2 },
 		},
 		homes = { WindingHouse = { 22, 18 } },
-		shells = { max = 16, widths = { 1, 2 }, depth = 2, styles = { "Stone" }, join = 0.8 },
+		shells = { max = 16, widths = { 1, 2 }, depth = 2, styles = { "Stone" }, join = 0.8, open = 3 },
 		flights = { [24] = { 20, 32 } },
 		planting = {
 			{ kind = "Belt", species = { "Pine" }, chance = 0.6 },
@@ -307,7 +329,14 @@ local Plans: { [string]: Plan } = {
 			{ kind = "WaterTower", x = 34, z = 3, w = 2, d = 2 },
 		},
 		homes = { School = { 21, 19 }, SchoolmasterHouse = { 15, 19 }, Chapel = { 11, 29 } },
-		shells = { max = 14, widths = { 1, 2 }, depth = 2, styles = { "Cottage", "Brick" }, join = 0.45 },
+		shells = {
+			max = 14,
+			widths = { 1, 2 },
+			depth = 2,
+			styles = { "Cottage", "Brick" },
+			join = 0.45,
+			open = 2,
+		},
 		flights = { [24] = { 19, 8, 31 } },
 		planting = {
 			{
@@ -354,7 +383,14 @@ local Plans: { [string]: Plan } = {
 			{ kind = "Chimney", x = 32, z = 18, w = 2, d = 2 },
 		},
 		homes = { Clinic = { 21, 17 }, DoctorsHouse = { 14, 3 }, Mortuary = { 8, 28 } },
-		shells = { max = 12, widths = { 2, 3 }, depth = 2, styles = { "Pavilion", "Villa" }, join = 0.2 },
+		shells = {
+			max = 12,
+			widths = { 2, 3 },
+			depth = 2,
+			styles = { "Pavilion", "Villa" },
+			join = 0.2,
+			open = 2,
+		},
 		flights = { [23] = { 19, 8, 30 } },
 		planting = {
 			{ kind = "Line", species = { "Beech" }, along = "z", x = 18, z = 3, to = 9, gap = 2 },
@@ -385,7 +421,7 @@ local Plans: { [string]: Plan } = {
 			{ kind = "Bandstand", x = 19, z = 17, w = 2, d = 2 },
 		},
 		homes = { Hotel = { 17, 28 }, CoachHouse = { 29, 17 } },
-		shells = { max = 12, widths = { 2, 3 }, depth = 2, styles = { "Villa" }, join = 0.3 },
+		shells = { max = 12, widths = { 2, 3 }, depth = 2, styles = { "Villa" }, join = 0.3, open = 2 },
 		flights = { [24] = { 17, 22 } },
 		planting = {
 			{ kind = "Line", species = { "Poplar" }, along = "z", x = 10, z = 3, to = 12, gap = 2 },
@@ -431,7 +467,14 @@ local Plans: { [string]: Plan } = {
 			{ kind = "ClockTower", x = 22, z = 15, w = 2, d = 2 },
 		},
 		homes = { PostOffice = { 22, 18 } },
-		shells = { max = 18, widths = { 1, 2 }, depth = 2, styles = { "Brick", "Shop" }, join = 0.85 },
+		shells = {
+			max = 18,
+			widths = { 1, 2 },
+			depth = 2,
+			styles = { "Brick", "Shop" },
+			join = 0.85,
+			open = 3,
+		},
 		flights = { [24] = { 20, 21, 8, 33 } },
 		planting = {
 			{ kind = "Poles", along = "z", x = 20, z = 3, to = 32, gap = 3 },
@@ -456,7 +499,7 @@ local Plans: { [string]: Plan } = {
 			{ along = "z", x = 24, z = 2, to = 24 },
 		},
 		pieces = { { kind = "WaterTower", x = 12, z = 12, w = 2, d = 2 } },
-		shells = { max = 18, widths = { 1 }, depth = 2, styles = { "Hut" }, join = 0 },
+		shells = { max = 18, widths = { 1 }, depth = 2, styles = { "Hut" }, join = 0, open = 3 },
 		planting = { { kind = "Belt", species = { "Pine", "Birch" }, chance = 0.3 } },
 	},
 }

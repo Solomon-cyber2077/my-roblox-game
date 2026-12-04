@@ -324,9 +324,19 @@ describe("Town plan", function()
 			for seed = 1, SEEDS do
 				local flat = LayoutGen.generate(id, seed * 7919 + 11, 1.35, {})
 				local plan = LayoutGen.generate(id, seed * 7919 + 11, 1.35, PLAN)
-				if #plan.buildings ~= #flat.buildings then
-					error(`{id} seed {seed}: {#plan.buildings}/{#flat.buildings} buildings`)
+				-- the stop's own buildings, all of them; the walk-in houses come on top, no more than it opens
+				local own, houses = 0, 0
+				for _, b in plan.buildings do
+					if Buildings.Defs[b.kind].layout == "House" or b.kind == "HutHouse" then
+						houses += 1
+					else
+						own += 1
+					end
 				end
+				if own ~= #flat.buildings then
+					error(`{id} seed {seed}: {own}/{#flat.buildings} buildings`)
+				end
+				expect(houses).toBeAtMost(require(Shared.Config.StationPlans).List[id].shells.open or 0)
 				local reach = StationReach.measure(plan)
 				expect(reach.unreachable).toBe(0)
 				local jog = StationReach.roundTrip(reach.farthestLoot, Tuning.Crew, false)
