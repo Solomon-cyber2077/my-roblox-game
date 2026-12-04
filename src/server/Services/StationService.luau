@@ -55,6 +55,19 @@ local GAIN = 4
 
 local active: Active? = nil
 
+--[[
+	The next stop, built during the ride before it. It waits under the world (above
+	FallenPartsDestroyHeight, -500) in a folder of its own, so the build and the
+	stream to phones land while the train is cruising and the scenery and station
+	scripts (which look for a Station_ model straight under Workspace) ignore it.
+	Spawn moves it into Workspace: a parent and pivot change, not a fresh copy.
+]]
+type Prepared = { key: number, built: StationBuilder.Built?, done: boolean }
+local STAGED = CFrame.new(0, -300, 0)
+local PREPARE_WAIT = 5 -- seconds Spawn waits for a build still running
+local prepared: Prepared? = nil
+local staging: Folder? = nil
+
 local function now(): number
 	return Workspace:GetServerTimeNow()
 end
@@ -114,10 +127,97 @@ function StationService.Start()
 	RunService.Heartbeat:Connect(step)
 end
 
--- Builds the station ahead of the train and starts braking it into the platform.
-function StationService.Spawn(plan: LayoutGen.Plan, info: Types.StationInfo)
+local function stagingFolder(): Folder
+	local folder = staging
+	if folder == nil or folder.Parent == nil then
+		local made = Instance.new("Folder")
+		made.Name = "StationStaging"
+		made.Parent = Workspace
+		staging = made
+		return made
+	end
+	return folder
+end
+
+-- Drops the stop built ahead, if any.
+function StationService.DiscardPrepared()
+	local entry = prepared
+	prepared = nil
+	if entry and entry.built then
+		entry.built.model:Destroy()
+	end
+end
+
+-- Builds the next stop out of sight while the train cruises. `key` (the stop's layout seed)
+-- is what Spawn must pass to use it.
+function StationService.Prepare(plan: LayoutGen.Plan, stationName: string, key: number)
+	StationService.DiscardPrepared()
+	local entry: Prepared = { key = key, built = nil, done = false }
+	prepared = entry
+	task.spawn(function()
+		-- the last stop slides away first, so a phone never holds two towns
+		while active ~= nil and prepared == entry do
+			task.wait(0.5)
+		end
+		if prepared ~= entry then
+			entry.done = true
+			return
+		end
+		local ok, result = pcall(StationBuilder.build, plan, DOCKED, stationName)
+		entry.done = true
+		if not ok then
+			warn("[StationService] building the next stop ahead failed:", result)
+			if prepared == entry then
+				prepared = nil
+			end
+			return
+		end
+		local built = result :: StationBuilder.Built
+		if prepared ~= entry then
+			built.model:Destroy()
+			return
+		end
+		built.root.Anchored = true
+		built.model:PivotTo(STAGED * built.model:GetPivot())
+		built.model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+		built.model.Parent = stagingFolder()
+		entry.built = built
+	end)
+end
+
+-- The stop built ahead for `key`, at its docked pivot frame (and how far it is from it), or nil.
+local function takePrepared(key: number?): (StationBuilder.Built?, CFrame?)
+	local entry = prepared
+	if entry == nil or key == nil or entry.key ~= key then
+		StationService.DiscardPrepared()
+		return nil, nil
+	end
+	local deadline = os.clock() + PREPARE_WAIT
+	while not entry.done and os.clock() < deadline and prepared == entry do
+		task.wait()
+	end
+	local built = entry.built
+	if prepared == entry then
+		prepared = nil
+	end
+	if built == nil or built.model.Parent == nil then
+		if built then
+			built.model:Destroy()
+		end
+		return nil, nil
+	end
+	return built, STAGED:Inverse() * built.model:GetPivot()
+end
+
+-- Builds the station ahead of the train (or takes the one built during the ride, when `key`
+-- matches it) and starts braking it into the platform.
+function StationService.Spawn(plan: LayoutGen.Plan, info: Types.StationInfo, key: number?)
 	StationService.Clear()
-	local built = StationBuilder.build(plan, DOCKED, info.name)
+	local built, home = takePrepared(key)
+	if built == nil then
+		built = StationBuilder.build(plan, DOCKED, info.name)
+	end
+	assert(built, "station build")
 	-- the tutorial's first stop: the yard's lamp pools keep Hollows out too (HollowService)
 	local light = TutorialConfig.SafeLight
 	if Tutorial.def(info.hazards.tutorial) and (info.hazards.stop or 1) == light.YardLampsAtStop then
@@ -134,7 +234,7 @@ function StationService.Spawn(plan: LayoutGen.Plan, info: Types.StationInfo)
 		end
 	end
 	local offset = Motion.arrivalDistance()
-	built.model:PivotTo(CFrame.new(offset, 0, 0) * built.model:GetPivot())
+	built.model:PivotTo(CFrame.new(offset, 0, 0) * (home or built.model:GetPivot()))
 
 	local rig = Instance.new("Folder")
 	rig.Name = "StationRig"
