@@ -209,6 +209,31 @@ describe("BuildingGen", function()
 					continue
 				end
 				count += 1
+				if def.layout == "House" then
+					-- a walk-in house: a real flight against the west wall, every step low enough to walk up
+					-- and deep enough to stand on, topping out level with the landing's slab
+					local upper = plan.upper
+					expect(upper.full).toBe(true)
+					expect(#plan.stairs).toBe(1)
+					local stair = plan.stairs[1]
+					expect(stair.axis).toBe("Z")
+					expect(stair.rise).toBe(upper.y)
+					local steps = math.ceil(stair.rise / Buildings.StairRise)
+					expect(stair.rise / steps).toBeLessThan(Buildings.StairRise + 0.001)
+					expect((stair.z1 - stair.z0) / steps).toBeAtLeast(0.9)
+					local landing = (upper.slabs :: any)[2]
+					expect(math.abs(stair.z1 - landing.z0)).toBeLessThan(0.01)
+					-- the escape window is far from the head of the stairs
+					local dx = upper.escape.x - (stair.x0 + stair.x1) / 2
+					local dz = upper.escape.z - stair.z1
+					expect(math.sqrt(dx * dx + dz * dz)).toBeGreaterThan(15)
+					for _, d in plan.doors do
+						if d.y > 0 then
+							expect(d.locked).toBe(false)
+						end
+					end
+					continue
+				end
 				expect(def.layout).toBe("Spine")
 				-- 4 x 4 is the smallest footprint with room for the stairwell and a back room
 				expect(def.size[1] * def.size[2]).toBeAtLeast(16)

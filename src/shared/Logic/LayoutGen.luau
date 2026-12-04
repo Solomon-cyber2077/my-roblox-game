@@ -1028,15 +1028,26 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 	--[[
 		The town plan's closed buildings: houses, shops and works lining the frontage left over, in the style of
 		the street they front (or the stop's), up to shells.max. Each is joined wall to wall to a neighbour at
-		shells.join, else it keeps an alley either side. None is entered: they are the place, and its cover.
+		shells.join, else it keeps an alley either side. They are the place, and its cover; the first
+		shells.open of them as wide as a walk-in house are opened instead (Config/Buildings HouseFor, in the
+		style of the street they front): enterable buildings of their own, placed with no draw of their own,
+		so the street is laid as it was.
 	]]
 	if town then
 		local cfg = town.shells
-		local placed, tries = 0, 0
+		local placed, tries, opened = 0, 0, 0
 		local most = cfg.max + (if full then full.shells else 0)
+		local houseFirst = Buildings.HouseFor[cfg.styles[1]] or Buildings.HouseFor.Brick
+		local houseWidth = Buildings.Defs[houseFirst].size[1]
 		while placed < most and tries < most * 3 do
 			tries += 1
 			local w, d = rng:pick(cfg.widths), cfg.depth
+			-- a stop whose houses are all narrower than a walk-in one widens the lot it opens
+			local open = opened < (cfg.open or 0)
+				and (w == houseWidth or not table.find(cfg.widths, houseWidth))
+			if open then
+				w = houseWidth
+			end
 			local join = rng:chance(cfg.join)
 			local function sides(gx: number, gz: number, lw: number, ld: number, rot: number): number
 				local n = 0
@@ -1062,7 +1073,12 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 				end
 				return if n > 0 then 0 else 1
 			end
-			local lot = settle(frontLots(w, d, nil, sides), w, d, #structures + 1)
+			local lot = settle(
+				frontLots(w, d, nil, sides),
+				w,
+				d,
+				if open then LANDMARK + #buildings + 1 else #structures + 1
+			)
 			if lot then
 				local gx, gz = lot[1], lot[2]
 				local lw, ld = if lot[3] == 1 then d else w, if lot[3] == 1 then w else d
@@ -1079,7 +1095,31 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 						style = routeStyle[index(x, z)]
 					end
 				end
-				addStructure("Shell" .. (style or rng:pick(cfg.styles)), gx, gz, lw, ld, rot)
+				local shell = style or rng:pick(cfg.styles)
+				if open then
+					local kind = Buildings.HouseFor[shell] or houseFirst
+					if Buildings.Defs[kind].size[1] ~= w then
+						kind = houseFirst
+					end
+					local id = #buildings + 1
+					table.insert(buildings, {
+						id = id,
+						kind = kind,
+						slab = 0,
+						gx = gx,
+						gz = gz,
+						w = lw,
+						d = ld,
+						x = tileX(gx) + (lw - 1) * tile / 2,
+						z = tileZ(gz) + (ld - 1) * tile / 2,
+						zone = zoneOf(gz + ld // 2),
+						plan = BuildingGen.generate(kind, Rng.derive(seed, "house", id)),
+						rot = rot,
+					})
+					opened += 1
+				else
+					addStructure("Shell" .. shell, gx, gz, lw, ld, rot)
+				end
 				placed += 1
 			end
 		end

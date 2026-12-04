@@ -17,6 +17,14 @@
 	the row, where the upper rooms open into each other. The far one has the escape
 	window. Upper rooms are in `upper.rooms`, not `rooms`, and everything in them carries
 	its floor height in `y`.
+
+	A House (Config/Buildings) is two full storeys. Its stairwell is a strip along the west wall;
+	the flight climbs
+	toward the back to a landing, walled off from the bedrooms, whose door is off the landing.
+	The stairwell is walled off from them below, a door at the flight's foot from the front room and
+	one behind its head from the kitchen, so its foot is a little lobby and its head a landing.
+	The upper floor is two slabs: over the rooms, and the landing (the flight's void stays open).
+	Its windows are front and back only: its side walls may stand against the next house.
 ]]
 
 local Shared = script.Parent.Parent
@@ -82,12 +90,24 @@ export type Item = {
 -- Ceiling lamps work or are dead by the seed; a Lantern always burns; Moon is the night through a broken window.
 export type Lamp = { x: number, z: number, room: number, works: boolean, y: number, kind: string }
 export type Spot = { x: number, z: number, rot: number, kind: string, room: number, y: number }
-export type Stair = { x0: number, x1: number, z0: number, z1: number, rise: number } -- climbs toward +x
+-- climbs toward +x (axis X, the default) or +z (axis Z); `open` is the side of the cross axis left
+-- open to the room (-1 or +1, default -1), the other against a wall
+export type Stair = {
+	x0: number,
+	x1: number,
+	z0: number,
+	z1: number,
+	rise: number,
+	axis: string?,
+	open: number?,
+}
 export type Upper = {
 	y: number, -- floor level
 	top: number, -- ceiling
 	rooms: { Room },
 	slab: Rect, -- the floor, one part
+	slabs: { Rect }?, -- a House's floor: over the rooms, and the landing
+	full: boolean?, -- a House: the upper storey covers the whole footprint (no lower roof)
 	south: number, -- z of the upper storey's front wall (the lower roof meets it)
 	escape: { x: number, z: number },
 }
@@ -454,12 +474,101 @@ function BuildingGen.generate(kind: string, seed: number): Plan
 				escape = { x = ox - T / 2, z = ez },
 			}
 		end
+	elseif def.layout == "House" then
+		local Hs = B.House
+		local upper = def.upper :: Buildings.Upper
+		local sw, dw = Hs.StairWidth, Hs.DoorWidth
+		local ex = -ix + sw -- the stairwell strip's east edge
+		local Y = H + 1
+		local top = Y + upper.height
+		local sz0, sz1 = -iz + Hs.FootLanding, iz - Hs.HeadLanding
+		table.insert(stairs, { x0 = -ix, x1 = ex, z0 = sz0, z1 = sz1, rise = Y, axis = "Z", open = 1 })
+
+		-- ground floor: the stairwell walled off from the front room and the kitchen east of it, a door
+		-- into it from each (at the flight's foot and behind its head), a partition between the two rooms
+		local wz = 0 -- the partition between the front room and the kitchen (and the bedrooms over them)
+		local rx = ex + P -- the rooms' west wall face
+		line("Z", ex + P / 2, -iz, iz, P, false)
+		line("X", wz, rx, ix, P, false)
+		local stairwell = room("Stairwell", { x0 = -ix, z0 = -iz, x1 = ex, z1 = iz }, "E", 0, top)
+		frontRoom = room(def.front, { x0 = rx, z0 = -iz, x1 = ix, z1 = wz - P / 2 }, "S")
+		door(frontRoom, "S", rx + dw / 2 + Hs.Reveal, dw, nil, true)
+		door(frontRoom, "W", -iz + Hs.FootLanding / 2, Hs.FootLanding - 2 * Hs.Jamb, stairwell)
+		local kitchen = room(nextKind(), { x0 = rx, z0 = wz + P / 2, x1 = ix, z1 = iz }, "S")
+		door(kitchen, "S", (rx + ix) / 2, dw, frontRoom)
+		door(kitchen, "N", ix - dw / 2 - Hs.Reveal, dw, nil)
+		door(kitchen, "W", (sz1 + iz) / 2, dw, stairwell)
+		-- a window apiece beside the doors: the street window (a shop's is wide) and the yard window
+		local function pane(fixed: number, at: number, w: number, outward: number, r: Room)
+			if cut("X", fixed, at, w, r.y + B.WindowSill, r.y + B.WindowTop) then
+				local roll = rng:next()
+				table.insert(windows, {
+					x = at,
+					z = fixed,
+					axis = "X",
+					width = w,
+					outward = outward,
+					glass = if roll < 0.35 then "Boarded" elseif roll < 0.6 then "Broken" else "Glass",
+					room = r.id,
+					y0 = r.y + B.WindowSill,
+					y1 = r.y + B.WindowTop,
+				})
+			end
+		end
+		local street = if def.front == "Shop" then Hs.ShopWindow else B.WindowWidth
+		pane(-oz + T / 2, ix - Hs.Reveal - street / 2, street, -1, frontRoom)
+		pane(oz - T / 2, rx + Hs.Reveal + B.WindowWidth / 2, B.WindowWidth, 1, kitchen)
+
+		-- the upper storey: its walls stand on the ground floor's, from the ceiling up
+		line("X", -oz + T / 2, -ox, ox, T, true, H, top)
+		line("X", oz - T / 2, -ox, ox, T, true, H, top)
+		line("Z", -ox + T / 2, -iz, iz, T, true, H, top)
+		line("Z", ox - T / 2, -iz, iz, T, true, H, top)
+		line("Z", ex + P / 2, -iz, iz, P, false, Y, top)
+		local ux = rx
+		line("X", wz, ux, ix, P, false, Y, top)
+		local back = room(
+			upper.rooms[2] or upper.rooms[1],
+			{ x0 = ux, z0 = wz + P / 2, x1 = ix, z1 = iz },
+			"W",
+			Y,
+			top
+		)
+		local front = room(upper.rooms[1], { x0 = ux, z0 = -iz, x1 = ix, z1 = wz - P / 2 }, "N", Y, top)
+		-- off the landing at the head of the flight, and through to the front
+		door(back, "W", (sz1 + iz) / 2, dw, stairwell)
+		door(front, "N", (ux + ix) / 2, dw, back)
+		-- the second way down: a broken window low in the front bedroom's front wall
+		local exx = (ux + ix) / 2
+		cut("X", -oz + T / 2, exx, B.WindowWidth + 1, Y + B.EscapeSill, Y + B.EscapeTop)
+		table.insert(windows, {
+			x = exx,
+			z = -oz + T / 2,
+			axis = "X",
+			width = B.WindowWidth + 1,
+			outward = -1,
+			glass = "Broken",
+			room = front.id,
+			y0 = Y + B.EscapeSill,
+			y1 = Y + B.EscapeTop,
+		})
+		upperInfo = {
+			y = Y,
+			top = top,
+			rooms = {},
+			slab = { x0 = ex, z0 = -iz, x1 = ix, z1 = iz },
+			slabs = { { x0 = ex, z0 = -iz, x1 = ix, z1 = iz }, { x0 = -ix, z0 = sz1, x1 = ex, z1 = iz } },
+			full = true,
+			south = -oz + T / 2,
+			escape = { x = exx, z = -oz + T / 2 },
+		}
 	elseif def.layout == "Hall" then
 		local strip = math.min(12, 2 * iz * 0.32)
 		local wz = iz - strip - P / 2
 		line("X", wz, -ix, ix, P, false)
 		frontRoom = room(def.front, { x0 = -ix, z0 = -iz, x1 = ix, z1 = wz - P / 2 }, "S")
-		door(frontRoom, "S", 0, B.FrontDoorWidth, nil, true)
+		-- a one-tile hut's front door is a house door, not the double doors of a hall
+		door(frontRoom, "S", 0, math.min(B.FrontDoorWidth, ix), nil, true)
 		local hz = (-iz + wz - P / 2) / 2
 		door(frontRoom, "W", hz, B.DoorWidth, nil)
 		door(frontRoom, "E", hz, B.DoorWidth, nil)
@@ -488,7 +597,10 @@ function BuildingGen.generate(kind: string, seed: number): Plan
 		local rightRoom =
 			room(nextKind(), { x0 = segments[3][1], z0 = -iz, x1 = segments[3][2], z1 = iz }, "W")
 		door(frontRoom, "S", 0, B.FrontDoorWidth, nil, true)
-		door(frontRoom, "N", 0, B.DoorWidth, nil)
+		if ix > B.RowBackDoor then
+			-- (a two-tile hut's middle room is too narrow for its own back door beside the side rooms')
+			door(frontRoom, "N", 0, B.DoorWidth, nil)
+		end
 		door(leftRoom, "E", 0, B.DoorWidth, frontRoom)
 		door(rightRoom, "W", 0, B.DoorWidth, frontRoom)
 		-- and out of the back at each end, clear of the end walls' furniture
@@ -545,6 +657,9 @@ function BuildingGen.generate(kind: string, seed: number): Plan
 			for _, s in sides do
 				if r.kind == "Stairwell" and s.side == "N" then
 					continue -- the ramp runs along it
+				end
+				if def.layout == "House" and (s.side == "E" or s.side == "W") then
+					continue -- a house's side walls may stand against the next house
 				end
 				local length = s.b - s.a
 				local count = math.floor(length / B.WindowEvery)
@@ -664,14 +779,19 @@ function BuildingGen.generate(kind: string, seed: number): Plan
 		if r.kind == "Stairwell" then
 			local s = stairs[1]
 			table.insert(occupied, { x0 = s.x0, z0 = s.z0, x1 = s.x1, z1 = s.z1 })
-			table.insert(items, {
-				kind = "Stairs",
-				x = (s.x0 + s.x1) / 2,
-				z = (s.z0 + s.z1) / 2,
-				rot = 0,
-				room = r.id,
-				y = 0,
-			})
+			if s.axis == "Z" then
+				-- a house's flight (built by Builders/BuildingBuilder, no item): its foot kept clear
+				table.insert(occupied, { x0 = s.x0, z0 = rect.z0, x1 = s.x1, z1 = s.z0 })
+			else
+				table.insert(items, {
+					kind = "Stairs",
+					x = (s.x0 + s.x1) / 2,
+					z = (s.z0 + s.z1) / 2,
+					rot = 0,
+					room = r.id,
+					y = 0,
+				})
+			end
 		end
 
 		local placements: { Buildings.Placement } = if r.kind == "Corridor"

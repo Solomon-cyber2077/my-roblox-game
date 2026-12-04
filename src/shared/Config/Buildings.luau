@@ -25,6 +25,12 @@
 	open into each other in a row, and the far one has a broken window low enough to
 	climb out of, so there is always a second way down.
 
+	Houses (layout House, the town plan's walk-in houses: Logic/LayoutGen opens a few of a street's
+	houses) are two storeys: the stair climbs from the front against one side wall to a landing at the
+	back, the front room and the kitchen behind it on the ground floor, two bedrooms over them, and a low
+	broken window in the front bedroom for the second way down. A hut (Row) is one storey. They hold
+	less than the stop's own buildings, and they are not counted in the stop's size.
+
 	Placement patterns (Logic/BuildingGen)
 	  wall    against a wall: far (opposite the door), near, sides, long or any
 	  grid    rows across the floor, facing the far wall (desks, pews, beds)
@@ -57,6 +63,7 @@ export type Upper = {
 	rooms: { string }, -- in order, west to east, after the stairwell
 	height: number, -- the upper storey's ceiling height
 	tiles: number, -- the floor area in tiles, for the stop's size (Logic/DifficultyModel)
+	full: boolean?, -- set by Logic/BuildingGen for a House: the upper storey covers the whole footprint
 }
 
 export type Building = {
@@ -78,6 +85,7 @@ export type Building = {
 	upper: Upper?,
 	dateStone: string?, -- carved over the name board (a board school's founding year)
 	bellcote: boolean?, -- a bell in a little open turret on the ridge (pitched roofs)
+	pitch: number?, -- a pitched roof's rise over its half span (default the low station pitch)
 }
 
 export type Furniture = { w: number, d: number, name: string }
@@ -618,6 +626,38 @@ local Rooms: { [string]: Room } = {
 		lamp = 0.5,
 		sleeper = 0,
 	},
+	-- A walk-in house's rooms: the everyday things of a home, little worth taking
+	FrontRoom = {
+		label = "Front Room",
+		place = {
+			{ pattern = "wall", item = "Stove", wall = "far", count = 1 },
+			{ pattern = "wall", item = "Bookshelf", wall = "any", count = 1, container = "Crate" },
+			{ pattern = "center", item = "Table" },
+		},
+		lamp = 0.35,
+		sleeper = 0.2,
+		rug = { 92, 58, 46 },
+	},
+	BackKitchen = {
+		label = "Kitchen",
+		place = {
+			{ pattern = "wall", item = "Range", wall = "far", count = 1 },
+			{ pattern = "wall", item = "Pantry", wall = "sides", count = 1, container = "Crate" },
+			{ pattern = "center", item = "Table" },
+		},
+		lamp = 0.3,
+		sleeper = 0.3,
+	},
+	BackBedroom = {
+		label = "Back Bedroom",
+		place = {
+			{ pattern = "wall", item = "Bed", wall = "far", count = 1 },
+			{ pattern = "corner", item = "Trunk", container = "Crate" },
+		},
+		lamp = 0.2,
+		sleeper = 0.35,
+		rug = { 70, 74, 92 },
+	},
 	Parlour = {
 		label = "Parlour",
 		place = {
@@ -926,6 +966,114 @@ local Defs: { [string]: Building } = {
 		front = "Parlour",
 		rooms = { "Kitchen", "Bedroom", "Parlour", "Kitchen" },
 	},
+	-- The town plan's walk-in houses (Logic/LayoutGen opens them among a street's houses, by its style)
+	BrickHouse = {
+		name = "House",
+		size = { 2, 2 },
+		layout = "House",
+		height = 10,
+		wall = { 122, 74, 58 },
+		trim = { 196, 188, 170 },
+		roof = { 56, 58, 64 },
+		floor = { 104, 78, 56 },
+		wallMaterial = "Brick",
+		floorMaterial = "WoodPlanks",
+		roofMaterial = "Slate",
+		roofStyle = "Pitched",
+		pitch = 0.6,
+		front = "FrontRoom",
+		rooms = { "BackKitchen" },
+		upper = { rooms = { "Bedroom", "BackBedroom" }, height = 9, tiles = 4 },
+	},
+	ShopHouse = {
+		name = "Shop",
+		size = { 2, 2 },
+		layout = "House",
+		height = 10,
+		wall = { 160, 146, 124 },
+		trim = { 70, 46, 36 },
+		roof = { 56, 58, 64 },
+		floor = { 98, 74, 54 },
+		wallMaterial = "Brick",
+		floorMaterial = "WoodPlanks",
+		roofMaterial = "Slate",
+		roofStyle = "Pitched",
+		pitch = 0.6,
+		front = "Shop",
+		rooms = { "BackKitchen" },
+		upper = { rooms = { "Bedroom", "BackBedroom" }, height = 9, tiles = 4 },
+	},
+	CottageHouse = {
+		name = "Cottage",
+		size = { 2, 2 },
+		layout = "House",
+		height = 10,
+		wall = { 192, 186, 172 },
+		trim = { 84, 66, 50 },
+		roof = { 56, 58, 64 },
+		floor = { 110, 84, 60 },
+		wallMaterial = "Plaster",
+		floorMaterial = "WoodPlanks",
+		roofMaterial = "Slate",
+		roofStyle = "Pitched",
+		pitch = 1.0,
+		front = "FrontRoom",
+		rooms = { "BackKitchen" },
+		upper = { rooms = { "Bedroom", "BackBedroom" }, height = 9, tiles = 4 },
+	},
+	StoneHouse = {
+		name = "House",
+		size = { 2, 2 },
+		layout = "House",
+		height = 10,
+		wall = { 118, 114, 106 },
+		trim = { 150, 142, 128 },
+		roof = { 78, 76, 72 },
+		floor = { 100, 80, 62 },
+		wallMaterial = "Slate",
+		floorMaterial = "WoodPlanks",
+		roofMaterial = "Slate",
+		roofStyle = "Pitched",
+		pitch = 0.55,
+		front = "FrontRoom",
+		rooms = { "BackKitchen" },
+		upper = { rooms = { "Bedroom", "BackBedroom" }, height = 9, tiles = 4 },
+	},
+	VillaHouse = {
+		name = "Villa",
+		size = { 2, 2 },
+		layout = "House",
+		height = 10,
+		wall = { 186, 180, 166 },
+		trim = { 214, 208, 194 },
+		roof = { 56, 58, 64 },
+		floor = { 112, 82, 58 },
+		wallMaterial = "Plaster",
+		floorMaterial = "WoodPlanks",
+		roofMaterial = "Slate",
+		roofStyle = "Pitched",
+		pitch = 0.7,
+		front = "Parlour",
+		rooms = { "BackKitchen" },
+		upper = { rooms = { "Bedroom", "BackBedroom" }, height = 10, tiles = 4 },
+	},
+	HutHouse = {
+		name = "Hut",
+		size = { 2, 2 },
+		layout = "Row",
+		height = 10,
+		wall = { 92, 94, 90 },
+		trim = { 70, 60, 50 },
+		roof = { 92, 94, 90 },
+		floor = { 96, 78, 60 },
+		wallMaterial = "CorrodedMetal",
+		floorMaterial = "WoodPlanks",
+		roofMaterial = "CorrodedMetal",
+		roofStyle = "Pitched",
+		pitch = 0.45,
+		front = "FrontRoom",
+		rooms = { "BackBedroom", "BackKitchen" },
+	},
 	SignalCabin = {
 		name = "Signal Cabin",
 		size = { 4, 4 },
@@ -1188,6 +1336,30 @@ local Buildings = {
 	StairwellWidth = 24, -- along the back row; the ramp runs its length against the back wall
 	EscapeSill = 1.4, -- the upper floor's way out: a broken window this low
 	EscapeTop = 8.6,
+	-- A walk-in house (layout House): the stair against its west wall, from a landing at its foot by the
+	-- front wall to one at its head by the back wall, every step no higher than StairRise
+	House = {
+		StairWidth = 5,
+		FootLanding = 3,
+		HeadLanding = 5,
+		DoorWidth = 4.6,
+		Reveal = 0.6, -- wall kept between a door or window and the corner
+		Jamb = 0.1, -- wall kept each side of the narrow door at the flight's foot
+		ShopWindow = 7,
+	},
+	RowBackDoor = 12, -- a Row building's middle room has its own back door only past this half width
+	StairRise = 0.8, -- the highest step in any flight (a crew member or a Hollow walks up it)
+	-- the street style a walk-in house is built in (Config/StationPlans shells, Builders/TownKit styles)
+	HouseFor = {
+		Brick = "BrickHouse",
+		Shop = "ShopHouse",
+		Timber = "BrickHouse",
+		Cottage = "CottageHouse",
+		Stone = "StoneHouse",
+		Villa = "VillaHouse",
+		Pavilion = "VillaHouse",
+		Hut = "HutHouse",
+	} :: { [string]: string },
 	MoonLights = 2, -- at most this many dead rooms per building lit through a broken window
 	BackLoot = { ToolChest = true, Vault = true } :: { [string]: boolean }, -- what makes a back room worth the trip
 	ForceCost = 1, -- parts to force a locked door
