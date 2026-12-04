@@ -8,6 +8,12 @@
 	gets its slab, the stairwell ramp, a lean-to roof over the front and a pitched roof
 	over the upper storey; moonlight comes in through some of the broken windows.
 
+	On a stop laid out by its town plan (opts.remade) the building is remade: a real flight of
+	steps with its string, handrail and newels instead of the ramp, the rooms finished inside
+	(Builders/InteriorFinish, the same on every graphics setting) and glass a Hollow sees through
+	(boards still hide). A House (Config/Buildings) has its upper storey over the whole footprint
+	under one pitched roof.
+
 	The frame is the building's origin on the floor; local -Z faces the platform.
 	Returns a handle BuildingService uses at run time: the lamps, the glass and the locked
 	doors.
@@ -22,6 +28,7 @@ local Kit = require(Shared.Visual.Kit)
 local BuildingGen = require(Shared.Logic.BuildingGen)
 
 local FurnitureKit = require(script.Parent.FurnitureKit)
+local InteriorFinish = require(script.Parent.InteriorFinish)
 local Lettering = require(script.Parent.Lettering)
 local SignArt = require(script.Parent.SignArt)
 
@@ -32,6 +39,7 @@ export type Handle = {
 	glass: { BasePart },
 	locks: { Lock },
 }
+export type Options = { remade: boolean? }
 
 local BuildingBuilder = {}
 
@@ -43,6 +51,20 @@ local PLASTER = rgb(190, 180, 160)
 local CEILING = rgb(150, 142, 128)
 local GLASS = rgb(140, 160, 170)
 local MOON = rgb(150, 172, 215)
+local LOW_PITCH = 0.45 -- the station roofs' rise over half span, unless the building gives its own
+local MAX_RISE = 12
+-- a remade flight (opts.remade)
+local STRING = 0.3 -- the closed string's thickness, on the open side
+local STRING_OVER = 0.25 -- its top edge over the nosings
+local RAIL_HEIGHT = 3 -- the handrail over the nosings
+local RAIL = 0.35
+local BALUSTER = 0.18
+local NEWEL = 0.7
+local NEWEL_OVER = 0.6 -- a newel stands this far over the rail
+local BALUSTER_EVERY = 2 -- steps between balusters
+local CLEAR = 0.05 -- faces kept apart so none lies flush with another
+local WALL_RAIL = 0.3 -- a boxed flight's handrail off its wall
+local NEWEL_WOOD = rgb(70, 46, 32)
 
 local function material(name: string): Enum.Material
 	local ok, value = pcall(function()
@@ -57,8 +79,10 @@ function BuildingBuilder.build(
 	parent: Model,
 	frame: CFrame,
 	accent: Color3,
-	seed: number
+	seed: number,
+	opts: Options?
 ): Handle
+	local remade = opts ~= nil and opts.remade == true
 	local def = Buildings.Defs[plan.kind]
 	local rng = Random.new(seed % 2147483647)
 	local wallColor = Kit.rgb(def.wall)
@@ -107,7 +131,22 @@ function BuildingBuilder.build(
 	local upper = plan.upper
 	-- the pitched roof spans [z0, z1] from its eaves at `top`
 	local top, z0, z1 = H + 1, -oz, oz
-	if upper then
+	if upper and upper.full then
+		-- a house: the upper floor over the rooms and the landing (the flight's void open), one
+		-- ceiling over the whole storey and the roof over it all
+		local slabs: { BuildingGen.Rect } = upper.slabs or { upper.slab }
+		for i, slab in slabs do
+			local floor = block(
+				Vector3.new(slab.x1 - slab.x0, 1, slab.z1 - slab.z0),
+				at((slab.x0 + slab.x1) / 2, H + 0.5, (slab.z0 + slab.z1) / 2),
+				Kit.rgb(def.floor),
+				material(def.floorMaterial)
+			)
+			floor.Name = if i == 1 then "UpperFloor" else "Landing"
+		end
+		block(Vector3.new(2 * ox + 1, 1, 2 * oz + 1), at(0, upper.top + 0.5, 0), CEILING, M.Plaster)
+		top = upper.top + 1
+	elseif upper then
 		-- the ground floor's ceiling over the front, the upper floor's slab over the back
 		local edge = upper.south + Buildings.Wall / 2
 		block(
@@ -148,7 +187,7 @@ function BuildingBuilder.build(
 	if def.roofStyle == "Pitched" then
 		local half = (z1 - z0) / 2
 		local ridge = (z0 + z1) / 2
-		local rise = math.min(12, half * 0.45)
+		local rise = math.min(MAX_RISE, half * (def.pitch or LOW_PITCH))
 		local depth = half + 1.2
 		Kit.wedge(
 			parent,
@@ -417,8 +456,10 @@ function BuildingBuilder.build(
 				false
 			)
 			pane.Transparency = 0.55
+			-- remade: a Hollow outside sees whoever stands behind the glass (and a Stoker reaches in)
+			pane.CanQuery = not remade
 			table.insert(glass, pane)
-			detail(
+			local mullion = detail(
 				block(
 					Vector3.new(0.15, head - sill, 0.25),
 					base * CFrame.new(0, (sill + head) / 2, 0),
@@ -426,8 +467,9 @@ function BuildingBuilder.build(
 					M.Wood,
 					false
 				)
-			).Name =
-				"Mullion"
+			)
+			mullion.Name = "Mullion"
+			mullion.CanQuery = not remade
 		elseif window.glass == "Boarded" then
 			for i = 0, 2 do
 				block(
@@ -503,8 +545,105 @@ function BuildingBuilder.build(
 		table.insert(lamps, { light = light, bulb = bulb, works = lamp.works })
 	end
 
+	-- remade: a real flight of steps, each solid to the floor (nothing to get caught under), no step
+	-- higher than Buildings.StairRise; a closed string up its open side under a handrail on balusters,
+	-- a newel at the foot and the head ----------------------------------------------------------
+	for _, stair in (if remade then plan.stairs else {}) :: { BuildingGen.Stair } do
+		local alongZ = stair.axis == "Z"
+		local a0, a1 = if alongZ then stair.z0 else stair.x0, if alongZ then stair.z1 else stair.x1
+		local c0, c1 = if alongZ then stair.x0 else stair.z0, if alongZ then stair.x1 else stair.z1
+		local open = stair.open or -1
+		local run, width = a1 - a0, c1 - c0
+		local n = math.ceil(stair.rise / Buildings.StairRise)
+		local r, t = stair.rise / n, run / n
+		local mid = (c0 + c1) / 2
+		local function point(along: number, cross: number, y: number): CFrame
+			return if alongZ then at(cross, y, along) else at(along, y, cross)
+		end
+		local function size(along: number, cross: number, y: number): Vector3
+			return if alongZ then Vector3.new(cross, y, along) else Vector3.new(along, y, cross)
+		end
+		local floorColor, floorMaterial = Kit.rgb(def.floor), material(def.floorMaterial)
+		local flight = Kit.model("Stairs", parent)
+		for k = 1, n do
+			Kit.block(
+				flight,
+				size(t, width, k * r),
+				point(a0 + (k - 0.5) * t, mid, k * r / 2),
+				Kit.shade(floorColor, 0.95 + 0.05 * (k % 2)),
+				{ material = floorMaterial, collide = true }
+			)
+		end
+		if alongZ then
+			-- a house's flight is boxed in between its walls: a handrail on the wall side, nothing more
+			local side = if open > 0 then c0 + WALL_RAIL else c1 - WALL_RAIL
+			local f0 = point(a0 + NEWEL, side, r + RAIL_HEIGHT + NEWEL / run * stair.rise).Position
+			local f1 = point(a1 - NEWEL, side, r + RAIL_HEIGHT + (run - NEWEL) / run * stair.rise).Position
+			Kit.block(flight, Vector3.new(RAIL, RAIL, (f1 - f0).Magnitude), Kit.between(f0, f1), NEWEL_WOOD, {
+				material = M.Wood,
+				collide = false,
+			})
+			for _, part in flight:GetChildren() do
+				part.Parent = parent
+			end
+			flight:Destroy()
+			continue
+		end
+		-- the closed string: a wedge along the flight over a strip at its foot
+		local edge = (if open > 0 then c1 else c0) + open * STRING / 2
+		local lift = r + STRING_OVER
+		local turn = if alongZ then CFrame.identity else Kit.angles(0, 90, 0)
+		Kit.block(flight, size(run, STRING, lift), point((a0 + a1) / 2, edge, lift / 2), trim, {
+			material = M.Wood,
+			collide = false,
+		})
+		Kit.wedge(
+			flight,
+			Vector3.new(STRING, stair.rise, run),
+			point((a0 + a1) / 2, edge, lift + stair.rise / 2) * turn,
+			trim,
+			{ material = M.Wood, collide = false }
+		)
+		-- the handrail from newel to newel, balusters on the string between
+		local railFoot, railHead = lift + RAIL_HEIGHT, lift + stair.rise + RAIL_HEIGHT
+		local function railY(along: number): number
+			return railFoot + (along - a0) / run * stair.rise
+		end
+		local footAt, headAt = a0 + NEWEL / 2 + CLEAR, a1 - NEWEL / 2 - CLEAR
+		local p0 = point(footAt, edge, railY(footAt)).Position
+		local p1 = point(headAt, edge, railY(headAt)).Position
+		Kit.block(flight, Vector3.new(RAIL, RAIL, (p1 - p0).Magnitude), Kit.between(p0, p1), NEWEL_WOOD, {
+			material = M.Wood,
+			collide = false,
+		})
+		for k = BALUSTER_EVERY, n - 1, BALUSTER_EVERY do
+			local along = a0 + (k - 0.5) * t
+			local foot = lift + (along - a0) / run * stair.rise
+			local h = railY(along) - foot
+			Kit.block(flight, Vector3.new(BALUSTER, h, BALUSTER), point(along, edge, foot + h / 2), trim, {
+				material = M.Wood,
+				collide = false,
+			})
+		end
+		for i, along in { footAt, headAt } do
+			local h = (if i == 1 then railFoot else railHead) + NEWEL_OVER
+			local y0 = if i == 1 then 0 else stair.rise - r -- the head newel let into the top step
+			Kit.block(
+				flight,
+				Vector3.new(NEWEL, h - y0, NEWEL),
+				point(along, edge + open * CLEAR, (y0 + h) / 2),
+				NEWEL_WOOD,
+				{ material = M.Wood, collide = false }
+			)
+		end
+		for _, part in flight:GetChildren() do
+			part.Parent = parent
+		end
+		flight:Destroy()
+	end
+
 	-- the stairwell's ramp: one solid wedge, nothing to get caught under ------------------------
-	for _, stair in plan.stairs do
+	for _, stair in (if remade then {} else plan.stairs) :: { BuildingGen.Stair } do
 		Kit.wedge(
 			parent,
 			Vector3.new(stair.z1 - stair.z0, stair.rise, stair.x1 - stair.x0),
@@ -546,6 +685,10 @@ function BuildingBuilder.build(
 				accent = accent,
 			})
 		end
+	end
+
+	if remade then
+		InteriorFinish.build(plan, parent, frame)
 	end
 
 	return { lamps = lamps, glass = glass, locks = locks }

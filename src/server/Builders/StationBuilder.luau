@@ -468,8 +468,16 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 		local piece = Kit.model(building.kind, model)
 		-- the plan's front (its -z wall) turned to face building.rot (Tuning.StationRemake.Parts Facing)
 		local frame = L(building.x, 0, building.z) * Kit.angles(0, building.rot, 0)
-		buildings[building.id] =
-			BuildingBuilder.build(building.plan, piece, frame, palette.accent, plan.seed + building.id * 7919)
+		-- a stop laid out by its town plan has its buildings remade: real stairs, finished rooms, glass a
+		-- Hollow sees through (Builders/BuildingBuilder)
+		buildings[building.id] = BuildingBuilder.build(
+			building.plan,
+			piece,
+			frame,
+			palette.accent,
+			plan.seed + building.id * 7919,
+			{ remade = plan.town ~= nil }
+		)
 		if plan.town then
 			-- the town plan tells the place by its layout: no name board over the door, no date stone
 			for _, d in piece:GetDescendants() do
