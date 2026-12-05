@@ -349,6 +349,10 @@ return table.freeze({
 	ById = table.freeze(ById),
 	Defaults = table.freeze(Defaults),
 	Categories = table.freeze({ "Lantern", "Headwear", "Livery", "Uniform" }),
+	-- Headwear and Uniform are off the shelf for now (owner, 12-04): no tab, not sold, not worn.
+	-- Saves keep what players own, so the sections can come back by emptying this table.
+	Hidden = table.freeze({ Headwear = true, Uniform = true } :: { [string]: boolean }),
+	ShownCategories = table.freeze({ "Lantern", "Livery" }),
 	OriginOrder = table.freeze({ Issued = 1, Bought = 2, Earned = 3, Founder = 4 }),
 	DailySpecialCount = 3,
 	DailySpecialDiscount = 0.2,

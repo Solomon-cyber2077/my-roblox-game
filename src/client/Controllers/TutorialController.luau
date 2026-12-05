@@ -34,6 +34,7 @@ local Theme = require(script.Parent.Parent.UI.Theme)
 local Ui = require(script.Parent.Parent.UI.Ui)
 
 local T = Difficulty.Tutorial
+local LastLightAnchor = Tuning.LeakArrows.CabAnchor -- the Last Light's leak (TrainBuilder breachAnchor "CAB")
 
 local TutorialController = {}
 
@@ -161,6 +162,14 @@ local function happening(when: string, run: any): boolean
 	elseif when == "Leak" then
 		local train = Registry.StateController.Get({ "train" })
 		return train ~= nil and next(train.breaches or {}) ~= nil
+	elseif when == "LastLightLeak" then
+		local train = Registry.StateController.Get({ "train" })
+		for _, breach in (train and train.breaches) or {} do
+			if type(breach) == "table" and breach.anchor == LastLightAnchor then
+				return true
+			end
+		end
+		return false
 	elseif when == "Exhausted" then
 		return Registry.MovementController.IsExhausted()
 	elseif when == "Junction" then
@@ -203,7 +212,8 @@ local function step(dt: number)
 	end
 	local run = Registry.StateController.Get({ "run" }) or {}
 	local tier = run.tutorial or 0
-	if not Session.isRunActive() or not Session.isMember() or tier < 1 then
+	local anyRunOnly = tier < 1 -- past the tutorial runs, only the anyRun prompts still wait their first time
+	if not Session.isRunActive() or not Session.isMember() then
 		queue = {}
 		showing = nil
 		Struggle.coach("")
@@ -232,7 +242,7 @@ local function step(dt: number)
 	Struggle.coach(if grabbed then textOf("SkillCheck") else "")
 	for _, prompt in T.Prompts do
 		if
-			prompt.tier <= tier
+			(if anyRunOnly then prompt.anyRun == true else prompt.tier <= tier)
 			and not prompt.inline
 			and not seen[prompt.id]
 			and not hintSeen(prompt.id)

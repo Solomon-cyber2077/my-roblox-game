@@ -497,7 +497,7 @@ function BuildingGen.generate(kind: string, seed: number): Plan
 		local kitchen = room(nextKind(), { x0 = rx, z0 = wz + P / 2, x1 = ix, z1 = iz }, "S")
 		door(kitchen, "S", (rx + ix) / 2, dw, frontRoom)
 		door(kitchen, "N", ix - dw / 2 - Hs.Reveal, dw, nil)
-		door(kitchen, "W", (sz1 + iz) / 2, dw, stairwell)
+		door(kitchen, "W", (sz1 + iz) / 2, Hs.HeadLanding - 2 * Hs.Jamb, stairwell)
 		-- a window apiece beside the doors: the street window (a shop's is wide) and the yard window
 		local function pane(fixed: number, at: number, w: number, outward: number, r: Room)
 			if cut("X", fixed, at, w, r.y + B.WindowSill, r.y + B.WindowTop) then
@@ -536,7 +536,7 @@ function BuildingGen.generate(kind: string, seed: number): Plan
 		)
 		local front = room(upper.rooms[1], { x0 = ux, z0 = -iz, x1 = ix, z1 = wz - P / 2 }, "N", Y, top)
 		-- off the landing at the head of the flight, and through to the front
-		door(back, "W", (sz1 + iz) / 2, dw, stairwell)
+		door(back, "W", (sz1 + iz) / 2, Hs.HeadLanding - 2 * Hs.Jamb, stairwell)
 		door(front, "N", (ux + ix) / 2, dw, back)
 		-- the second way down: a broken window low in the front bedroom's front wall
 		local exx = (ux + ix) / 2

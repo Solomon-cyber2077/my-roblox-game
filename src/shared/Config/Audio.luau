@@ -41,7 +41,7 @@ export type Cue = {
 }
 
 local Cues: { [string]: Cue } = {
-	Whistle = { id = 9119628070, start = 0.23, volume = 9.94, maxSeconds = 4 },
+	Whistle = { id = 9119628070, start = 0.23, volume = 6.96, maxSeconds = 4 }, -- 30% under 9.94 (owner, 12-04)
 	-- the co-op ping: two soft knocks from the pinger ("Window Knocks 5", light and short)
 	Ping = {
 		id = 9120758253,
@@ -195,7 +195,7 @@ local Cues: { [string]: Cue } = {
 	WarnWhistleLong = {
 		id = 9119628070,
 		start = 0.23,
-		volume = 10,
+		volume = 7, -- 30% under 10, with the train whistle (owner, 12-04)
 		maxSeconds = 6,
 		pitch = 0.9,
 		spatial = true,

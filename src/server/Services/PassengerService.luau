@@ -192,6 +192,19 @@ local function sittingCount(): number
 	return n
 end
 
+-- Seated, a skirt swaps for its drape over the lap (Builders/PassengerFigure seatedDrape).
+local function drapeSeated(p: Person, seated: boolean)
+	for _, part in p.rig:GetDescendants() do
+		if part:IsA("BasePart") then
+			if part:GetAttribute("StandingSkirt") then
+				part.Transparency = if seated then 1 else 0
+			elseif part:GetAttribute("SeatedSkirt") then
+				part.Transparency = if seated then 0 else 1
+			end
+		end
+	end
+end
+
 -- A free bench seat with nobody else of ours on its bench.
 local function freeSeat(): Seat?
 	local open: { Seat } = {}
@@ -256,11 +269,13 @@ local function sit(p: Person)
 		return
 	end
 	seat:Sit(p.humanoid)
+	drapeSeated(p, true)
 	p.satAt = os.clock()
 	p.sitFor = p.rng:range(W.sit[1], W.sit[2])
 end
 
 local function stand(p: Person)
+	drapeSeated(p, false)
 	p.humanoid.Sit = false
 	p.humanoid.Jump = true
 	p.seat = nil
@@ -385,6 +400,11 @@ function PassengerService.Start()
 				continue
 			end
 			rig:SetAttribute("PerformanceKeep", i <= HALL.performance)
+			for _, part in rig:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.CollisionGroup = "Passengers"
+				end
+			end
 			local person: Person = {
 				def = def,
 				rig = rig,

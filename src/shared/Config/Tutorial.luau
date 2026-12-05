@@ -37,14 +37,23 @@ export type PostGrab = { immunity: number, stagger: boolean }
 	  Grabbed     a Hollow seizes you
 	  Cruise      the train is running between stops
 	  Leak        a steam leak opens aboard
+	  LastLightLeak  a steam leak opens in the Last Light car
 	  Junction    the vote for the next stop opens
 	  Full        your backpack is full
 	  (Exhausted, the old stamina prompt's moment, was cut: the bar and the panting say it)
 ]]
 -- touch: the wording on a phone or tablet (the keys in `text` mean nothing there)
+-- anyRun: also shown outside the tutorial runs, the first time it happens (still once ever)
 -- inline: drawn on its own screen from tier 1 up to `tier`, because the HUD slot is out of sight at that moment
-export type Prompt =
-	{ id: string, tier: number, when: string, text: string, touch: string?, inline: boolean? }
+export type Prompt = {
+	id: string,
+	tier: number,
+	when: string,
+	text: string,
+	touch: string?,
+	inline: boolean?,
+	anyRun: boolean?,
+}
 
 export type Tier = {
 	stop1Cap: number?,
@@ -201,7 +210,7 @@ return table.freeze({
 			id = "Edge",
 			tier = 1,
 			when = "NearEdge",
-			text = "The far edge drops into a sinkhole. Keep back from it.",
+			text = "The far edge drops into a sinkhole, and the mist there hurts. Keep back from it.",
 		},
 		{
 			id = "Face",
@@ -236,6 +245,13 @@ return table.freeze({
 			tier = 3,
 			when = "Leak",
 			text = "A steam leak! Patch it with a part before it drains the hull.",
+		},
+		{
+			id = "LastLightLeak",
+			tier = 1,
+			when = "LastLightLeak",
+			text = "The Last Light is leaking! Fix it at the Workshop's workbench with parts.",
+			anyRun = true,
 		},
 		{
 			id = "Voting",

@@ -46,7 +46,7 @@ end
 function Catalog.dailySpecials(day: number): { string }
 	local pool: { string } = {}
 	for _, def in Cosmetics.List do
-		if def.brass and not def.default then
+		if def.brass and not def.default and not Cosmetics.Hidden[def.category] then
 			table.insert(pool, def.id)
 		end
 	end

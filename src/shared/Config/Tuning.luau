@@ -190,6 +190,7 @@ local Tuning = {
 		DeathShutSeconds = 1.2,
 		DeathHoldSeconds = 3.6,
 		DeathOpenSeconds = 1.4,
+		WoundMarks = false, -- bite marks on the body: off, they read badly on blocky bodies (owner, 12-04)
 		WoundsPerLimb = 3, -- marks a limb can carry before new ones replace the oldest
 		SeverImpulse = 18, -- studs/s a severed limb is thrown at
 	},

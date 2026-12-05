@@ -21,6 +21,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Audio = require(ReplicatedStorage.Shared.Config.Audio)
 local Kit = require(ReplicatedStorage.Shared.Visual.Kit)
+local GasFlame = require(ReplicatedStorage.Shared.Visual.GasFlame)
 local LobbyTiles = require(ReplicatedStorage.Shared.Logic.LobbyTiles)
 local TileLooks = require(ReplicatedStorage.Shared.Config.LobbyTiles)
 local InteriorLight = require(ReplicatedStorage.Shared.Config.InteriorLight)
@@ -107,6 +108,37 @@ local function fixtureLight(part: Instance, f: InteriorLight.Fixture, shadows: b
 		f.range,
 		if shadows ~= nil then shadows else f.shadows
 	)
+end
+-- Smoked glass round a gas flame (Visual/GasFlame), as the station's yard lamps and hanging lanterns
+-- since the 12-04 phone run: the hall's bare glowing globes and blocks read as out of date beside
+-- them (owner, 12-04: "the lamps and lights aren't up to date"). Returns the glass, which carries
+-- the light.
+local function gasGlass(
+	parent: Instance,
+	size: Vector3,
+	at: CFrame,
+	color: Color3,
+	flameHeight: number,
+	round: boolean?
+): BasePart
+	local glass = Kit.block(
+		parent,
+		size,
+		at,
+		Color3.fromRGB(150, 170, 168):Lerp(color, 0.3),
+		{ material = Enum.Material.Glass, transparency = 0.45, collide = false, shadow = false }
+	)
+	if round then
+		(glass :: Part).Shape = Enum.PartType.Ball
+	end
+	glass.Name = "HangingLantern"
+	GasFlame.build(glass, at * CFrame.new(0, -size.Y * 0.32, 0), flameHeight, color, {
+		halo = size * 0.62,
+		haloAt = at,
+		round = round,
+		glass = glass,
+	})
+	return glass
 end
 local function label(part: BasePart, face: Enum.NormalId, text: string, color: Color3, canvas: Vector2?)
 	local gui = Instance.new("SurfaceGui")
@@ -594,17 +626,8 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 			Enum.Material.Limestone
 		)
 	end
-	-- Mahogany pilasters on the upper wall; the cream plaster panels and their crest came out with the posters.
-	for _, side in { -1, 1 } do
-		for _, x in { 37, 53, 78 } do
-			decor(
-				Vector3.new(0.65, 8, 0.35),
-				at(side * x, 16.2, BACK_Z - 0.2),
-				C.SHELL_MAHOGANY_DARK,
-				Enum.Material.Wood
-			)
-		end
-	end
+	-- The mahogany pilasters that framed the posters came out after them: left on the bare brick they read
+	-- as leftovers (owner, 12-04).
 	-- the far wall across the road, its windows showing the night outside
 	local farHeight = WALL_TOP + 12
 	wallBlock(
@@ -795,12 +818,13 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 				C.brass,
 				{ material = Enum.Material.Metal, collide = false }
 			)
-			local globe = Kit.neon(
+			local globe = gasGlass(
 				model,
 				Vector3.new(1.4, 1.4, 1.4),
 				at(x, 18.4, pendantZ),
 				Color3.fromRGB(236, 150, 72),
-				Enum.PartType.Ball
+				0.5,
+				true
 			)
 			fixtureLight(globe, IL.Hall.Overhead, false)
 		end
@@ -1496,12 +1520,15 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 			end
 		end
 	end
-	armchair(wx - 3, wz - 5, 90, 3)
-	armchair(wx - 3, wz + 5, 90, 3)
-	armchair(wx + 4, wz, 90, 7)
-	for _, dz in { -5, 5 } do
-		seatAt(at(wx - 3, 0, wz + dz) * Kit.angles(0, 90, 0) * CFrame.new(0, 1.75, -0.1), 2.2, "Armchair")
+	-- the two armchairs turned in toward the stove from either side, so the settee looks between them at
+	-- the fire rather than at their backs (owner, 12-04: "the couch is in an awkward position")
+	for _, dz in { -5.5, 5.5 } do
+		local cx, cz = wx - 3.5, wz + dz
+		local yaw = math.deg(math.atan2(cx - (wx - 10), cz - wz)) -- the chair's front (-Z) toward the stove
+		armchair(cx, cz, yaw, 3)
+		seatAt(at(cx, 0, cz) * Kit.angles(0, yaw, 0) * CFrame.new(0, 1.75, -0.1), 2.2, "Armchair")
 	end
+	armchair(wx + 4, wz, 90, 7)
 	for _, sx in { -1.6, 1.6 } do
 		seatAt(at(wx + 4, 0, wz) * Kit.angles(0, 90, 0) * CFrame.new(sx, 1.75, -0.1), 3, "Settee")
 	end
@@ -1991,8 +2018,7 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 					{ material = Enum.Material.Metal, collide = false }
 				)
 				local lantern =
-					Kit.neon(model, Vector3.new(1, 1.4, 1), tip * CFrame.new(0, 11.95, 0), C.flame)
-				lantern.Transparency = 0.15
+					gasGlass(model, Vector3.new(1, 1.4, 1), tip * CFrame.new(0, 11.95, 0), C.flame, 0.5)
 				Kit.block(
 					model,
 					Vector3.new(1.5, 0.3, 1.5),
@@ -2038,8 +2064,7 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 			material = Enum.Material.Metal,
 			collide = false,
 		})
-		local glass = Kit.neon(model, Vector3.new(1, 1.5, 1), foot * CFrame.new(0, 11.88, 0), C.flame)
-		glass.Transparency = 0.15
+		local glass = gasGlass(model, Vector3.new(1, 1.5, 1), foot * CFrame.new(0, 11.88, 0), C.flame, 0.55)
 		for _, cx in { -0.5, 0.5 } do
 			for _, cz in { -0.5, 0.5 } do
 				Kit.block(model, Vector3.new(0.1, 1.5, 0.1), foot * CFrame.new(cx, 11.88, cz), C.iron, {

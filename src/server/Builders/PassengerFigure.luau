@@ -91,6 +91,59 @@ local function keepOverSheets(limb: string, prop: boolean, propReplaced: boolean
 	return prop and not propReplaced
 end
 
+-- A long skirt hangs from the hips, so on a bench it stood straight down through the seat while the
+-- legs went forward (owner, 12-04). Seated, the standing skirt hides (StandingSkirt) and this drape
+-- shows (SeatedSkirt): a lap over both thighs and a fall from the knees, each welded to a leg so they
+-- follow the sitting pose. Hidden until PassengerService seats the person.
+local function seatedDrape(rig: Model, look: any)
+	local upper = rig:FindFirstChild("LeftUpperLeg") :: BasePart?
+	local lower = rig:FindFirstChild("LeftLowerLeg") :: BasePart?
+	local otherUpper = rig:FindFirstChild("RightUpperLeg") :: BasePart?
+	if not upper or not lower or not otherUpper then
+		return
+	end
+	-- half the gap between the legs, so the drape is centred between them
+	local half = upper.CFrame:PointToObjectSpace(otherUpper.Position).X / 2
+	local cloth = rgb(look.lower)
+	local function drape(name: string, leg: BasePart, size: Vector3, offset: CFrame)
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Size = size
+		part.Color = cloth
+		part.Material = Enum.Material.Fabric
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+		part.CFrame = leg.CFrame * offset
+		part.Transparency = 1
+		part.Anchored = false
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Massless = true
+		part.CastShadow = false
+		part:SetAttribute("SeatedSkirt", true)
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = leg
+		weld.Part1 = part
+		weld.Parent = part
+		part.Parent = rig
+	end
+	local width = math.abs(half) * 2 + upper.Size.X + 0.3
+	drape(
+		"SkirtLap",
+		upper,
+		Vector3.new(width, upper.Size.Y + 0.3, upper.Size.Z + 0.4),
+		CFrame.new(half, 0.1, 0)
+	)
+	-- the fall reaches past the shin to the top of the boot
+	drape(
+		"SkirtFall",
+		lower,
+		Vector3.new(width + 0.06, lower.Size.Y + 0.1, lower.Size.Z + 0.3),
+		CFrame.new(half, -0.05, -0.05)
+	)
+end
+
 -- Welds each wear piece to its limb; a piece whose mesh does not load is left off.
 local function addPieces(rig: Model, wear: Passengers.Wear)
 	local ok, service = pcall(game.GetService, game, "AssetService")
@@ -113,6 +166,9 @@ local function addPieces(rig: Model, wear: Passengers.Wear)
 			end
 			local part = mesh :: MeshPart
 			part.Name = piece.name
+			if piece.name == "Skirt" then
+				part:SetAttribute("StandingSkirt", true)
+			end
 			part.TextureID = `rbxassetid://{piece.texture}`
 			part.Color = Color3.new(1, 1, 1)
 			part.Anchored = false
@@ -234,6 +290,9 @@ function PassengerFigure.build(person: Passengers.Person, cframe: CFrame, parent
 		if wear and wear.head and limb.Name == "Head" then
 			continue -- the sculpted hair, whiskers and hat take the kit's head pieces' place
 		end
+		if skirt and label == "Torso" and cframe:PointToObjectSpace(piece.Position).Y < 1.9 then
+			piece:SetAttribute("StandingSkirt", true) -- swapped for the seated drape on a bench
+		end
 		piece.Anchored = false
 		piece.CanCollide = false
 		piece.CanQuery = false
@@ -273,6 +332,9 @@ function PassengerFigure.build(person: Passengers.Person, cframe: CFrame, parent
 		end
 	end
 
+	if skirt then
+		seatedDrape(rig, person.look)
+	end
 	rig:SetAttribute("Procedural", true)
 	rig:SetAttribute("Passenger", person.id)
 	rig.Parent = parent

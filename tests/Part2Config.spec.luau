@@ -141,6 +141,7 @@ describe("Part 2 config (Config/Difficulty)", function()
 			Grabbed = true,
 			Cruise = true,
 			Leak = true,
+			LastLightLeak = true,
 			Full = true,
 			Junction = true,
 			Stalked = true,
