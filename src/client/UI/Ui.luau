@@ -160,6 +160,24 @@ function Ui.pressInk(l: TextLabel, card: Color3)
 	do
 		l:GetPropertyChangedSignal(prop):Connect(follow)
 	end
+	-- A size limit added to the title after this call (shrink() runs after pressInk on the tickets) must
+	-- reach the lip too, or the lip scales to its full box and prints larger behind the title (owner, 12-04).
+	local function mirrorLimit(child: Instance)
+		if not child:IsA("UITextSizeConstraint") then
+			return
+		end
+		local limit = child :: UITextSizeConstraint
+		local found = lip:FindFirstChildWhichIsA("UITextSizeConstraint")
+		local copy: UITextSizeConstraint = if found then found else Instance.new("UITextSizeConstraint")
+		copy.Parent = lip
+		local function sync()
+			copy.MaxTextSize = limit.MaxTextSize
+			copy.MinTextSize = limit.MinTextSize
+		end
+		limit.Changed:Connect(sync)
+		sync()
+	end
+	l.ChildAdded:Connect(mirrorLimit)
 	l.Destroying:Connect(function()
 		lip:Destroy()
 	end)

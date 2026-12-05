@@ -494,7 +494,7 @@ function Outfitter.mount(gui: ScreenGui)
 				child:Destroy()
 			end
 		end
-		for i, category in Cosmetics.Categories do
+		for i, category in Cosmetics.ShownCategories do
 			local tab = Ui.button(
 				string.upper(category),
 				if category == selectedCategory then "Paper" else "Secondary",

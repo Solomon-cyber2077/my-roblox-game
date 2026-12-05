@@ -17,7 +17,7 @@ local Lines = {
 	{
 		id = "mabel_greeting",
 		topic = "Greeting",
-		text = "Evening, Hand! Mabel. I punch the tickets. Got a bit of work, if you're about between stops.",
+		text = "Evening, Hand. I'm Mabel, I punch the tickets. I've a few odd jobs going, if you've time between stops.",
 	},
 	{
 		id = "mabel_smalltalk",

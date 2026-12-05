@@ -21,7 +21,6 @@ local CarryPriority = require(Shared.Logic.CarryPriority)
 local InjuryConfig = require(Shared.Config.Injury)
 local Tuning = require(Shared.Config.Tuning)
 local Inventory = require(Shared.Logic.Inventory)
-local Format = require(Shared.Util.Format)
 local MathX = require(Shared.Util.MathX)
 local Safe = require(Shared.Util.Safe)
 local RunRules = require(Shared.Logic.RunRules)
@@ -43,10 +42,10 @@ local Hud = {}
 local CELL = 58
 local GAP = 6
 local WATCH = 168 -- the pocket watch's case, in pixels
--- The stop ticket under the watch: wide enough for "MOONRISE · AMBER MOON" beside "DANGER ●●○".
-local TAG_WIDTH = 262
-local TAG_STUB = 104 -- the phone's stub: the stop's countdown only
-local WATCH_SCALE = 0.98 -- the case is drawn this much smaller (the ticket keeps its size)
+-- The two small lines over the watch (the stop, the hour in words): wide enough for "NEXT: FLESHMARKET · 3 KM".
+local PLATE_WIDTH = 230
+local PLATE_H = 42 -- the room they take above the case
+local WATCH_SCALE = 0.98
 local BLUED = Color3.fromRGB(30, 38, 70) -- heat-blued steel, the hands of a good watch
 local TOUCH_GAP = 10 -- px between the watch and the touch buttons below it
 local COMPACT_WATCH = 0.8 -- the watch's size on a phone, so the lifted watch stays under the crew roster
@@ -75,10 +74,6 @@ local TUTORIAL_SLOT = { x = 14, y = 196, w = 236, h = 84 }
 local tutorialSlot: Frame? = nil
 local pingTarget: Vector3? = nil -- where the last ping came from (Hud.pointCompass)
 local pingUntil = 0
-
-local function tierStamps(tier: number): string
-	return string.rep("●", tier) .. string.rep("○", 3 - tier)
-end
 
 function Hud.mount(gui: ScreenGui)
 	local State = Registry.StateController
@@ -135,7 +130,7 @@ function Hud.mount(gui: ScreenGui)
 	-- stop or leg (red where last call begins), and the small dial points back to the train.
 	-- The ticket tied to it names the stop and gives the minutes.
 	local watchFade = fader("PocketWatch", WATCH_IDLE, {
-		Size = UDim2.fromOffset(WATCH + TAG_WIDTH - 12, WATCH + 16),
+		Size = UDim2.fromOffset(math.max(WATCH + 16, PLATE_WIDTH + 6), WATCH + 16 + PLATE_H),
 		Position = UDim2.new(1, -14, 1, -14),
 		AnchorPoint = Vector2.new(1, 1),
 	})
@@ -205,92 +200,38 @@ function Hud.mount(gui: ScreenGui)
 			Safe.call("HudWatch", placeWatch)
 		end
 	end)
-	local watchTag = Ui.ticket({
-		Name = "Tag",
-		Size = UDim2.fromOffset(TAG_WIDTH, 74),
-		Position = UDim2.new(1, -(WATCH - 12), 1, -22),
-		AnchorPoint = Vector2.new(1, 1),
-		ZIndex = 1,
+	-- No slip (owner, 12-04: "remove the little slip and just put the title of the stop somewhere
+	-- inconsequential"). The watch carries the night on its own: the hands tell the hour, the moon's
+	-- colour in its aperture is the moon, the ring of pips is what is left of the stop and the last ten
+	-- seconds count down in the aperture. Above the case, two small lines: where you are, and the hour
+	-- in words ("MIDNIGHT").
+	local plate = Ui.new("Frame", {
+		Name = "Plate",
+		Size = UDim2.fromOffset(PLATE_WIDTH, 38),
+		Position = UDim2.new(1, -6, 0, 0),
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundTransparency = 1,
 		Parent = watchFade.group,
 	})
-	local tagScale = Ui.new("UIScale", { Parent = watchTag })
-	local groupSize = watchFade.group.Size
-	local tagTitle = Ui.text({
-		Text = "",
-		Font = Theme.Font.displayMedium,
-		TextSize = 15,
-		Color = Theme.Color.ink,
-		Position = UDim2.fromOffset(22, 4),
-		Size = UDim2.new(1, -40, 0, 18),
-	})
-	tagTitle.TextTruncate = Enum.TextTruncate.AtEnd
-	tagTitle.Parent = watchTag
-	local tagTimer = Ui.text({
-		Text = "",
-		Font = Theme.Font.display,
-		TextSize = 28,
-		Color = Theme.Color.ink,
-		Position = UDim2.fromOffset(22, 21),
-		Size = UDim2.fromOffset(84, 30),
-	})
-	tagTimer.Parent = watchTag
-	local tagStatus = Ui.text({
-		Text = "",
-		Font = Theme.Font.display,
-		TextSize = 16,
-		Color = Theme.Color.ink,
-		Position = UDim2.new(1, -28, 0, 26),
-		AnchorPoint = Vector2.new(1, 0),
-		Size = UDim2.fromOffset(100, 20),
-		XAlign = Enum.TextXAlignment.Right,
-	})
-	tagStatus.Parent = watchTag
-	local tagMoon = Ui.text({
-		Text = "",
-		Font = Theme.Font.bodyBold,
-		TextSize = 13,
-		Color = Theme.Color.ink,
-		Position = UDim2.fromOffset(22, 52),
-		Size = UDim2.fromOffset(110, 16),
-	})
-	-- shrinks to fit rather than cutting "MOONRISE · AMBER ..." short; widens when no danger is shown
-	tagMoon.TextScaled = true
-	tagMoon.TextTruncate = Enum.TextTruncate.AtEnd
-	tagMoon.ClipsDescendants = true
-	Ui.new("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 9, Parent = tagMoon })
-	tagMoon.Parent = watchTag
-	local tagDanger = Ui.text({
-		Text = "",
-		Font = Theme.Font.bodyBold,
-		TextSize = 13,
-		Color = Theme.Color.signal,
-		Position = UDim2.new(1, -28, 0, 52),
-		AnchorPoint = Vector2.new(1, 0),
-		Size = UDim2.fromOffset(80, 16),
-		XAlign = Enum.TextXAlignment.Right,
-	})
-	tagDanger.Parent = watchTag
-	-- On a phone the full ticket was clutter (owner, stage 4 round 2): it folds to a stub with only the
-	-- stop's countdown, red in last call as on the full ticket. The watch is drawn at COMPACT_WATCH, so
-	-- the stub alone is scaled back up, and the watch's group (a CanvasGroup, so it clips) widens to hold it.
-	local tagFull = watchTag.Size
-	local timerFull = { position = tagTimer.Position, size = tagTimer.Size, anchor = tagTimer.AnchorPoint }
-	local function fitTag()
-		local compact = gui:GetAttribute("Compact") == true
-		watchTag.Size = if compact then UDim2.fromOffset(TAG_STUB, 46) else tagFull
-		for _, line in { tagTitle, tagStatus, tagMoon, tagDanger } do
-			line.Visible = not compact
-		end
-		tagTimer.Position = if compact then UDim2.new(0.5, 4, 0.5, 0) else timerFull.position
-		tagTimer.AnchorPoint = if compact then Vector2.new(0.5, 0.5) else timerFull.anchor
-		tagTimer.Size = if compact then UDim2.new(1, -24, 0, 30) else timerFull.size
-		tagTimer.TextXAlignment = if compact then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
-		tagScale.Scale = if compact then 1 / COMPACT_WATCH else 1
-		local grow = if compact then math.ceil(TAG_STUB / COMPACT_WATCH) - tagFull.X.Offset else 0
-		watchFade.group.Size = groupSize + UDim2.fromOffset(grow, 0)
+	local function plateLine(y: number, size: number, font: any): TextLabel
+		local line = Ui.text({
+			Text = "",
+			Font = font,
+			TextSize = size,
+			Color = Theme.Color.bone,
+			Position = UDim2.fromOffset(0, y),
+			Size = UDim2.new(1, 0, 0, size + 4),
+			XAlign = Enum.TextXAlignment.Right,
+		})
+		line.TextTruncate = Enum.TextTruncate.AtEnd
+		line.TextStrokeColor3 = Theme.Color.ink
+		line.TextStrokeTransparency = 0.35
+		line.Parent = plate
+		return line
 	end
-	fitTag()
-	gui:GetAttributeChangedSignal("Compact"):Connect(fitTag)
+	local plateTitle = plateLine(0, 15, Theme.Font.displayMedium)
+	local plateHour = plateLine(19, 13, Theme.Font.bodyBold)
+	plateHour.TextColor3 = Theme.Color.brassLight
 
 	local function circle(name: string, size: number, color: Color3, parent: Instance, y: number?): Frame
 		local frame = Ui.new("Frame", {
@@ -578,10 +519,26 @@ function Hud.mount(gui: ScreenGui)
 		["PALE MOON"] = Color3.fromRGB(192, 208, 220),
 		DAWN = Theme.Color.brassLight,
 	}
-	local function clockText(hour: number): string
-		local h = hour % 24
-		local minutes = math.floor(h * 60 + 1e-6) % 1440
-		return string.format("%02d:%02d", minutes // 60, minutes % 60)
+	-- The hour of the night in words, for the line over the watch (the night runs from about 17:00
+	-- to 06:00; hours past midnight count on past 24).
+	local function hourWords(hour: number): string
+		local h = if hour < 12 then hour + 24 else hour
+		if h < 18.5 then
+			return "SUNDOWN"
+		elseif h < 20 then
+			return "DUSK"
+		elseif h < 22 then
+			return "NIGHTFALL"
+		elseif h < 23.5 then
+			return "LATE EVENING"
+		elseif h < 24.5 then
+			return "MIDNIGHT"
+		elseif h < 27 then
+			return "SMALL HOURS"
+		elseif h < 29 then
+			return "DEAD OF NIGHT"
+		end
+		return "BEFORE DAWN"
 	end
 
 	-- The train never moves, so its middle is found once.
@@ -604,17 +561,14 @@ function Hud.mount(gui: ScreenGui)
 			local hour = atmosphere.Hour()
 			hourHand.Rotation = (hour % 12) / 12 * 360
 			minuteHand.Rotation = (hour % 1) * 360
-			local name, nextName, nextFrom = Sky.phase(hour)
+			local name = Sky.phase(hour)
 			local color = PHASE_COLORS[name] or Theme.Color.white
 			local moon = atmosphere.Moon()
 			local blood = name == "BLOOD MOON"
 			moonDisc.BackgroundColor3 = if moon then moon.color else color
 			moonRim.Color = if blood then Theme.Color.signal else Theme.Color.white
 			moonRim.Transparency = if blood then 0.1 + 0.4 * (0.5 + 0.5 * math.sin(now * 4)) else 0.5
-			tagMoon.Text = if nextName and nextFrom
-				then `{name} · {nextName} {clockText(nextFrom)}`
-				else `{name} · SUNRISE`
-			tagMoon.TextColor3 = if blood then Theme.Color.signal else Theme.Color.inkSoft
+			plateHour.Text = hourWords(hour)
 		end
 		for i, pip in pips do
 			local at = (i - 1) / PIPS
@@ -1499,21 +1453,17 @@ function Hud.mount(gui: ScreenGui)
 		local timerValue = math.max(endsAt - now, 0)
 		local title, status = "", ""
 		local statusColor = Theme.Color.ink
-		local timerColor = Theme.Color.ink
 		local left: number? = nil
 		local lastCall = 0
-		local danger = ""
 
 		if phase == "Boarding" then
 			title, status = "ALL ABOARD", "BOARDING"
 		elseif phase == "Junction" then
 			title, status = `JUNCTION AHEAD · {stopText}`, "CHOOSE A LINE"
 		elseif phase == "Cruise" then
-			title = if destination then `NEXT: {string.upper(destination.name)}` else "EN ROUTE"
-			status = if destination then `{destination.distanceKm} KM` else ""
-			if destination then
-				danger = if destination.sealed then "DANGER ???" else `DANGER {tierStamps(destination.tier)}`
-			end
+			title = if destination
+				then `NEXT: {string.upper(destination.name)} · {destination.distanceKm} KM`
+				else "EN ROUTE"
 		elseif phase == "Arrival" then
 			title, status = if station then string.upper(station.name) else "", "ARRIVING"
 		elseif phase == "Dwell" or phase == "LastCall" then
@@ -1521,17 +1471,15 @@ function Hud.mount(gui: ScreenGui)
 			timerValue = Registry.DepartureClock.Remaining() or timerValue
 			status = if phase == "LastCall" then "LAST CALL" else "DOORS OPEN"
 			if phase == "LastCall" then
-				statusColor = Theme.Color.signal
-				timerColor = Theme.Color.signal
+				statusColor = Theme.Color.oxblood
 			end
 			if station then
 				left = 1 - MathX.saturate((now - station.startedAt) / station.dwell)
 				lastCall = station.lastCall / station.dwell
-				danger = `DANGER {tierStamps(station.tier)}`
 			end
 		elseif phase == "Departure" then
 			title = if station then string.upper(station.name) else ""
-			status, statusColor, timerColor = "DEPARTING", Theme.Color.signal, Theme.Color.signal
+			status, statusColor = "DEPARTING", Theme.Color.oxblood
 			if Registry.DepartureClock.InGrace() then
 				-- the Last Call grace: the station is still docked, the watch counts it down
 				status = "LAST CALL"
@@ -1545,23 +1493,12 @@ function Hud.mount(gui: ScreenGui)
 			end
 			left = timerValue / span
 		end
-		tagTitle.Text = title
-		tagStatus.Text = status
-		tagStatus.TextColor3 = statusColor
-		tagTimer.Text = Format.clock(timerValue)
-		tagTimer.TextColor3 = timerColor
-		tagDanger.Text = danger
-		-- the moon line takes what the danger line leaves, so the two never run into each other
-		-- TextBounds is in screen pixels, so on a phone (the HUD scaled down, the tag scaled back up) it is
-		-- read back into the tag's own units; the ● stamps can come from a wider fallback font, so the line is
-		-- measured rather than assumed to fit its 80 px
-		local tagUnits = if tagDanger.Size.X.Offset > 0
-			then tagDanger.AbsoluteSize.X / tagDanger.Size.X.Offset
-			else 1
-		local dangerWidth = if danger == ""
-			then 0
-			else math.ceil(tagDanger.TextBounds.X / math.max(tagUnits, 0.01)) + 8
-		tagMoon.Size = UDim2.new(1, -(50 + dangerWidth), 0, 16)
+		-- one line over the watch: where you are, and what the stop is doing (red in last call); the
+		-- minutes are on the ring and the last ten seconds in the aperture
+		plateTitle.Text = if status ~= "" and phase ~= "Cruise" then `{title} · {status}` else title
+		plateTitle.TextColor3 = if statusColor == Theme.Color.oxblood
+			then Theme.Color.signal
+			else Theme.Color.bone
 		local hurry = phase == "LastCall" or phase == "Departure"
 		watchScale.Scale = WATCH_SCALE * (if hurry then 1 + 0.03 * math.sin(now * 10) else 1)
 		if hurry or (phase == "Dwell" and timerValue < 30) then

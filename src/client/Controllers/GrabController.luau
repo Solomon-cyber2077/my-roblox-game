@@ -786,8 +786,15 @@ function GrabController.Pried(name: string)
 	Struggle.helped(name)
 end
 
--- Thrown clear as the hold breaks: the push lands once the server lets your body go.
+-- Thrown clear as the hold breaks: the push lands once the server lets your body go. One push per
+-- release, and it sets the speed rather than adding to it: a flashbulb among three Stalkers let two
+-- holds go at once and the pushes stacked into a launch and a long slide (owner, 12-04).
+local thrownAt = -math.huge
 function GrabController.Thrown(knockback: Vector3)
+	if os.clock() - thrownAt < 0.8 then
+		return
+	end
+	thrownAt = os.clock()
 	task.spawn(function()
 		local model = character()
 		local root = model and model:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -799,9 +806,14 @@ function GrabController.Thrown(knockback: Vector3)
 			RunService.Heartbeat:Wait()
 		end
 		if not root.Anchored then
-			root.AssemblyLinearVelocity += knockback
+			root.AssemblyLinearVelocity = knockback
 		end
 	end)
+end
+
+-- True just after a throw clear: a strike's own knockback is not stacked on it.
+function GrabController.RecentlyThrown(): boolean
+	return os.clock() - thrownAt < 0.8
 end
 
 return GrabController

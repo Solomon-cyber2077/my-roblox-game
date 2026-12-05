@@ -28,7 +28,7 @@ local ALARM_EVERY = 3.4
 local EMERGENCY = Color3.fromRGB(255, 58, 40)
 local WARNINGS = {
 	-- 75% and 50% are shown by the creaks and the failing lights; only the last tells you where to repair
-	[3] = "HULL BELOW 25%: EMERGENCY! REPAIR AT THE WORKBENCH",
+	[3] = "HULL FAILING: REPAIR AT THE WORKBENCH",
 }
 
 local tier = 0

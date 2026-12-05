@@ -122,11 +122,14 @@ function Overlay.mount(gui: ScreenGui)
 		Font = Theme.Font.alert,
 		TextSize = 44,
 		Color = Theme.Color.white,
-		Size = UDim2.new(1, 0, 0, 56),
+		Size = UDim2.new(0.92, 0, 0, 56),
 		Position = UDim2.new(0.5, 0, 0, 124),
 		AnchorPoint = Vector2.new(0.5, 0),
 		XAlign = Enum.TextXAlignment.Center,
 	})
+	-- a long line shrinks to the screen's width instead of running off both edges (owner, 12-04)
+	alertLabel.TextScaled = true
+	Ui.new("UITextSizeConstraint", { MaxTextSize = 44, MinTextSize = 18, Parent = alertLabel })
 	alertLabel.TextStrokeTransparency = 0.4
 	alertLabel.TextTransparency = 1
 	alertLabel.TextStrokeColor3 = Theme.Color.black

@@ -244,11 +244,19 @@ describe("Catalog and milestones", function()
 		expect((Catalog.canBuyWithBrass({}, 99999, "lantern_ember", 0))).toBe("NotForBrass")
 		expect((Catalog.canBuyWithBrass({ hat_conductor = true }, 99999, "hat_conductor", 0))).toBe("Owned")
 	end)
-	it("rotates three discounted Brass items per day", function()
+	it("rotates up to three discounted Brass items per day, none from a hidden shelf", function()
 		local a = Catalog.dailySpecials(20000)
 		local b = Catalog.dailySpecials(20000)
-		expect(#a).toBe(3)
-		for i = 1, 3 do
+		local pool = 0
+		for _, def in Cosmetics.List do
+			if def.brass and not def.default and not Cosmetics.Hidden[def.category] then
+				pool += 1
+			end
+		end
+		expect(#a).toBe(math.min(Cosmetics.DailySpecialCount, pool))
+		expect(#a).toBeAtLeast(1)
+		for i = 1, #a do
+			expect(Cosmetics.Hidden[Cosmetics.ById[a[i]].category]).toBe(nil)
 			expect(a[i]).toBe(b[i])
 			expect(Cosmetics.ById[a[i]].brass ~= nil).toBe(true)
 		end

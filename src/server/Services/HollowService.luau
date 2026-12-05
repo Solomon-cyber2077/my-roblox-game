@@ -675,7 +675,7 @@ local function release(hollow: Hollow, why: string)
 		hollow.reelUntil = os.clock() + InjuryConfig.Rescue.Stagger
 		hollow.noStalkUntil = os.clock() + InjuryConfig.Rescue.Stagger + Tuning.Stalk.StunExclusion
 		setState(hollow, "Reel")
-	elseif why == "Flash" then
+	elseif why == "Flash" or why == "Stunned" then
 		setState(hollow, "Stunned")
 	else
 		setState(hollow, "Recover")
@@ -1212,7 +1212,9 @@ local function holdTick(hollow: Hollow)
 		Registry.CrewService.TagDamage(character, "Hollow")
 		hold.humanoid:TakeDamage(damage)
 		NetService.Fire("Fx", hold.victim, "Bite", { style = hold.def.id, damage = damage })
-		Safe.call("HollowService.wound", Wounds.mark, character, hold.def.area, woundRng)
+		if Tuning.Trauma.WoundMarks then
+			Safe.call("HollowService.wound", Wounds.mark, character, hold.def.area, woundRng)
+		end
 	end
 	local now = serverNow()
 	-- an unpressed check runs out after its turn: a miss
@@ -2325,6 +2327,24 @@ end
 
 -- Open ground of the stop for the teaching Hollow: the yard's own floor (not a roof, not a
 -- building, not a fallen slab), inside the edge's hazard rail and clear of the platform.
+-- Room for a body standing on `ground`: nothing a Hollow collides with overlaps the space it would
+-- fill. Slabs only say the floor is open; a house, a wall or a walk-in room built on a Floor slab
+-- once put a Stalker inside the brickwork at the doors (owner, 12-04).
+local standParams = OverlapParams.new()
+standParams.CollisionGroup = "Hollows" -- the crew, the edge rail and sight-only cover do not count
+standParams.RespectCanCollide = true
+standParams.MaxParts = 1
+local function roomToStand(ground: Vector3): boolean
+	local exclude: { Instance } = { Workspace.Terrain }
+	if folder then
+		table.insert(exclude, folder)
+	end
+	standParams.FilterDescendantsInstances = exclude
+	standParams.FilterType = Enum.RaycastFilterType.Exclude
+	local box = CFrame.new(ground + Vector3.yAxis * 3.1)
+	return #Workspace:GetPartBoundsInBox(box, Vector3.new(3, 5.4, 3), standParams) == 0
+end
+
 local function openGround(position: Vector3): boolean
 	local plan = StationService.Plan()
 	if plan == nil then
@@ -2341,7 +2361,10 @@ local function openGround(position: Vector3): boolean
 		return false
 	end
 	local slab = LayoutGen.slabAt(plan, p.X, p.Z)
-	return slab ~= nil and slab.kind == "Floor" and not StationService.IsCollapsed(slab.id)
+	return slab ~= nil
+		and slab.kind == "Floor"
+		and not StationService.IsCollapsed(slab.id)
+		and roomToStand(position)
 end
 
 -- Brings the teaching Hollow (a Stalker) up behind `player` to teach the skill check (Config/Tutorial ScriptedGrab),
@@ -2423,7 +2446,7 @@ local function sightingSpot(root: BasePart): Vector3?
 				local ground = Workspace:Raycast(guess + Vector3.yAxis * 12, -Vector3.yAxis * 40, sightParams)
 				if ground and ground.Normal.Y > 0.6 and math.abs(ground.Position.Y - root.Position.Y) < 6 then
 					local point = ground.Position
-					if darkAround(point) and clearBetween(point, root.Position) then
+					if darkAround(point) and clearBetween(point, root.Position) and roomToStand(point) then
 						return point
 					end
 				end
@@ -2832,6 +2855,9 @@ function HollowService.TrySpawn(
 	if safeLightAt(position) then
 		return false, nil
 	end
+	if not fromEdge and not roomToStand(position - Vector3.yAxis * HollowBuilder.rootHeight(chosen)) then
+		return false, nil -- a building stands on this slab (one climbing over the edge is in the open air)
+	end
 	local facing = StationService.ToWorld(slab.x, height, 0)
 	local hollow =
 		add(CFrame.lookAt(position, facing), chosen, "Emerge", if fromEdge then "Climb" else "Rise")
@@ -2875,13 +2901,17 @@ end
 -- Freezes every Hollow within `radius` studs; any it was holding drops free. Returns how many.
 function HollowService.Stun(position: Vector3, radius: number, seconds: number): number
 	local count = 0
+	local freed: { [Player]: boolean } = {}
 	for _, hollow in hollows do
 		if hollow.state ~= "Dormant" and (hollow.root.Position - position).Magnitude <= radius then
 			hollow.stunnedUntil = os.clock() + seconds
 			hollow.noStalkUntil = hollow.stunnedUntil + Tuning.Stalk.StunExclusion
 			hollow.model:SetAttribute("StunnedUntil", serverNow() + seconds)
 			if hollow.hold then
-				release(hollow, "Flash")
+				-- two holds on one victim let go together: only the first throws them clear
+				local victim = hollow.hold.victim
+				release(hollow, if freed[victim] then "Stunned" else "Flash")
+				freed[victim] = true
 			end
 			count += 1
 		end

@@ -49,6 +49,9 @@ end
 
 local function equipped(player: Player, category: string): Cosmetics.CosmeticDef
 	local profile = DataService.GetProfile(player)
+	if Cosmetics.Hidden[category] then
+		return Cosmetics.ById[Cosmetics.Defaults[category]]
+	end
 	local id = if profile then profile.equipped[category] else nil
 	local isStudio = RunService:IsStudio()
 	local owned = if profile then profile.owned else {}
@@ -194,7 +197,7 @@ function CosmeticService.Apply(player: Player)
 		return
 	end
 	local profile = DataService.GetProfile(player)
-	local uniformId = if profile then profile.equipped.Uniform else nil
+	local uniformId = if profile and not Cosmetics.Hidden.Uniform then profile.equipped.Uniform else nil
 	local uniform = CrewClothingRules.resolve(uniformId, if profile then profile.owned else {})
 	local uniformRecipe = if uniform then CrewClothingConfig.ById[uniform] else nil
 	local hasUniformSelection = uniformRecipe ~= nil

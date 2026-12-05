@@ -223,11 +223,19 @@ local function onFx(kind: string, data: { [string]: any }?)
 		Overlay.pulse(Theme.Color.signal, 0.75, 0.6)
 		Registry.CameraController.Shake(if d.knockback then 1.2 else 0.7)
 		Registry.MovementController.ApplyHitSlow()
-		if typeof(d.knockback) == "Vector3" then
+		if typeof(d.knockback) == "Vector3" and not Registry.GrabController.RecentlyThrown() then
 			local character = Players.LocalPlayer.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
-				root.AssemblyLinearVelocity += d.knockback
+				-- never faster across the ground than one knockback, however many strikes land together
+				local v = root.AssemblyLinearVelocity + d.knockback
+				local flat = Vector3.new(v.X, 0, v.Z)
+				local cap = Vector3.new(d.knockback.X, 0, d.knockback.Z).Magnitude
+				if flat.Magnitude > cap and flat.Magnitude > 0 then
+					flat = flat.Unit * cap
+				end
+				root.AssemblyLinearVelocity =
+					Vector3.new(flat.X, math.min(v.Y, math.max(d.knockback.Y, 0) + 5), flat.Z)
 			end
 		end
 		audio("Hit")
@@ -397,15 +405,15 @@ local function onPhase(phase: string?)
 		-- the HUD ticket)
 		local run = Registry.StateController.Get({ "run" })
 		local stop = run and run.nextStop
-		if stop then
-			table.insert(sub, `STOP {stop}`)
+		if stop and runs == 0 then
+			table.insert(sub, `STOP {stop}`) -- after a first run the stop number is clutter (list D3)
 		end
+		-- the danger is always on the card: the watch no longer carries a slip to print it on (owner, 12-04)
 		if station and station.tier and station.tier > 0 then
 			local tier = math.clamp(station.tier, 0, 3)
 			table.insert(sub, `DANGER {string.rep("●", tier)}{string.rep("○", 3 - tier)}`)
 		end
-		-- after a first run the departure board has said it: the name alone (clutter list D3)
-		local subtitle = if runs == 0 then table.concat(sub, "  ·  ") else ""
+		local subtitle = table.concat(sub, "  ·  ")
 		Overlay.title(string.upper(station and station.name or "STATION"), subtitle, 2)
 		audio("Brakes")
 	elseif phase == "Dwell" then

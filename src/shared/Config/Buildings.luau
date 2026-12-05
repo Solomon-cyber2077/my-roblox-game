@@ -1301,7 +1301,9 @@ local Furniture: { [string]: Furniture } = {
 	ShopShelf = { w = 4, d = 1.6, name = "Shop Shelves" },
 	Lantern = { w = 1.4, d = 1.4, name = "Lantern" },
 	-- the stairwell's ramp (BuildingBuilder draws it), wide enough for Hollows to path up
-	Stairs = { w = 22, d = 6.2, name = "Stairs" },
+	-- 21 long in the 26-wide stairwell: a 5-stud landing at its foot, where 22 in 24 left 2 against the end wall
+	-- (owner, 12-04: "the stairs are still too close to the wall")
+	Stairs = { w = 21, d = 6.2, name = "Stairs" },
 }
 
 for _, room in Rooms do
@@ -1333,15 +1335,17 @@ local Buildings = {
 	WindowEvery = 11, -- studs of exterior wall per window
 	DoorClearance = 6, -- studs kept clear in front of every door
 	Aisle = 6, -- studs kept clear between rows of furniture on facing walls
-	StairwellWidth = 24, -- along the back row; the ramp runs its length against the back wall
+	StairwellWidth = 26, -- along the back row; the ramp runs its length against the back wall
 	EscapeSill = 1.4, -- the upper floor's way out: a broken window this low
 	EscapeTop = 8.6,
 	-- A walk-in house (layout House): the stair against its west wall, from a landing at its foot by the
 	-- front wall to one at its head by the back wall, every step no higher than StairRise
 	House = {
 		StairWidth = 5,
-		FootLanding = 3,
-		HeadLanding = 5,
+		-- 4.5 at the foot (3 put the bottom step close against the front wall, owner 12-04), 3.5 at the
+		-- head: its two doors are as narrow as the one at the foot, so the flight keeps its length
+		FootLanding = 4.5,
+		HeadLanding = 3.5,
 		DoorWidth = 4.6,
 		Reveal = 0.6, -- wall kept between a door or window and the corner
 		Jamb = 0.1, -- wall kept each side of the narrow door at the flight's foot
