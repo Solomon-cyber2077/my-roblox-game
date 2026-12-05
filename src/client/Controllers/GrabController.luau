@@ -590,7 +590,9 @@ function GrabController.Start()
 	-- Test runs: F8 toggles DevAutoCheck (see the render loop), only in Studio or for the person who
 	-- owns this experience, so it works in a private test place and never for players
 	local me = Players.LocalPlayer
-	if RunService:IsStudio() or (game.CreatorType == Enum.CreatorType.User and game.CreatorId == me.UserId) then
+	if
+		RunService:IsStudio() or (game.CreatorType == Enum.CreatorType.User and game.CreatorId == me.UserId)
+	then
 		UserInputService.InputBegan:Connect(function(input: InputObject)
 			if input.KeyCode == Enum.KeyCode.F8 then
 				me:SetAttribute("DevAutoCheck", me:GetAttribute("DevAutoCheck") ~= true)
