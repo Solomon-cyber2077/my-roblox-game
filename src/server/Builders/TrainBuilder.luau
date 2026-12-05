@@ -28,6 +28,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Kit = require(ReplicatedStorage.Shared.Visual.Kit)
 local InteriorLight = require(ReplicatedStorage.Shared.Config.InteriorLight)
+local GasFlame = require(ReplicatedStorage.Shared.Visual.GasFlame)
 local Tuning = require(ReplicatedStorage.Shared.Config.Tuning)
 
 local TrainInterior = require(script.Parent.TrainInterior)
@@ -957,11 +958,14 @@ function TrainBuilder.build(origin: CFrame, parent: Instance?): Built
 				end
 			end
 			if clear then
-				trimPart(
-					Vector3.new(0.3, 0.2, 2 * (LINE_IN - 0.4)),
-					at(x, CEIL_BOTTOM - 0.1, 0),
-					C.rib,
-					Enum.Material.Wood
+				-- ceiling ribs are micro detail: Performance strips them (pays for the lanterns' flames)
+				detail(
+					trimPart(
+						Vector3.new(0.3, 0.2, 2 * (LINE_IN - 0.4)),
+						at(x, CEIL_BOTTOM - 0.1, 0),
+						C.rib,
+						Enum.Material.Wood
+					)
 				)
 			end
 		end
@@ -972,7 +976,10 @@ function TrainBuilder.build(origin: CFrame, parent: Instance?): Built
 			detail(
 				Kit.cylinder(model, 0.12, 0.9, at(x, roofIn - 0.06, 0) * Kit.angles(0, 0, 90), C.brass, brass)
 			)
-			local rodTop, rodBottom = roofIn - 0.12, CEIL_BOTTOM - 0.62
+			-- hung up in the clerestory, clear of the door signs: at ceiling height the lantern sat on the
+			-- aisle's sightline and hid the sign at the car's far end (owner, 12-05: "hung higher")
+			local top = CEIL_BOTTOM + 0.62
+			local rodTop, rodBottom = roofIn - 0.12, top + 0.06
 			Kit.cylinder(
 				model,
 				rodTop - rodBottom,
@@ -984,13 +991,37 @@ function TrainBuilder.build(origin: CFrame, parent: Instance?): Built
 			-- a square glazed lantern, the hall's back-wall lamp head in small: an iron cap with a brass
 			-- finial over the amber glass, four corner bars and an iron base
 			local iron = { material = Enum.Material.Metal, collide = false, shadow = false }
-			local top = CEIL_BOTTOM - 0.68
 			detail(Kit.ball(model, 0.22, at(x, top, 0), C.brass, brass))
 			Kit.block(model, Vector3.new(0.86, 0.22, 0.86), at(x, top - 0.2, 0), C.iron, iron)
 			local glassY = top - 0.31 - 0.45
-			local glass = Kit.neon(model, Vector3.new(0.62, 0.9, 0.62), at(x, glassY, 0), C.lanternGlass)
-			glass.Transparency = 0.15
+			-- clear glass round a gas flame, as the hall's lamps (owner, 12-05: "clearer glass"): the
+			-- amber neon block bloomed solid orange on PC. SmoothPlastic, not Glass, so the flame's
+			-- glow shows through (LobbyBuilder gasGlass)
+			local glassAt = at(x, glassY, 0)
+			local glass = Kit.block(
+				model,
+				Vector3.new(0.62, 0.9, 0.62),
+				glassAt,
+				Color3.fromRGB(196, 210, 206):Lerp(C.lanternGlass, 0.18),
+				{
+					material = Enum.Material.SmoothPlastic,
+					transparency = 0.62,
+					collide = false,
+					shadow = false,
+				}
+			)
+			glass.Reflectance = 0.08
 			glass.Name = "CeilingLantern"
+			GasFlame.build(glass, glassAt * CFrame.new(0, -0.9 * 0.32, 0), 0.3, C.lanternGlass, {
+				halo = Vector3.new(0.62, 0.9, 0.62) * 0.62,
+				haloAt = glassAt,
+				glass = glass,
+				lean = true,
+			})
+			local halo = glass:FindFirstChild("FlameHalo")
+			if halo and halo:IsA("BasePart") then
+				halo.Transparency = 0.8
+			end
 			for _, bx in { -0.32, 0.32 } do
 				for _, bz in { -0.32, 0.32 } do
 					detail(
