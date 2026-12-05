@@ -178,7 +178,9 @@ function Workshop.mount(gui: ScreenGui)
 			Size = UDim2.new(1, -8, 0, 60),
 			BackgroundColor3 = Theme.Color.leather,
 			BackgroundTransparency = 0.1,
-			LayoutOrder = 100,
+			-- a damaged hull puts the repair first: the leak hint sends players here, and below the
+			-- upgrades it sat out of sight (PC run, 12-05)
+			LayoutOrder = if train.integrity < train.integrityMax then -1 else 100,
 			ZIndex = 32,
 			Parent = list,
 		})

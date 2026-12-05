@@ -412,8 +412,17 @@ local function unlock()
 		local trainCam = Registry.TrainCamController
 		local camera = Workspace.CurrentCamera
 		if camera.CameraType == Enum.CameraType.Scriptable and not (trainCam and trainCam.Active()) then
-			camera.CameraType = Enum.CameraType.Custom
+			-- put the view back where it was before the grab: the first-person look leaves it inside
+			-- the head, tilted up at the Hollow, and the follow camera kept that close, upturned
+			-- view, so the freed player could not see where to run (PC run, 12-05)
 			local own = player.Character
+			local root = own and own:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root and eyeOffset then
+				local look = root.Position + Vector3.yAxis * 1.5
+				camera.CFrame = CFrame.lookAt(root.Position + eyeOffset, look)
+				camera.Focus = CFrame.new(look)
+			end
+			camera.CameraType = Enum.CameraType.Custom
 			local humanoid = own and own:FindFirstChildOfClass("Humanoid")
 			if humanoid and Registry.CameraController.SpectateTarget() == nil then
 				camera.CameraSubject = humanoid
