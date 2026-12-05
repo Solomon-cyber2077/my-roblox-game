@@ -587,6 +587,17 @@ end
 function GrabController.Init() end
 
 function GrabController.Start()
+	-- Test runs: F8 toggles DevAutoCheck (see the render loop), only in Studio or for the person who
+	-- owns this experience, so it works in a private test place and never for players
+	local me = Players.LocalPlayer
+	if RunService:IsStudio() or (game.CreatorType == Enum.CreatorType.User and game.CreatorId == me.UserId) then
+		UserInputService.InputBegan:Connect(function(input: InputObject)
+			if input.KeyCode == Enum.KeyCode.F8 then
+				me:SetAttribute("DevAutoCheck", me:GetAttribute("DevAutoCheck") ~= true)
+				print(`[Dev] auto check {if me:GetAttribute("DevAutoCheck") then "on" else "off"}`)
+			end
+		end)
+	end
 	local ui = Registry.UIController.Gui()
 	Trauma.mount(ui)
 	Struggle.mount(ui, press)
@@ -662,6 +673,14 @@ function GrabController.Start()
 		Struggle.needle(if angle and angle >= 0 and angle <= 360 then angle else nil)
 		if current then
 			Struggle.zone(SkillCheck.zoneStartAt(current, now), current.zoneWidth, current.greatWidth)
+			-- test runs: DevAutoCheck (F8, Start) presses at the white block's middle, so a long test
+			-- run never stalls on a grab; the server still judges the press as any other
+			if angle and not pressed and Players.LocalPlayer:GetAttribute("DevAutoCheck") == true then
+				local rel = angle - SkillCheck.zoneStartAt(current, now) - current.zoneWidth / 2
+				if math.abs(rel) <= current.greatWidth * 0.3 then
+					press()
+				end
+			end
 		end
 		-- the Stoker's pin: the check fades out over its second stage (Logic/Grab.pinFade)
 		local fadeFrom = model:GetAttribute("PinFadeFrom") :: number?
