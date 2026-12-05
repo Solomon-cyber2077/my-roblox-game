@@ -41,6 +41,7 @@ local ORDER = {
 	"PianoNotes",
 	"LobbyStorm",
 	"LobbyShellController",
+	"LobbyLampsController",
 	"FootstepController",
 	"DetailController",
 	"VoidCurrentController",

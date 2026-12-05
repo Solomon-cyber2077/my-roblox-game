@@ -45,6 +45,9 @@ local WATCH = 168 -- the pocket watch's case, in pixels
 -- The two small lines over the watch (the stop, the hour in words): wide enough for "NEXT: FLESHMARKET · 3 KM".
 local PLATE_WIDTH = 230
 local PLATE_H = 42 -- the room they take above the case
+-- on a phone the HUD's scale and COMPACT_WATCH together took the plate down to 7-8 px text (the
+-- crew bars read at 11-18), so there it is wider with larger type, beside the case (fitPlate)
+local PLATE_COMPACT = { width = 300, height = 50, title = 22, hour = 19 }
 local WATCH_SCALE = 0.98
 local BLUED = Color3.fromRGB(30, 38, 70) -- heat-blued steel, the hands of a good watch
 local TOUCH_GAP = 10 -- px between the watch and the touch buttons below it
@@ -232,6 +235,33 @@ function Hud.mount(gui: ScreenGui)
 	local plateTitle = plateLine(0, 15, Theme.Font.displayMedium)
 	local plateHour = plateLine(19, 13, Theme.Font.bodyBold)
 	plateHour.TextColor3 = Theme.Color.brassLight
+	local function fitPlate()
+		local compact = gui:GetAttribute("Compact") == true
+		local width = if compact then PLATE_COMPACT.width else PLATE_WIDTH
+		local titleSize = if compact then PLATE_COMPACT.title else 15
+		local hourSize = if compact then PLATE_COMPACT.hour else 13
+		plate.Size = UDim2.fromOffset(width, if compact then PLATE_COMPACT.height else 38)
+		plateTitle.TextSize = titleSize
+		plateTitle.Size = UDim2.new(1, 0, 0, titleSize + 4)
+		plateHour.TextSize = hourSize
+		plateHour.Size = UDim2.new(1, 0, 0, hourSize + 4)
+		plateHour.Position = UDim2.fromOffset(0, titleSize + 4)
+		if compact then
+			-- a phone is short: above the lifted watch the plate ran into the leak slot and the crew
+			-- roster, so there it sits to the left of the case, level with its middle
+			local caseLeft = WATCH / 2 + WATCH * WATCH_SCALE * 0.6 + 10 -- clear of the bezel (1.2x the case)
+			plate.AnchorPoint = Vector2.new(1, 0.5)
+			plate.Position = UDim2.new(1, -caseLeft, 1, -WATCH / 2)
+			watchFade.group.Size = UDim2.fromOffset(caseLeft + width + 6, WATCH + 16)
+		else
+			plate.AnchorPoint = Vector2.new(1, 0)
+			plate.Position = UDim2.new(1, -6, 0, 0)
+			watchFade.group.Size = UDim2.fromOffset(math.max(WATCH + 16, width + 6), WATCH + 16 + PLATE_H)
+		end
+	end
+	fitPlate()
+	gui:GetAttributeChangedSignal("Compact"):Connect(fitPlate)
+	local plateStatus = ""
 
 	local function circle(name: string, size: number, color: Color3, parent: Instance, y: number?): Frame
 		local frame = Ui.new("Frame", {
@@ -568,7 +598,9 @@ function Hud.mount(gui: ScreenGui)
 			moonDisc.BackgroundColor3 = if moon then moon.color else color
 			moonRim.Color = if blood then Theme.Color.signal else Theme.Color.white
 			moonRim.Transparency = if blood then 0.1 + 0.4 * (0.5 + 0.5 * math.sin(now * 4)) else 0.5
-			plateHour.Text = hourWords(hour)
+			plateHour.Text = if plateStatus ~= ""
+				then `{plateStatus} · {hourWords(hour)}`
+				else hourWords(hour)
 		end
 		for i, pip in pips do
 			local at = (i - 1) / PIPS
@@ -1493,9 +1525,10 @@ function Hud.mount(gui: ScreenGui)
 			end
 			left = timerValue / span
 		end
-		-- one line over the watch: where you are, and what the stop is doing (red in last call); the
+		-- two lines over the watch: where you are, then what the stop is doing beside the hour (red in last call); the
 		-- minutes are on the ring and the last ten seconds in the aperture
-		plateTitle.Text = if status ~= "" and phase ~= "Cruise" then `{title} · {status}` else title
+		plateTitle.Text = title
+		plateStatus = if phase ~= "Cruise" then status else ""
 		plateTitle.TextColor3 = if statusColor == Theme.Color.oxblood
 			then Theme.Color.signal
 			else Theme.Color.bone
