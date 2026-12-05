@@ -125,9 +125,14 @@ local function gasGlass(
 		parent,
 		size,
 		at,
-		Color3.fromRGB(150, 170, 168):Lerp(color, 0.3),
-		{ material = Enum.Material.Glass, transparency = 0.45, collide = false, shadow = false }
+		-- paler and thinner than the station glass: the hall is darker, and at 0.45 the panes read
+		-- as dark smoke up close (12-05 check)
+		Color3.fromRGB(196, 210, 206):Lerp(color, 0.18),
+		-- SmoothPlastic, not Glass: Glass hides every see-through part behind it, so the flame's glow
+		-- never showed through and only the bright core dots read; a touch of reflectance keeps the sheen
+		{ material = Enum.Material.SmoothPlastic, transparency = 0.62, collide = false, shadow = false }
 	)
+	glass.Reflectance = 0.08
 	if round then
 		(glass :: Part).Shape = Enum.PartType.Ball
 	end
@@ -138,6 +143,11 @@ local function gasGlass(
 		round = round,
 		glass = glass,
 	})
+	-- a little more glow filling the panes so the lamp reads lit through the clearer glass
+	local halo = glass:FindFirstChild("FlameHalo")
+	if halo and halo:IsA("BasePart") then
+		halo.Transparency = 0.8
+	end
 	return glass
 end
 local function label(part: BasePart, face: Enum.NormalId, text: string, color: Color3, canvas: Vector2?)
