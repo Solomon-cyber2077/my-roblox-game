@@ -166,7 +166,8 @@ local function addPieces(rig: Model, wear: Passengers.Wear)
 			end
 			local part = mesh :: MeshPart
 			part.Name = piece.name
-			if piece.name == "Skirt" then
+			-- the bustle rides on the skirt's back: seated it would poke through the bench, so it hides too
+			if piece.name == "Skirt" or string.find(piece.name, "Bustle", 1, true) then
 				part:SetAttribute("StandingSkirt", true)
 			end
 			part.TextureID = `rbxassetid://{piece.texture}`
