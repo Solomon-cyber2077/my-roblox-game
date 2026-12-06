@@ -41,6 +41,7 @@
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
+local GroupService = game:GetService("GroupService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -603,24 +604,29 @@ function GrabController.Start()
 	-- Test runs: F8 toggles DevAutoCheck (see the render loop), only in Studio or for the person who
 	-- owns this experience, so it works in a private test place and never for players
 	local me = Players.LocalPlayer
-	-- the owner of a group-owned experience is the group's top rank (255)
+	-- the owner of a group-owned experience is the group's owner. Asked off the load path: the web call
+	-- held every player's first load up by ~0.65 s
 	local function owner(): boolean
 		if game.CreatorType == Enum.CreatorType.User then
 			return game.CreatorId == me.UserId
 		end
-		local ok, rank = pcall(function()
-			return me:GetRankInGroup(game.CreatorId)
+		local ok, info = pcall(function()
+			return GroupService:GetGroupInfoAsync(game.CreatorId)
 		end)
-		return ok and rank == 255
+		return ok and type(info) == "table" and type(info.Owner) == "table" and info.Owner.Id == me.UserId
 	end
-	if RunService:IsStudio() or owner() then
+	task.spawn(function()
+		if not (RunService:IsStudio() or owner()) then
+			return
+		end
+		print("[Dev] F8 toggles the auto check")
 		UserInputService.InputBegan:Connect(function(input: InputObject)
 			if input.KeyCode == Enum.KeyCode.F8 then
 				me:SetAttribute("DevAutoCheck", me:GetAttribute("DevAutoCheck") ~= true)
 				print(`[Dev] auto check {if me:GetAttribute("DevAutoCheck") then "on" else "off"}`)
 			end
 		end)
-	end
+	end)
 	local ui = Registry.UIController.Gui()
 	Trauma.mount(ui)
 	Struggle.mount(ui, press)
