@@ -165,6 +165,36 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 		Kit.shade(DEEP_ROCK, 0.8),
 		{ material = Enum.Material.Slate }
 	)
+	-- unseen stops round the track bed (collision group EdgeRail, set below: the train and Hollows pass):
+	-- off a platform end or the far side of the bed is a fall nobody sees coming
+	local railHeight = Tuning.VoidMist.WallHeight
+	local bedFar, bedNear = trackZ - 7.5, 0.5
+	local stops: { { size: Vector3, at: CFrame } } = {
+		{ size = Vector3.new(plan.length, railHeight, 0.4), at = L(0, railHeight / 2 - 6.25, bedFar) },
+	}
+	-- the ends run on across the platform rows, which the yard's side rails (LayoutGen EdgeMark) leave open
+	for _, slab in plan.slabs do
+		if slab.kind == "Safe" then
+			bedNear = math.max(bedNear, slab.z + slab.sizeZ / 2)
+		end
+	end
+	local endX = plan.length / 2 - Stations.Edge.RailBack
+	for _, side in { -1, 1 } do
+		table.insert(stops, {
+			size = Vector3.new(0.4, railHeight, bedNear - bedFar),
+			at = flat(side * endX, railHeight / 2 - 6.25, (bedFar + bedNear) / 2),
+		})
+	end
+	for _, spec in stops do
+		local stop = Kit.block(
+			track,
+			spec.size,
+			spec.at,
+			Color3.new(),
+			{ name = "EdgeRail", transparency = 1, shadow = false }
+		)
+		stop.CanQuery = false
+	end
 	for _, part in track:GetChildren() do
 		if part:IsA("BasePart") then
 			Kit.weld(part, root)

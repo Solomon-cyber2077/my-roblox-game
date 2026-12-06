@@ -271,6 +271,7 @@ function Hud.mount(gui: ScreenGui)
 		shownPrompts[prompt] = nil
 	end)
 	local CHIP_HALF = Vector2.new(150, 40) -- about half a chip, in screen pixels
+	local CHIP_LIFTS = { 0, 1.4, 2.6 }
 	local plateHidden = false
 	task.spawn(function()
 		while true do
@@ -287,19 +288,21 @@ function Hud.mount(gui: ScreenGui)
 							then parent.Position
 							elseif parent and parent:IsA("Attachment") then parent.WorldPosition
 							else nil
-						if at then
-							local screen, visible = camera:WorldToViewportPoint(at)
-							local p = Vector2.new(screen.X, screen.Y) - inset
-							if
-								visible
-								and p.X + CHIP_HALF.X > top.X
-								and p.X - CHIP_HALF.X < top.X + size.X
-								and p.Y + CHIP_HALF.Y > top.Y
-								and p.Y - CHIP_HALF.Y < top.Y + size.Y
-							then
-								over = true
-								break
+						-- the chip floats above its part (UI/Prompts StudsOffset: 1.4 small, 2.6 large): test both
+						for _, lift in CHIP_LIFTS do
+							if at and not over then
+								local screen, visible =
+									camera:WorldToViewportPoint(at + Vector3.new(0, lift, 0))
+								local p = Vector2.new(screen.X, screen.Y) - inset
+								over = visible
+									and p.X + CHIP_HALF.X > top.X
+									and p.X - CHIP_HALF.X < top.X + size.X
+									and p.Y + CHIP_HALF.Y > top.Y
+									and p.Y - CHIP_HALF.Y < top.Y + size.Y
 							end
+						end
+						if over then
+							break
 						end
 					end
 				end

@@ -1105,9 +1105,9 @@ local Tuning = {
 		-- phones held sideways (the Compact layout): the floors above rise a little, so only the darkest
 		-- areas lift and lit areas keep their contrast (owner 11-29: brighter on phones, keep the dread)
 		Phone = {
-			AmbientLift = 1.15, -- AmbientFloor x this
-			OutdoorLift = 1.12, -- OutdoorFloor x this
-			ExposureLift = 0.1, -- added to ExposureFloor
+			AmbientLift = 1.3, -- AmbientFloor x this (1.15 to 12-06: owner "tone it down a bit")
+			OutdoorLift = 1.25, -- OutdoorFloor x this (1.12 to 12-06)
+			ExposureLift = 0.2, -- added to ExposureFloor (0.1 to 12-06)
 			LobbyExposure = 0.06, -- added to the lamp-lit lobby's exposure
 		},
 		-- a cold moonlit edge on the nearest obstacles and tall structures, so silhouettes read

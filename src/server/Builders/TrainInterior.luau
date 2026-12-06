@@ -1216,7 +1216,8 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 	decor(Vector3.new(0.75, 0.1, 1.0), at(-87.0, 3.13, 4.7) * Kit.angles(0, 0, -6), C.card, M.SmoothPlastic)
 	disc(0.08, 0.5, at(-86.0, 3.12, 5.2), C.brass, M.Metal)
 	post(0.6, 0.08, at(-86.0, 3.46, 5.2), C.brass, M.Metal)
-	local banker = Kit.neon(model, Vector3.new(0.9, 0.24, 0.5), at(-86.0, 3.86, 5.05), rgb(70, 150, 96))
+	-- green glass, as the saloon lamps' shades: a neon block flared bright green right by the camera
+	local banker = decor(Vector3.new(0.9, 0.24, 0.5), at(-86.0, 3.86, 5.05), C.shade, M.Glass)
 	banker.Name = "DeskLamp"
 	fixtureLight(banker, IL.Train.Banker)
 	post(2.05, 0.3, at(-87.0, 1.025, 2.6), C.woodDark, M.Wood, true)

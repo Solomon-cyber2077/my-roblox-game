@@ -410,7 +410,7 @@ local function onPhase(phase: string?)
 		end
 		-- no danger line: the route cards already show it (owner, 12-06)
 		local subtitle = table.concat(sub, "  ·  ")
-		Overlay.title(string.upper(station and station.name or "STATION"), subtitle, 2)
+		Overlay.title(string.upper(station and station.name or "STATION"), subtitle, 4) -- held long enough to read on a phone
 		audio("Brakes")
 	elseif phase == "Dwell" then
 		audio("DoorsOpen")
