@@ -1033,9 +1033,9 @@ local function build()
 
 	-- this ScreenGui is not under the main one's UIScale: shrink with it on a phone held sideways
 	local main = Registry.UIController.Gui()
-	Ui.phoneScale(rescuePanel, main, 0.75)
-	Ui.phoneScale(returnPanel, main, 0.75)
-	Ui.phoneScale(healText, main, 0.75)
+	Ui.phoneScale(rescuePanel, main, 0.65)
+	Ui.phoneScale(returnPanel, main, 0.65)
+	Ui.phoneScale(healText, main, 0.65)
 end
 
 function InjuryController.Init() end

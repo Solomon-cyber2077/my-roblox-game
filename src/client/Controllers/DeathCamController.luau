@@ -161,7 +161,7 @@ function DeathCamController.Start()
 	hint.TextStrokeTransparency = 0.5
 	hint.Visible = false
 	hint.Parent = gui
-	Ui.phoneScale(hint, Registry.UIController.Gui(), 0.75)
+	Ui.phoneScale(hint, Registry.UIController.Gui(), 0.65)
 	player.CharacterAdded:Connect(function(character)
 		stop()
 		watch(character)

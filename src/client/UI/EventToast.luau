@@ -53,7 +53,7 @@ local function build()
 		local s = math.clamp(math.min(view.X / 1366, view.Y / 768), 0.55, 1)
 		-- a touch screen a little smaller still (owner's phone run, 12-05: word popups a bit large)
 		if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
-			s *= 0.85
+			s *= 0.75
 		end
 		scale.Scale = s
 	end

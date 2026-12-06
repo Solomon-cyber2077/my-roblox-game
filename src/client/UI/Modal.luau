@@ -94,7 +94,11 @@ function Modal.new(gui: ScreenGui, titleText: string, size: Vector2): Modal
 	-- text readable on a phone held sideways (owner 11-29: bigger card text). The phone size is folded into
 	-- the fit below: a frame takes only one UIScale, so a second one for the phone overrode the fit and a
 	-- tall modal ran past the top and bottom of a short screen
-	local PHONE_SCALE = 0.88
+	-- 0.88 was still too large on a phone and a tall card ran under the top bar and the notch (owner's phone
+	-- run, 12-05: "still a bit large, and also their position makes it hard to see the whole thing")
+	local PHONE_SCALE = 0.74
+	-- room kept clear on a phone: the top bar's buttons above, the notch and rounded corners at the sides
+	local PHONE_MARGIN = Vector2.new(140, 64)
 	local header = Ui.new("Frame", {
 		Name = "Header",
 		Size = UDim2.new(1, -16, 0, 46),
@@ -168,11 +172,13 @@ function Modal.new(gui: ScreenGui, titleText: string, size: Vector2): Modal
 	local scale = Ui.new("UIScale", { Parent = frame })
 	-- the phone size, never larger than the screen: on a phone the window shrinks to fit the safe area
 	local function fitScale(): number
-		local fit = if gui:GetAttribute("Compact") == true then PHONE_SCALE else 1
+		local phone = gui:GetAttribute("Compact") == true
+		local fit = if phone then PHONE_SCALE else 1
 		local screen = frame.Parent :: GuiBase2d?
 		local screenScale = screen and screen:FindFirstChildOfClass("UIScale")
 		if screen and screenScale and screenScale.Scale > 0 then
-			local room = screen.AbsoluteSize / screenScale.Scale - Vector2.new(16, 16)
+			local room = (screen.AbsoluteSize - (if phone then PHONE_MARGIN else Vector2.new(16, 16)))
+				/ screenScale.Scale
 			fit = math.min(fit, room.X / frame.Size.X.Offset, room.Y / frame.Size.Y.Offset)
 		end
 		return fit
