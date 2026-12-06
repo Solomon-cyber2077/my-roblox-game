@@ -232,7 +232,7 @@ local function deliver(player: Player)
 end
 function Service.Activate(built: any, plan: any)
 	clearCrate()
-	if not plan.payroll then
+	if not H.Payroll or not plan.payroll then
 		return
 	end
 	local spot = plan.payroll
@@ -426,7 +426,18 @@ end
 function Service.Init()
 	stores, box, marker = Builder.stores(Registry.TrainService.Model(), Registry.TrainService.Origin())
 	prompt(box, "Deposit valuables", deposit)
-	prompt(marker, "Deliver sealed payroll", deliver)
+	if H.Payroll then
+		prompt(marker, "Deliver sealed payroll", deliver)
+	else
+		-- the plate stays only as the spot the stores are laid out from: unseen, with no lettering
+		marker.Transparency = 1
+		marker.CanQuery = false
+		for _, child in marker:GetChildren() do
+			if child:IsA("SurfaceGui") then
+				child:Destroy()
+			end
+		end
+	end
 end
 -- Takes a player off the crate and the lamp, as when they leave the game (a cash-out, CrewService).
 function Service.Drop(player: Player)

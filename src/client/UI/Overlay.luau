@@ -139,7 +139,7 @@ function Overlay.mount(gui: ScreenGui)
 	alertScale = Ui.new("UIScale", { Parent = alertLabel })
 	-- the big centre line is smaller on a phone
 	local function fitAlert()
-		alertLabel.TextSize = if gui:GetAttribute("Compact") == true then 18 else 44 -- was 28, then 22 (owner 12-05: popups still a bit large on phone)
+		alertLabel.TextSize = if gui:GetAttribute("Compact") == true then 15 else 44 -- was 28, then 22, then 18 (owner 12-05, 12-06: popups still a bit large on phone)
 	end
 	gui:GetAttributeChangedSignal("Compact"):Connect(fitAlert)
 	fitAlert()
@@ -215,7 +215,7 @@ function Overlay.mount(gui: ScreenGui)
 	titleSub.TextStrokeTransparency = 0.6
 	titleSub.Parent = title
 	local function fitTitle()
-		titleSize = if gui:GetAttribute("Compact") == true then 0.42 else 1 -- was 0.6, then 0.48 (owner 12-05)
+		titleSize = if gui:GetAttribute("Compact") == true then 0.52 else 1 -- was 0.6, then 0.48, then 0.42 (owner 12-05); 0.42 read too small on a phone (owner 12-06)
 		titleScale.Scale = titleSize
 	end
 	gui:GetAttributeChangedSignal("Compact"):Connect(fitTitle)
@@ -276,7 +276,7 @@ function Overlay.mount(gui: ScreenGui)
 		BackgroundTransparency = 1,
 		Parent = gui,
 	})
-	Ui.phoneScale(popups, gui, 0.72)
+	Ui.phoneScale(popups, gui, 0.62) -- was 0.72 (owner 12-06: a bit too large)
 
 	-- Edge effects get their own ScreenGui that covers the top bar's inset too, so the
 	-- vignettes shade the whole screen instead of leaving a lighter band along the top.

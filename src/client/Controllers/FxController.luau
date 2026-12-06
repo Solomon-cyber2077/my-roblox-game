@@ -408,11 +408,7 @@ local function onPhase(phase: string?)
 		if stop and runs == 0 then
 			table.insert(sub, `STOP {stop}`) -- after a first run the stop number is clutter (list D3)
 		end
-		-- the danger is always on the card: the watch no longer carries a slip to print it on (owner, 12-04)
-		if station and station.tier and station.tier > 0 then
-			local tier = math.clamp(station.tier, 0, 3)
-			table.insert(sub, `DANGER {string.rep("●", tier)}{string.rep("○", 3 - tier)}`)
-		end
+		-- no danger line: the route cards already show it (owner, 12-06)
 		local subtitle = table.concat(sub, "  ·  ")
 		Overlay.title(string.upper(station and station.name or "STATION"), subtitle, 2)
 		audio("Brakes")
