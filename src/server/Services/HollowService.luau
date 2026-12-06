@@ -147,6 +147,7 @@ type Hollow = {
 	stunnedUntil: number,
 	reelUntil: number,
 	wanderUntil: number,
+	home: Vector3, -- where it spawned: a Surge's patrol widens out from here
 	lastPosition: Vector3,
 	stuckSince: number,
 	stallAt: Vector3, -- where the stall window began
@@ -233,7 +234,8 @@ roomParams.FilterType = Enum.RaycastFilterType.Exclude
 roomParams.RespectCanCollide = true
 local graceUntil: { [Player]: number } = {}
 local budgetAt: { [Player]: number } = {} -- when a target's post-grab immunity ends: stalk budgets reset
-local alertUntil = 0 -- os.clock() until which every Hollow hunts the crew (a Surge)
+local alertUntil = 0 -- os.clock() until which a Surge runs: Hollows hunt crew they see, patrol for the rest
+local alertAt = 0 -- os.clock() when the Surge began (its patrol widens from then)
 local T = Difficulty.Tutorial
 local safeLights: { BasePart } = {} -- parts tagged SafeLight
 local lightScale = 0 -- the tutorial tier's safeLightScale; 0 past the tutorial
@@ -1340,13 +1342,39 @@ local function endStalk(hollow: Hollow)
 	hollow.model:SetAttribute("Frozen", nil)
 end
 
+-- A Surge's patrol: slow, starting round where the Hollow spawned and widening out over the surge
+local SURGE_PATROL_START = 14 -- studs from home at the surge's start
+local SURGE_PATROL_GROW = 2.5 -- studs added each second
+local SURGE_PATROL_PACE = 0.7 -- of its walk speed
+
+local function surgePatrolPoint(hollow: Hollow, clock: number): Vector3?
+	local plan = StationService.Plan()
+	if plan == nil then
+		return nil
+	end
+	local reach = SURGE_PATROL_START + SURGE_PATROL_GROW * math.max(0, clock - alertAt)
+	local home = StationService.ToLocal(hollow.home)
+	local angle = rng:NextNumber(0, 2 * math.pi)
+	local radius = rng:NextNumber(reach * 0.5, reach)
+	local x = math.clamp(home.X + math.sin(angle) * radius, -plan.length / 2 + 10, plan.length / 2 - 10)
+	local z = math.clamp(home.Z + math.cos(angle) * radius, safeEdge() + 8, plan.depth - 4)
+	return StationService.ToWorld(x, 3 + StationService.Ground(x, z), z)
+end
+
 local function prowl(hollow: Hollow, clock: number)
 	if clock >= hollow.wanderUntil then
-		local point = wanderPoint()
+		local surge = clock < alertUntil
+		local point = if surge then surgePatrolPoint(hollow, clock) else wanderPoint()
+		local hold = rng:NextNumber(3, 6)
 		if point then
 			moveToward(hollow, spaced(hollow, point), false)
+			if surge then
+				-- walk the whole leg before turning, so the patrol actually widens
+				local speed = math.max(1, hollow.humanoid.WalkSpeed)
+				hold = math.clamp((point - hollow.root.Position).Magnitude / speed, 3, 14)
+			end
 		end
-		hollow.wanderUntil = clock + rng:NextNumber(3, 6)
+		hollow.wanderUntil = clock + hold
 	end
 end
 
@@ -1801,7 +1829,9 @@ local function think(hollow: Hollow)
 	end
 
 	-- every crew member it can sense who is not already in another Hollow's hands
-	local wanderer = hollow.model:GetAttribute("Wanderer") == true or clock < alertUntil
+	-- a Surge chases only crew it can see; everyone else it patrols for, outward from where it spawned
+	local surge = clock < alertUntil
+	local wanderer = hollow.model:GetAttribute("Wanderer") == true
 	local tier = tutorialTier()
 	local grace = if tier then tier.grace else 0
 	local best: Player? = nil
@@ -1842,9 +1872,9 @@ local function think(hollow: Hollow)
 							or clock < (hollow.lostUntil[player] or 0)
 						then A.CloseSense
 						else A.AwarenessRange
-					-- a Surge hunts everyone; a wanderer comes looking until it loses someone
-					local homing = clock < alertUntil or (wanderer and senseRange == A.AwarenessRange)
-					if homing or visible or distance <= senseRange then
+					-- a wanderer comes looking until it loses someone; in a Surge nothing is sensed unseen
+					local homing = not surge and wanderer and senseRange == A.AwarenessRange
+					if visible or (not surge and (homing or distance <= senseRange)) then
 						if player == current then
 							currentRoot, currentDistance, currentVisible = root, distance, visible
 						end
@@ -2105,7 +2135,7 @@ local function think(hollow: Hollow)
 		hollow.target = nil
 		hollow.model:SetAttribute("Target", nil)
 		hollow.model:SetAttribute("WarningCoil", nil)
-		hollow.humanoid.WalkSpeed = walk
+		hollow.humanoid.WalkSpeed = if clock < alertUntil then walk * SURGE_PATROL_PACE else walk
 		prowl(hollow, clock)
 	end
 
@@ -2243,6 +2273,7 @@ local function add(at: CFrame, kind: string, state: string, emerge: string?): Ho
 		stunnedUntil = 0,
 		reelUntil = 0,
 		wanderUntil = 0,
+		home = at.Position,
 		lastPosition = at.Position,
 		stuckSince = os.clock(),
 		stallAt = at.Position,
@@ -2868,10 +2899,13 @@ function HollowService.TrySpawn(
 	return true, hollow.model
 end
 
--- A Surge: every Hollow at the stop wakes and hunts the nearest crew member for `seconds`.
+-- A Surge: every Hollow at the stop wakes for `seconds`, hunts any crew member it sees, and patrols
+-- slowly outward from where it spawned for the rest.
 function HollowService.Alert(seconds: number)
 	alertUntil = os.clock() + seconds
+	alertAt = os.clock()
 	for _, hollow in hollows do
+		hollow.wanderUntil = 0 -- start the patrol now, from home
 		if hollow.state == "Dormant" then
 			wake(hollow)
 		end
