@@ -316,6 +316,46 @@ function CameraController.Start()
 	local lastJoint = 0
 	local secondKickAt = math.huge
 	local kick = 0
+	-- A see-through scenery piece between the camera and you fades while it is in the way: the camera
+	-- only dodges solid parts, so walking under a station's name board filled the whole view with it
+	-- (owner's PC run, 12-05). Only non-solid parts (CanCollide off: boards, signs, trim) fade.
+	local faded: { [BasePart]: boolean } = {}
+	local fadeParams = RaycastParams.new()
+	fadeParams.FilterType = Enum.RaycastFilterType.Exclude
+	RunService:BindToRenderStep("LTO_CameraFade", Enum.RenderPriority.Camera.Value + 2, function()
+		local camera = Workspace.CurrentCamera
+		local character = Players.LocalPlayer.Character
+		local head = character and character:FindFirstChild("Head") :: BasePart?
+		local now: { [BasePart]: boolean } = {}
+		if head and camera.CameraType == Enum.CameraType.Custom then
+			local from = head.Position
+			local to = camera.CFrame.Position
+			fadeParams.FilterDescendantsInstances = { character }
+			for _ = 1, 3 do
+				local hit = Workspace:Raycast(from, to - from, fadeParams)
+				if hit == nil or not hit.Instance:IsA("BasePart") then
+					break
+				end
+				local part = hit.Instance :: BasePart
+				if part.CanCollide or part.Transparency >= 0.95 then
+					break
+				end
+				-- a part another system already hides or fades (Performance details) is left alone
+				if not faded[part] and part.LocalTransparencyModifier > 0 then
+					break
+				end
+				now[part] = true
+				part.LocalTransparencyModifier = 0.75
+				from = hit.Position + (to - from).Unit * 0.05
+			end
+		end
+		for part in faded do
+			if not now[part] then
+				part.LocalTransparencyModifier = 0
+			end
+		end
+		faded = now
+	end)
 	RunService:BindToRenderStep("LTO_CameraFeel", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
 		local camera = Workspace.CurrentCamera
 		local phase = Session.phase()

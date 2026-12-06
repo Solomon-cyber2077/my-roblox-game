@@ -259,14 +259,16 @@ function RunCard.mount(gui: ScreenGui)
 		Name = "Hint",
 		Text = "press H to hide the buttons",
 		Font = Theme.Font.type,
-		TextSize = 12,
-		Color = Theme.Color.boneDim,
+		TextSize = 16, -- was 12 in boneDim over the character's legs: hard to read (owner's PC run, 12-05)
+		Color = Theme.Color.bone,
 		-- under the ticket, on the backdrop: the foot's right is the stamp's
-		Position = UDim2.new(0, 0, 1, 8),
-		Size = UDim2.new(1, 0, 0, 22),
+		Position = UDim2.new(0, 0, 1, 10),
+		Size = UDim2.new(1, 0, 0, 24),
 		XAlign = Enum.TextXAlignment.Center,
 	})
 	hint.ZIndex = Z + 12
+	hint.TextStrokeColor3 = Theme.Color.black
+	hint.TextStrokeTransparency = 0.25
 
 	-- keep gamepad selection on AGAIN (or DEPOT) while the ticket is up
 	GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function()
