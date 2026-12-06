@@ -1322,6 +1322,17 @@ local Buildings = {
 	Rooms = table.freeze(Rooms),
 	Furniture = table.freeze(Furniture),
 
+	-- Painted surfaces for house insides (tools/lobby-tiles/paint.py house_plaster / door_wear). Until
+	-- the maps are uploaded and `uploaded` is set, walls fall back to SmoothPlastic and doors show no wear.
+	Surfaces = table.freeze({
+		plaster = table.freeze({
+			variant = "HousePlaster", -- src/materials/HousePlaster.model.json, BaseMaterial Plaster
+			mean = { 191, 181, 162 }, -- the colour map's average (tools/lobby-tiles/out/means.json)
+			uploaded = false,
+		}),
+		doorWear = nil :: string?, -- the uploaded door_wear.png asset id
+	}),
+
 	Wall = 1, -- exterior wall thickness
 	Partition = 0.8, -- interior wall thickness
 	Inset = 0.6, -- exterior walls stand this far inside the foundation's edge

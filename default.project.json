@@ -65,6 +65,9 @@
       },
       "LobbyDado": {
         "$path": "src/materials/LobbyDado.model.json"
+      },
+      "HousePlaster": {
+        "$path": "src/materials/HousePlaster.model.json"
       }
     },
     "Players": {

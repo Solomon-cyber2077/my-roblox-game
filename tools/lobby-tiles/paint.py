@@ -11,6 +11,14 @@ Two MaterialVariants and one overlay, all painted from scratch with noise, no ph
   path     a Texture laid on the walk's top face, 8 studs across: the worn path down the middle
            (dulled, lightly polished) and dirt banked along both sides
 
+House insides (Config/Buildings Surfaces), painted after the hall's maps with their own seed so the
+hall's maps never change:
+  house_plaster  painted lime plaster over 12 studs (MaterialVariant HousePlaster, BaseMaterial Plaster):
+                 soft trowel waves, fine grain, uneven soiling and a few faint damp blooms
+  door_wear      RGBA Decal stretched over each face of a door leaf: scuffs along the bottom, hand
+                 grime at knob height on both edges (a leaf's knob may be either side), a few clustered
+                 paint chips showing dark wood
+
 Every map tiles seamlessly (all noise is periodic). No pixel is pure white or pure black. Normal maps
 are tangent space, +Y up (OpenGL), as Roblox reads them. Same seed, same maps.
 """
@@ -266,6 +274,43 @@ def path(rng):
     Image.fromarray(img, "RGBA").save(os.path.join(OUT, "path_color.png"))
 
 
+def house_plaster(rng):
+    shape = (SIZE, SIZE)
+    waves = fbm(rng, shape, (90, 40), (0.7, 0.3))
+    grain = fbm(rng, shape, (2.5, 1.0), (0.6, 0.4))
+    height = waves * 0.8 + grain * 0.2
+    base = np.array([194, 184, 164], float)
+    mottle = fbm(rng, shape, (120, 50, 20), (0.5, 0.3, 0.2))
+    soil = smoothstep(0.1, 0.8, fbm(rng, shape, (70, 25), (0.7, 0.3)))
+    damp = smoothstep(0.4, 0.9, noise(rng, shape, 110))
+    col = base[None, None, :] * (1 + mottle[..., None] * 0.05 + grain[..., None] * 0.025)
+    col = col * (1 - soil[..., None] * 0.07)
+    col = col * (1 - damp[..., None] * 0.06) + np.array([60, 40, 20]) * damp[..., None] * 0.02
+    rough = np.clip(0.82 + grain * 0.06 - damp * 0.08, 0, 1)
+    return col, normal_from_height(height, 6.0), rough
+
+
+def door_wear(rng):
+    w, h = 512, 1024
+    yy = np.linspace(1, 0, h)[:, None] * np.ones((1, w))  # 0 at the foot, 1 at the head
+    xx = np.ones((h, 1)) * np.linspace(-1, 1, w)[None, :]
+    n1 = ndimage.gaussian_filter(rng.standard_normal((h, w)), 18)
+    n1 /= np.abs(n1).max()
+    n2 = ndimage.gaussian_filter(rng.standard_normal((h, w)), 6)
+    n2 /= np.abs(n2).max()
+    scuff = (1 - smoothstep(0.0, 0.2, yy)) * (0.55 + n1 * 0.35)
+    hand = np.exp(-((yy - 0.42) ** 2) / 0.006) * smoothstep(0.55, 0.95, np.abs(xx)) * (0.5 + n1 * 0.4)
+    patch = smoothstep(0.15, 0.3, n1)
+    chips = (smoothstep(0.55, 0.62, n2) * patch) * 0.9
+    dirt_a = np.clip(scuff * 0.6 + hand * 0.45 + n1.clip(0) * 0.08, 0, 0.75)
+    alpha = np.clip(dirt_a + chips, 0, 0.9)
+    mix = chips / (alpha + 1e-6)
+    rgb = np.array([46, 38, 30]) * (1 - mix[..., None]) + np.array([62, 40, 24]) * mix[..., None]
+    img = np.dstack([np.clip(rgb, 8, 247), np.clip(alpha * 255, 0, 255)]).astype(np.uint8)
+    os.makedirs(OUT, exist_ok=True)
+    Image.fromarray(img, "RGBA").save(os.path.join(OUT, "door_wear.png"))
+
+
 def main():
     rng = np.random.default_rng(1871)
     means = {}
@@ -276,6 +321,13 @@ def main():
         save(key + "_roughness", gray=rough)
         means[key] = [round(float(v)) for v in img.reshape(-1, 3).mean(0)]
     path(rng)
+    house = np.random.default_rng(1900)
+    col, nrm, rough = house_plaster(house)
+    img = save("house_plaster_color", rgb=col)
+    save("house_plaster_normal", normal=nrm)
+    save("house_plaster_roughness", gray=rough)
+    means["house_plaster"] = [round(float(v)) for v in img.reshape(-1, 3).mean(0)]
+    door_wear(house)
     with open(os.path.join(OUT, "means.json"), "w") as f:
         json.dump(means, f, indent=1)
     print(json.dumps(means))

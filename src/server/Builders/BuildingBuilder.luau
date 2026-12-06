@@ -32,7 +32,7 @@ local InteriorFinish = require(script.Parent.InteriorFinish)
 local Lettering = require(script.Parent.Lettering)
 local SignArt = require(script.Parent.SignArt)
 
-export type Lamp = { light: PointLight, bulb: BasePart, works: boolean }
+export type Lamp = { light: PointLight?, bulb: BasePart, works: boolean }
 export type Lock = { leaf: BasePart, door: BuildingGen.Door, open: CFrame }
 export type Handle = {
 	lamps: { Lamp },
@@ -48,6 +48,15 @@ local M = Enum.Material
 local LAMP = rgb(255, 214, 160)
 local DEAD = rgb(70, 66, 60)
 local PLASTER = rgb(190, 180, 160)
+-- the tint that brings the plaster variant's colour map (mean in Config/Buildings Surfaces) back to PLASTER
+local PLASTER_TINT = (function()
+	local m = Buildings.Surfaces.plaster.mean
+	return rgb(
+		math.min(255, 190 * 255 / m[1]),
+		math.min(255, 180 * 255 / m[2]),
+		math.min(255, 160 * 255 / m[3])
+	)
+end)()
 local CEILING = rgb(150, 142, 128)
 local GLASS = rgb(140, 160, 170)
 local MOON = rgb(150, 172, 215)
@@ -118,10 +127,19 @@ function BuildingBuilder.build(
 		local y = (piece.y0 + piece.y1) / 2
 		local color = if piece.exterior then wallColor else PLASTER
 		local mat = if piece.exterior then wallMaterial else M.Plaster
-		if piece.axis == "X" then
-			block(Vector3.new(length, height, piece.thick), at(mid, y, piece.fixed), color, mat)
-		else
-			block(Vector3.new(piece.thick, height, length), at(piece.fixed, y, mid), color, mat)
+		local wall = if piece.axis == "X"
+			then block(Vector3.new(length, height, piece.thick), at(mid, y, piece.fixed), color, mat)
+			else block(Vector3.new(piece.thick, height, length), at(piece.fixed, y, mid), color, mat)
+		if not piece.exterior then
+			-- inside plaster: the fine painted lime variant once its maps are uploaded; until then
+			-- SmoothPlastic, since Roblox's Plaster tiles so large it reads as rock at arm's length
+			local finish = Buildings.Surfaces.plaster
+			if finish.uploaded then
+				wall.MaterialVariant = finish.variant
+				wall.Color = PLASTER_TINT
+			else
+				wall.Material = M.SmoothPlastic
+			end
 		end
 	end
 
@@ -334,6 +352,74 @@ function BuildingBuilder.build(
 		SignArt.dress(tablet, Enum.NormalId.Front, "datestone_ashgrove") -- the one date stone (Config/Buildings)
 	end
 
+	-- A four-panel door leaf (two tall panels over two short), centred on `cf`: local X across the
+	-- leaf, Z through it; `free` (+1/-1) is the side of its free edge. The frame (stiles, rails,
+	-- muntin) and a thin backing between them are the door on every setting; the raised fields,
+	-- knob and hinges are micro detail. Painted wear lies over both faces once uploaded.
+	local function panelLeaf(cf: CFrame, lw: number, lh: number, free: number)
+		local paint = Kit.shade(trim, 0.7)
+		local T = 0.25
+		-- stiles and muntin narrow with a narrow leaf (a half of a pair), so the muntin never lies over a stile
+		local st, topRail, lock, bot, mun = math.min(0.9, lw * 0.2), 0.9, 1.1, 1.3, math.min(0.7, lw * 0.14)
+		local function piece(sx: number, sy: number, sz: number, x: number, y: number): BasePart
+			return block(Vector3.new(sx, sy, sz), cf * CFrame.new(x, y - lh / 2, 0), paint, M.Wood, false)
+		end
+		piece(st, lh, T, -lw / 2 + st / 2, lh / 2)
+		piece(st, lh, T, lw / 2 - st / 2, lh / 2)
+		local inner = lw - 2 * st
+		local lz = 3.6
+		piece(inner, topRail, T, 0, lh - topRail / 2)
+		piece(inner, bot, T, 0, bot / 2)
+		piece(inner, lock, T, 0, lz)
+		local up0, up1, lo0, lo1 = lz + lock / 2, lh - topRail, bot, lz - lock / 2
+		piece(mun, up1 - up0, T, 0, (up0 + up1) / 2)
+		piece(mun, lo1 - lo0, T, 0, (lo0 + lo1) / 2)
+		-- the sunk panels: one thin board behind the whole frame
+		piece(lw - 0.1, lh - 0.1, 0.1, 0, lh / 2)
+		local pw = (inner - mun) / 2
+		for _, band in { { up0, up1 }, { lo0, lo1 } } do
+			for _, px in { -(mun + pw) / 2, (mun + pw) / 2 } do
+				detail(piece(pw - 0.35, band[2] - band[1] - 0.35, 0.2, px, (band[1] + band[2]) / 2))
+			end
+		end
+		-- the knob: one round brass boss through the leaf, showing on both faces (a ball each side cost
+		-- ten times the triangles)
+		detail(
+			Kit.cylinder(
+				parent,
+				T + 0.5,
+				0.36,
+				cf * CFrame.new(free * (lw / 2 - 0.45), lz - lh / 2, 0) * CFrame.Angles(0, math.rad(90), 0),
+				rgb(150, 120, 70),
+				{ material = M.Metal, collide = false }
+			)
+		)
+		for _, y in { 1.2, lh - 1.2 } do
+			detail(
+				block(
+					Vector3.new(0.12, 0.7, 0.3),
+					cf * CFrame.new(-free * (lw / 2 + 0.02), y - lh / 2, 0),
+					rgb(60, 58, 56),
+					M.Metal,
+					false
+				)
+			)
+		end
+		-- painted wear (scuffs low, hand grime by the knob, a few chips) on a clear card over each face
+		local wear = Buildings.Surfaces.doorWear
+		if wear then
+			for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+				local card = detail(block(Vector3.new(lw, lh, T + 0.24), cf, paint, M.SmoothPlastic, false))
+				card.Transparency = 1
+				card.CastShadow = false
+				local decal = Instance.new("Decal")
+				decal.Texture = `rbxassetid://{wear}`
+				decal.Face = face
+				decal.Parent = card
+			end
+		end
+	end
+
 	-- doors ------------------------------------------------------------------------------------
 	local locks: { Lock } = {}
 	for _, door in plan.doors do
@@ -370,17 +456,16 @@ function BuildingBuilder.build(
 			for _, side in leaves do
 				local hinge = base * CFrame.new(side * w / 2, 0, door.outward * (Buildings.Wall / 2 + 0.2))
 				local swing = hinge * Kit.angles(0, side * door.outward * (60 + rng:NextNumber() * 20), 0)
-				block(
-					Vector3.new(leafWidth, Buildings.DoorHeight - 0.3, 0.25),
+				panelLeaf(
 					swing
 						* CFrame.new(
 							-side * leafWidth / 2,
 							(Buildings.DoorHeight - 0.3) / 2,
 							door.outward * 0.15
 						),
-					Kit.shade(trim, 0.7),
-					M.Wood,
-					false
+					leafWidth,
+					Buildings.DoorHeight - 0.3,
+					-side
 				)
 			end
 		elseif door.locked then
@@ -537,11 +622,15 @@ function BuildingBuilder.build(
 				shadow = false,
 			})
 		bulb.Name = "Bulb"
-		local light = Kit.pointLight(bulb, LAMP, 0.8, 22, false)
-		light.Enabled = lamp.works
-		light:SetAttribute("Base", 0.8)
-		light:SetAttribute("Flicker", lamp.works)
-		CollectionService:AddTag(light, "LTO_BuildingLamp")
+		-- a dead lamp gets no light at all: nothing wakes one, and an off light still costs the stop's budget
+		local light: PointLight? = nil
+		if lamp.works then
+			local on = Kit.pointLight(bulb, LAMP, 0.8, 22, false)
+			on:SetAttribute("Base", 0.8)
+			on:SetAttribute("Flicker", true)
+			CollectionService:AddTag(on, "LTO_BuildingLamp")
+			light = on
+		end
 		table.insert(lamps, { light = light, bulb = bulb, works = lamp.works })
 	end
 

@@ -1,0 +1,7 @@
+{
+ "className": "MaterialVariant",
+ "properties": {
+  "BaseMaterial": "Plaster",
+  "StudsPerTile": 12
+ }
+}
