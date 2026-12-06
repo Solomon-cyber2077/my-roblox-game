@@ -1421,6 +1421,11 @@ function Hud.mount(gui: ScreenGui)
 		if os.clock() - buttonTouchAt < 0.4 or buttonAt(position) then
 			return
 		end
+		-- a tap in the thumb zones (the button cluster and the stick, padded) is never the world's
+		local inset = GuiService:GetGuiInset()
+		if TouchButtons.inThumbZone(position) or TouchButtons.inThumbZone(position - inset) then
+			return
+		end
 		local inv = State.GetPrivate({ "inventory" })
 		if inv and inv.items and Inventory.canUseHand(inv, handSlot, promptOnE()) then
 			Net.Fire("UseItem", handSlot)

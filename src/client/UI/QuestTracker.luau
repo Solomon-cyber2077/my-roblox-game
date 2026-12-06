@@ -16,6 +16,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Tuning = require(ReplicatedStorage.Shared.Config.Tuning)
@@ -32,6 +33,11 @@ type Entry = { npc: string, name: string, title: string, text: string, status: s
 local CANVAS = Vector2.new(540, 580) -- the face is 2.7 x 2.9 studs
 local SHOW_SECONDS = 6
 local NEAR_BOARD = 10 -- studs from the errand board: the readable slip shows on screen
+-- a phone reads the board itself, in larger print: no slip pops up on screen (owner, 12-05: "shouldnt exist on
+-- mobile, just size up the words on the poster itself"). A smaller canvas on the same face draws every word
+-- bigger, and the printed head (crest, notice line) gives up its room to the errands
+local PHONE = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local PHONE_CANVAS = 0.76
 local NOTES_H = 86 -- the run notes along the board's foot, over the company's line
 
 local function marks(tier: number): string
@@ -109,7 +115,8 @@ local function screenList(gui: ScreenGui, board: () -> BasePart?): ({ Entry }) -
 		local character = Players.LocalPlayer.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local near = face ~= nil and root ~= nil and (root.Position - face.Position).Magnitude < NEAR_BOARD
-		frame.Visible = count > 0
+		frame.Visible = not PHONE
+			and count > 0
 			and (near or (gui:GetAttribute("Compact") ~= true and (not Session.isMember() or recent)))
 	end)
 	return function(list: { Entry })
@@ -167,7 +174,7 @@ function QuestTracker.mount(gui: ScreenGui)
 		Name = "ErrandBoard",
 		ResetOnSpawn = false, -- boarding respawns you aboard; the board must survive it
 		Face = Enum.NormalId.Front,
-		CanvasSize = CANVAS,
+		CanvasSize = if PHONE then CANVAS * PHONE_CANVAS else CANVAS,
 		LightInfluence = 0.6,
 		SizingMode = Enum.SurfaceGuiSizingMode.FixedSize,
 		Parent = playerGui,
@@ -287,6 +294,7 @@ function QuestTracker.mount(gui: ScreenGui)
 		end
 		Ui.new("ImageLabel", {
 			Name = "Crest",
+			Visible = not PHONE,
 			Size = UDim2.new(1, 0, 0, 34),
 			BackgroundTransparency = 1,
 			Image = Theme.Image.crest,
@@ -296,13 +304,13 @@ function QuestTracker.mount(gui: ScreenGui)
 			Parent = body,
 		})
 		Ui.text({
-			Text = "LAST TRAIN OUT RAILWAY  ·  NOTICE TO CREW",
+			Text = if PHONE then "" else "LAST TRAIN OUT RAILWAY  ·  NOTICE TO CREW",
 			Font = Theme.Font.type,
 			TextSize = 17,
 			Color = Theme.Color.inkSoft,
 			XAlign = Enum.TextXAlignment.Center,
 			LayoutOrder = 1,
-			Size = UDim2.new(1, 0, 0, 20),
+			Size = UDim2.new(1, 0, 0, if PHONE then 0 else 20),
 		}).Parent =
 			body
 		Ui.text({

@@ -2469,9 +2469,10 @@ local function sightingSpot(root: BasePart): Vector3?
 	local base = if look.Magnitude > 0.1 then math.atan2(look.X, look.Z) else 0
 	local function search(distances: { number }): Vector3?
 		for _, distance in distances do
-			for i = 0, 23 do
-				-- ahead first, sweeping out to the sides and round behind
-				local turn = (if i % 2 == 0 then 1 else -1) * math.ceil(i / 2) * math.rad(15)
+			-- ahead first, sweeping out to the sides, never further round than SpawnDegrees (not behind)
+			local steps = 2 * math.floor(T.Sighting.SpawnDegrees / 10)
+			for i = 0, steps do
+				local turn = (if i % 2 == 0 then 1 else -1) * math.ceil(i / 2) * math.rad(10)
 				local angle = base + turn
 				local guess = root.Position + Vector3.new(math.sin(angle), 0, math.cos(angle)) * distance
 				local ground = Workspace:Raycast(guess + Vector3.yAxis * 12, -Vector3.yAxis * 40, sightParams)
@@ -2542,7 +2543,12 @@ sightingThink = function(hollow: Hollow, dt: number)
 	for _, player in Registry.CrewService.AlivePlayers() do
 		local root = characterRoot(player)
 		if root then
-			local sight = clearBetween(position, root.Position)
+			-- seen only while on their screen: line of sight and within ViewDegrees of where they face
+			local look, to = flat(root.CFrame.LookVector), flat(position - root.Position)
+			local inView = look.Magnitude > 0.1
+				and to.Magnitude > 0.1
+				and look.Unit:Dot(to.Unit) >= math.cos(math.rad(T.Sighting.ViewDegrees))
+			local sight = inView and clearBetween(position, root.Position)
 			local distance = (root.Position - position).Magnitude
 			if sight then
 				Registry.TelemetryService.HollowSeen(player)

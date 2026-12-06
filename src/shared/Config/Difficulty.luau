@@ -175,12 +175,16 @@ return table.freeze({
 		-- stamp within LatencyMax of arrival, so this cannot buy more than the tolerance allows.
 		-- 0.04 still left phone players tapping before the marker reached the zone (owner's phone run,
 		-- 12-04: "i have to click before it reaches the bar"); phone touch-to-engine is ~80-120 ms.
-		TouchLead = 0.1,
+		-- 0.1 (with two frames of FrameLead) moved every phone tap ~0.17 s back, about 50 degrees of the marker:
+		-- once PressReach trusted the whole stamp (12-04), a tap with the marker in the zone was judged before it
+		-- and missed every time (owner's phone run, 12-05: "i clearly hit the press button right, every time, and
+		-- it missed"). The grab check now stamps the frame the player saw, so this is the digitiser alone
+		TouchLead = 0.03,
 		-- every press is also stamped one frame earlier: the marker the player timed it against was
 		-- drawn a frame ago, which is ~7 ms at 144 fps and ~36 ms on a 28 fps phone (the bot playtests'
 		-- phone grab gap). Capped; the server's LatencyMax clamp still bounds any stamp
-		FrameLead = 2, -- frames: the drawn marker is a frame old and the screen shows it a frame later
-		FrameLeadMax = 0.07, -- seconds
+		FrameLead = 1, -- frames: the drawn marker is a frame old and the screen shows it a frame later
+		FrameLeadMax = 0.04, -- seconds
 		-- a claimed press time is trusted this far back from its arrival, whatever the ping reads. A ping
 		-- based reach swung with every phone Wi-Fi spike, so the same perfect tap landed Good one time and
 		-- Miss the next (owner's phone run, 12-04: "skill check fluctuates in accuracy")

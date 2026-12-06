@@ -164,6 +164,11 @@ return table.freeze({
 		MaxSeconds = 12, -- it withdraws by now whatever happens
 		WithdrawSeconds = 8, -- walking away, then it is gone
 		RetrySeconds = 1, -- no spot in view yet: look again this often while someone is off the train
+		-- it only appears ahead of the player, and only time with it on screen counts as seen: placed anywhere
+		-- in line of sight (behind too) and counted by line of sight alone, it could come and go behind a
+		-- player who never saw it (owner's phone run, 12-05: "at the very first stop ... i didnt see the stalker once")
+		SpawnDegrees = 40, -- placed within this of where the player faces (the camera, in the Locked view)
+		ViewDegrees = 55, -- seen: in line of sight and within this of where a player faces
 	}),
 
 	-- Stop 3 of a first run: one Stalker, a wanderer-with-stalk (Design step 5, FIXED).

@@ -90,4 +90,30 @@ function TouchButtons.freshPress(input: InputObject): boolean
 	return os.clock() - started < 0.12
 end
 
+-- Whether a screen point (AbsolutePosition space) lies in the thumb zones, where a tap is meant for a control
+-- and never for the world: the whole button cluster with the jump button, padded a fingertip all round and run
+-- out to the screen's right and bottom edges, and the movement stick's corner. A tap that just misses RUN's
+-- edge used the item in hand (owner's phone runs, 12-04 and 12-05), and Roblox does not always report such a
+-- tap as a button's.
+local FINGER = 36
+function TouchButtons.inThumbZone(p: Vector2): boolean
+	local c = TouchButtons.layout()
+	local rects = { jumpRect(), c.run, c.look, c.ping, c.action, c.bag }
+	for _, r in c.belt do
+		table.insert(rects, r)
+	end
+	local left, top = math.huge, math.huge
+	for _, r in rects do
+		left = math.min(left, r.x)
+		top = math.min(top, r.y)
+	end
+	if p.X >= left - FINGER and p.Y >= top - FINGER then
+		return true
+	end
+	-- the movement stick: Roblox's thumbstick lives in the lower left (the dynamic one anywhere on the left
+	-- half's lower part)
+	local view = Workspace.CurrentCamera.ViewportSize
+	return p.X <= view.X * 0.4 and p.Y >= view.Y * 0.55
+end
+
 return TouchButtons

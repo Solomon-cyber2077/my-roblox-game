@@ -115,6 +115,8 @@ function Overlay.mount(gui: ScreenGui)
 	end
 	placeFeed()
 	gui:GetAttributeChangedSignal("Compact"):Connect(placeFeed)
+	-- every word popup reads a little smaller on a phone (owner's phone run, 12-05)
+	Ui.phoneScale(feed, gui, 0.8)
 
 	alertLabel = Ui.text({
 		Name = "Alert",
@@ -137,7 +139,7 @@ function Overlay.mount(gui: ScreenGui)
 	alertScale = Ui.new("UIScale", { Parent = alertLabel })
 	-- the big centre line is smaller on a phone
 	local function fitAlert()
-		alertLabel.TextSize = if gui:GetAttribute("Compact") == true then 28 else 44
+		alertLabel.TextSize = if gui:GetAttribute("Compact") == true then 22 else 44 -- was 28 (owner 12-05: popups a bit large on phone)
 	end
 	gui:GetAttributeChangedSignal("Compact"):Connect(fitAlert)
 	fitAlert()
@@ -213,7 +215,7 @@ function Overlay.mount(gui: ScreenGui)
 	titleSub.TextStrokeTransparency = 0.6
 	titleSub.Parent = title
 	local function fitTitle()
-		titleSize = if gui:GetAttribute("Compact") == true then 0.6 else 1
+		titleSize = if gui:GetAttribute("Compact") == true then 0.48 else 1 -- was 0.6 (owner 12-05)
 		titleScale.Scale = titleSize
 	end
 	gui:GetAttributeChangedSignal("Compact"):Connect(fitTitle)
@@ -264,6 +266,7 @@ function Overlay.mount(gui: ScreenGui)
 	slateLabel.TextScaled = true
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 22, MinTextSize = 12, Parent = slateLabel })
 	slateLabel.Parent = slate
+	Ui.phoneScale(slate, gui, 0.8)
 
 	popups = Ui.new("Frame", {
 		Name = "Popups",
@@ -273,6 +276,7 @@ function Overlay.mount(gui: ScreenGui)
 		BackgroundTransparency = 1,
 		Parent = gui,
 	})
+	Ui.phoneScale(popups, gui, 0.8)
 
 	-- Edge effects get their own ScreenGui that covers the top bar's inset too, so the
 	-- vignettes shade the whole screen instead of leaving a lighter band along the top.

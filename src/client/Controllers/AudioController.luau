@@ -7,8 +7,8 @@
 	drives the eerie bed, and the hall bed plays only in the Depot.
 
 	The landscape shapes the mix too: inside a tunnel the world takes a hallway
-	reverb and the wheels get louder, the whistle blows as the locomotive nears
-	a portal, the wind rises and brightens on gorge bridges, and the rail joints
+	reverb and the wheels get louder (no tunnel whistle: owner, 12-05),
+	the wind rises and brightens on gorge bridges, and the rail joints
 	clack under the wheels (every rail length, the second bogie just after).
 
 	Stops get a soundscape of their own, built from the same recordings slowed
@@ -413,9 +413,8 @@ function AudioController.Start()
 			task.wait(1)
 		end
 	end)
-	Registry.SceneryController.TunnelAhead:Connect(function()
-		AudioController.Play("Whistle")
-	end)
+	-- no whistle before a tunnel: during a ride it only bothered the crew; the whistle is kept for when it
+	-- means something (boarding, the departure warnings, last call) (owner, 12-05)
 	local ambientReverb = Enum.ReverbType.NoReverb
 	-- the carriage door, heard through the walls as you cross it either way
 	Registry.ThresholdController.Crossed:Connect(function(inside: boolean)

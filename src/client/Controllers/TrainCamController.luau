@@ -82,6 +82,7 @@ local nextButton: TextButton
 local backButton: TextButton
 local zoomIn: TextButton
 local zoomOut: TextButton
+local placeBar: () -> () = function() end -- the bar where the device wants it (Start)
 local savedFov = 70
 local touch: InputObject? = nil
 local rayParams = RaycastParams.new()
@@ -155,6 +156,7 @@ local function setActive(on: boolean)
 		end
 		refreshFilter()
 		label()
+		placeBar()
 		bar.Visible = true
 		ContextActionService:BindAction("LTO_TrainCamNext", function(_, state)
 			if state == Enum.UserInputState.Begin then
@@ -314,6 +316,22 @@ function TrainCamController.Start()
 		Parent = screen,
 	})
 	Ui.new("UISizeConstraint", { MaxSize = Vector2.new(540, 82), Parent = bar })
+	-- a phone: smaller and up at the top centre, clear of the thumbs and the touch buttons along the bottom
+	-- (owner's phone run, 12-05: the zoom, back and next were too large and in an awkward spot)
+	local barScale = Ui.new("UIScale", { Scale = 1, Parent = bar })
+	placeBar = function()
+		if phone() then
+			bar.AnchorPoint = Vector2.new(0.5, 0)
+			bar.Position = UDim2.new(0.5, 0, 0, 6)
+			bar.Size = UDim2.fromOffset(400, 82)
+			barScale.Scale = 0.78
+		else
+			bar.AnchorPoint = Vector2.new(0.5, 1)
+			bar.Position = UDim2.new(0.5, -104, 1, -112)
+			bar.Size = UDim2.new(1, -240, 0, 82)
+			barScale.Scale = 1
+		end
+	end
 	barLabel = Ui.text({
 		Text = "",
 		Font = Theme.Font.display,

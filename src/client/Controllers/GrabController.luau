@@ -79,6 +79,7 @@ local escapeShown = 0
 local heartAt = 0
 local gaspAt = 0 -- the rush's next gasp for breath
 local check: SkillCheck.Check? = nil -- the check on screen now
+local drawnAt = 0 -- server time of the marker last drawn
 local pressed = false -- its one press has gone to the server
 local finishFrom = 0 -- server times the grab's clock runs between
 local finishAt = 0
@@ -143,8 +144,11 @@ local function press()
 		return
 	end
 	pressed = true
-	-- the instant the key went down, on the clock that draws the marker (a tap arrives late)
-	local at = Workspace:GetServerTimeNow() - SkillCheck.frameLead(FrameTime.get())
+	-- the marker as it was on screen: the server time of the last frame drawn (a frame-old guess before the
+	-- first draw), and a tap a touch-screen moment earlier still
+	local at = if drawnAt > 0
+		then drawnAt
+		else Workspace:GetServerTimeNow() - SkillCheck.frameLead(FrameTime.get())
 	if UserInputService:GetLastInputType() == Enum.UserInputType.Touch then
 		at -= Difficulty.SkillCheck.TouchLead
 	end
@@ -673,6 +677,7 @@ function GrabController.Start()
 			return
 		end
 		local now = Workspace:GetServerTimeNow()
+		drawnAt = now
 		local escape = (model:GetAttribute("GrabEscape") :: number?) or 0
 		escapeShown += (escape - escapeShown) * math.min(dt * 12, 1)
 		Struggle.set(escapeShown, now)
@@ -781,6 +786,7 @@ function GrabController.Check(data: SkillCheck.Check)
 	end
 	check = data
 	pressed = false
+	drawnAt = 0
 	Struggle.zone(data.zoneStart, data.zoneWidth, data.greatWidth)
 	audio("WarnTick", 0.8, 1.2)
 end

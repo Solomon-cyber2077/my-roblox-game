@@ -7,6 +7,7 @@
 ]]
 
 local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Theme = require(script.Parent.Theme)
@@ -50,6 +51,10 @@ local function build()
 	local function fit()
 		local view = camera.ViewportSize
 		local s = math.clamp(math.min(view.X / 1366, view.Y / 768), 0.55, 1)
+		-- a touch screen a little smaller still (owner's phone run, 12-05: word popups a bit large)
+		if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+			s *= 0.85
+		end
 		scale.Scale = s
 	end
 	camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
