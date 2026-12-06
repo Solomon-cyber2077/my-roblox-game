@@ -940,9 +940,9 @@ local Tuning = {
 			Grounds = false, -- the stalking grounds (ruins, well yards, copses, wall and fence runs) and the patient stalk
 			Buildings = false, -- the kit over every building (windows, roofs, chimneys, landmarks)
 			Yard = false, -- yard surfaces, seam plates, verge weeds and the canopy's valance
-			Ground = false, -- levels, banks, retaining walls and stairs (Config/Stations terrain), cobbled lanes, dead gas posts, tree belts
-			Facing = false, -- every building and structure turned to front its nearest lane (the platform row faces the train)
-			Plan = false, -- each stop laid out as a place (Config/StationPlans): streets, frontage, signature pieces, planted trees; no name boards (needs Ground and Facing)
+			Ground = true, -- levels, banks, retaining walls and stairs (Config/Stations terrain), cobbled lanes, dead gas posts, tree belts
+			Facing = true, -- every building and structure turned to front its nearest lane (the platform row faces the train)
+			Plan = true, -- each stop laid out as a place (Config/StationPlans): streets, frontage, signature pieces, planted trees; no name boards (needs Ground and Facing)
 			Full = false, -- the town plan built out (Config/StationPlans full): back plots behind the closed houses, back land, each stop's landmarks; lighter boundary walls and fences (needs Plan)
 		} :: { [string]: boolean },
 		-- the Ground part: what goes with the levels (the same on both graphics settings: it all changes play)

@@ -665,7 +665,12 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 			if lit <= Stations.Lamps.LitMax then
 				break
 			end
-			light.Enabled = false
+			-- nothing turns these on again, so they go rather than sit off against LightMax
+			if (light.Parent :: Instance).Name == "Moonlight" then
+				(light.Parent :: Instance):Destroy() -- the pane's glow part with it
+			else
+				light:Destroy() -- the room bulb stays, unlit
+			end
 			lit -= 1
 		end
 	end

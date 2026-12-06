@@ -1876,9 +1876,9 @@ Builders.LampPost = function(ctx)
 	Kit.post(ctx.parent, 1.4, 1.1, base * CFrame.new(0, 0.7, 0), iron, { material = M.Metal, collide = true })
 	Kit.post(
 		ctx.parent,
-		h,
+		h - 0.2,
 		0.42,
-		base * CFrame.new(0, h / 2, 0),
+		base * CFrame.new(0, (h + 0.2) / 2, 0), -- foot inside the base, not flush with its underside
 		iron,
 		{ material = M.Metal, collide = true }
 	)
