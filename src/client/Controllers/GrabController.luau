@@ -109,6 +109,7 @@ local dying: RBXScriptConnection? = nil
 type Saved = { humanoid: Humanoid?, autoRotate: boolean }
 local saved: Saved? = nil
 local eyeOffset = Vector3.new(0, 4, 10)
+local holder: Model? = nil -- the Hollow holding you, kept for the view after it lets go
 local hiddenParts: { [BasePart]: number } = {} -- your own parts hidden for the first-person grab view, with their old modifier
 local faceLight: Attachment? = nil -- the Stoker's face light while he holds you (Tuning.BruteRemake.FaceLight)
 
@@ -174,6 +175,7 @@ local function holderHead(model: Model): Vector3?
 	local link = model:FindFirstChild("GrabbedBy")
 	local hollow = if link and link:IsA("ObjectValue") then link.Value else nil
 	if hollow and hollow:IsA("Model") then
+		holder = hollow
 		local head = hollow:FindFirstChild("Head") :: BasePart?
 		if head then
 			return head.Position
@@ -424,7 +426,36 @@ local function unlock()
 			local root = own and own:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root and eyeOffset then
 				local look = root.Position + Vector3.yAxis * 1.5
-				camera.CFrame = CFrame.lookAt(root.Position + eyeOffset, look)
+				local eye = root.Position + eyeOffset
+				-- the Hollow is still at your back or your face as it lets go: the view goes on your far side
+				-- from it, so it stands in view beyond you. Behind you with the Hollow in between, the camera
+				-- was pushed through its body (a grey wall for ~5 s, then see-through limbs at the lens: PC run, 12-05)
+				local hollowRoot = holder
+					and holder.Parent
+					and (holder:FindFirstChild("HumanoidRootPart") or holder.PrimaryPart) :: BasePart?
+				if hollowRoot then
+					local away = (root.Position - hollowRoot.Position) * Vector3.new(1, 0, 1)
+					if away.Magnitude > 0.1 then
+						eye = root.Position + away.Unit * 9 + Vector3.yAxis * 3.5
+					end
+					-- for a moment the camera looks through it rather than snapping in front of it
+					local parts: { BasePart } = {}
+					for _, part in (holder :: Model):GetDescendants() do
+						if part:IsA("BasePart") and part.CanQuery then
+							part.CanQuery = false
+							table.insert(parts, part)
+						end
+					end
+					task.delay(3, function()
+						for _, part in parts do
+							if part.Parent then
+								part.CanQuery = true
+							end
+						end
+					end)
+				end
+				holder = nil
+				camera.CFrame = CFrame.lookAt(eye, look)
 				camera.Focus = CFrame.new(look)
 			end
 			camera.CameraType = Enum.CameraType.Custom

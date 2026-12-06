@@ -1997,6 +1997,11 @@ local function think(hollow: Hollow)
 				surge = clock < alertUntil,
 				seized = false,
 			}, settings)
+			-- prey that walks right into a frozen Stalker is taken, not stood inside: held by the look, it
+			-- stood with its body through the player's for 10 s and more (owner's PC run, 12-05)
+			if reason == nil and faced and bestDistance < H.StopShort then
+				reason = "touched"
+			end
 			if reason then
 				endStalk(hollow)
 				setState(hollow, "Hunt")
