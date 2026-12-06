@@ -603,9 +603,17 @@ function GrabController.Start()
 	-- Test runs: F8 toggles DevAutoCheck (see the render loop), only in Studio or for the person who
 	-- owns this experience, so it works in a private test place and never for players
 	local me = Players.LocalPlayer
-	if
-		RunService:IsStudio() or (game.CreatorType == Enum.CreatorType.User and game.CreatorId == me.UserId)
-	then
+	-- the owner of a group-owned experience is the group's top rank (255)
+	local function owner(): boolean
+		if game.CreatorType == Enum.CreatorType.User then
+			return game.CreatorId == me.UserId
+		end
+		local ok, rank = pcall(function()
+			return me:GetRankInGroup(game.CreatorId)
+		end)
+		return ok and rank == 255
+	end
+	if RunService:IsStudio() or owner() then
 		UserInputService.InputBegan:Connect(function(input: InputObject)
 			if input.KeyCode == Enum.KeyCode.F8 then
 				me:SetAttribute("DevAutoCheck", me:GetAttribute("DevAutoCheck") ~= true)
