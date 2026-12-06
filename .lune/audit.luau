@@ -470,6 +470,14 @@ table.insert(targets, {
 	exempt. Bone and parchment (inside the band) belong on trim only, which the owner judges.
 ]]
 local SURFACE_LO, SURFACE_HI = 18, 232 -- Config/Surfaces SurfaceRule
+-- colour-map averages of the uploaded MaterialVariants (their parts' Color is a tint over the map)
+local VARIANT_MEANS: { [string]: { number } } = {}
+do
+	local plaster = load(Shared.Config.Buildings).Surfaces.plaster
+	if plaster.uploaded then
+		VARIANT_MEANS[plaster.variant] = plaster.mean
+	end
+end
 function surfaceRule(model: any): { string }
 	local counts: { [string]: number } = {}
 	for _, part in model:GetDescendants() do
@@ -480,7 +488,9 @@ function surfaceRule(model: any): { string }
 			and part.Material.Name ~= "Glass"
 		then
 			local c = part.Color
-			local r, g, b = math.round(c.R * 255), math.round(c.G * 255), math.round(c.B * 255)
+			-- a MaterialVariant with a colour map shows the map tinted by Color: judge what is shown
+			local mean = VARIANT_MEANS[part.MaterialVariant] or { 255, 255, 255 }
+			local r, g, b = math.round(c.R * mean[1]), math.round(c.G * mean[2]), math.round(c.B * mean[3])
 			local high = math.max(r, g, b) > SURFACE_HI
 			local low = math.max(r, g, b) < SURFACE_LO
 			if high or low then

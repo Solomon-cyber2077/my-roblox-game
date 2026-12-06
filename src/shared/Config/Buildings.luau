@@ -1328,9 +1328,9 @@ local Buildings = {
 		plaster = table.freeze({
 			variant = "HousePlaster", -- src/materials/HousePlaster.model.json, BaseMaterial Plaster
 			mean = { 191, 181, 162 }, -- the colour map's average (tools/lobby-tiles/out/means.json)
-			uploaded = false,
+			uploaded = true, -- maps uploaded 2026-12-06 (image ids in the model.json)
 		}),
-		doorWear = nil :: string?, -- the uploaded door_wear.png asset id
+		doorWear = "86944431387330" :: string?, -- door_wear.png, image id (uploaded 2026-12-06)
 	}),
 
 	Wall = 1, -- exterior wall thickness
