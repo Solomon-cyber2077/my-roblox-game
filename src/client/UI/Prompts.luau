@@ -37,22 +37,66 @@ local function wireTaps(chip: TextButton, prompt: ProximityPrompt, inputType: En
 	if not (tappable(prompt, inputType) and prompt.ClickablePrompt) then
 		return
 	end
+	-- A touch that slides off as a camera drag is not a press (phone run, 12-06: a drag that began on
+	-- the workbench chip opened the Workshop). A quick prompt fires on a still release; a hold prompt
+	-- starts at once and lets go if the finger travels.
+	local SLIDE = 14 -- pixels a finger may wander and still be a tap
 	local pressing: InputObject? = nil
+	local held = false
+	local function finish(input: InputObject, fire: boolean)
+		if input ~= pressing then
+			return
+		end
+		pressing = nil
+		if held then
+			held = false
+			prompt:InputHoldEnd()
+		elseif fire then
+			prompt:InputHoldBegin()
+			prompt:InputHoldEnd()
+		end
+	end
 	chip.InputBegan:Connect(function(input)
+		local touch = input.UserInputType == Enum.UserInputType.Touch
 		if
-			(
-				input.UserInputType == Enum.UserInputType.Touch
-				or input.UserInputType == Enum.UserInputType.MouseButton1
-			) and TouchButtons.freshPress(input)
+			not (touch or input.UserInputType == Enum.UserInputType.MouseButton1)
+			or not TouchButtons.freshPress(input)
 		then
-			pressing = input
+			return
+		end
+		if not touch then
+			pressing, held = input, true
+			prompt:InputHoldBegin()
+			return
+		end
+		pressing = input
+		local start = input.Position
+		held = prompt.HoldDuration > 0
+		if held then
 			prompt:InputHoldBegin()
 		end
+		local moved, ended
+		moved = input:GetPropertyChangedSignal("Position"):Connect(function()
+			if (input.Position - start).Magnitude > SLIDE then
+				moved:Disconnect()
+				ended:Disconnect()
+				finish(input, false)
+			end
+		end)
+		ended = input:GetPropertyChangedSignal("UserInputState"):Connect(function()
+			if
+				input.UserInputState == Enum.UserInputState.End
+				or input.UserInputState == Enum.UserInputState.Cancel
+			then
+				moved:Disconnect()
+				ended:Disconnect()
+				finish(input, input.UserInputState == Enum.UserInputState.End)
+			end
+		end)
 	end)
 	chip.InputEnded:Connect(function(input)
-		if input == pressing then
-			pressing = nil
-			prompt:InputHoldEnd()
+		if input.UserInputType ~= Enum.UserInputType.Touch then
+			finish(input, false)
 		end
 	end)
 end

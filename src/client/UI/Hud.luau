@@ -249,7 +249,7 @@ function Hud.mount(gui: ScreenGui)
 		if compact then
 			-- a phone is short: above the lifted watch the plate ran into the leak slot and the crew
 			-- roster, so there it sits to the left of the case, level with its middle
-			local caseLeft = WATCH / 2 + WATCH * WATCH_SCALE * 0.6 + 10 -- clear of the bezel (1.2x the case)
+			local caseLeft = WATCH / 2 + WATCH * WATCH_SCALE * 0.6 + 22 -- clear of the bezel (1.2x the case); +10 let a long line touch it (phone run, 12-06)
 			plate.AnchorPoint = Vector2.new(1, 0.5)
 			plate.Position = UDim2.new(1, -caseLeft, 1, -WATCH / 2)
 			watchFade.group.Size = UDim2.fromOffset(caseLeft + width + 6, WATCH + 16)
@@ -261,6 +261,55 @@ function Hud.mount(gui: ScreenGui)
 	end
 	fitPlate()
 	gui:GetAttributeChangedSignal("Compact"):Connect(fitPlate)
+	-- On a phone a prompt chip in the world (the car's workbench above all) can stand right over the
+	-- plate's two lines and both read as one jumble (phone run, 12-06): the lines step aside while one does
+	local shownPrompts: { [ProximityPrompt]: boolean } = {}
+	ProximityPromptService.PromptShown:Connect(function(prompt)
+		shownPrompts[prompt] = true
+	end)
+	ProximityPromptService.PromptHidden:Connect(function(prompt)
+		shownPrompts[prompt] = nil
+	end)
+	local CHIP_HALF = Vector2.new(150, 40) -- about half a chip, in screen pixels
+	local plateHidden = false
+	task.spawn(function()
+		while true do
+			task.wait(0.15)
+			Safe.call("HudPlateChip", function()
+				local over = false
+				local camera = workspace.CurrentCamera
+				if gui:GetAttribute("Compact") == true and camera then
+					local top, size = plate.AbsolutePosition, plate.AbsoluteSize
+					local inset = GuiService:GetGuiInset()
+					for prompt in shownPrompts do
+						local parent = prompt.Parent
+						local at: Vector3? = if parent and parent:IsA("BasePart")
+							then parent.Position
+							elseif parent and parent:IsA("Attachment") then parent.WorldPosition
+							else nil
+						if at then
+							local screen, visible = camera:WorldToViewportPoint(at)
+							local p = Vector2.new(screen.X, screen.Y) - inset
+							if
+								visible
+								and p.X + CHIP_HALF.X > top.X
+								and p.X - CHIP_HALF.X < top.X + size.X
+								and p.Y + CHIP_HALF.Y > top.Y
+								and p.Y - CHIP_HALF.Y < top.Y + size.Y
+							then
+								over = true
+								break
+							end
+						end
+					end
+				end
+				if over ~= plateHidden then
+					plateHidden = over
+					plate.Visible = not over
+				end
+			end)
+		end
+	end)
 	local plateStatus = ""
 
 	local function circle(name: string, size: number, color: Color3, parent: Instance, y: number?): Frame

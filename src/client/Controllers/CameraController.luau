@@ -322,6 +322,8 @@ function CameraController.Start()
 	local faded: { [BasePart]: boolean } = {}
 	local fadeParams = RaycastParams.new()
 	fadeParams.FilterType = Enum.RaycastFilterType.Exclude
+	local nearParams = OverlapParams.new()
+	nearParams.MaxParts = 24
 	RunService:BindToRenderStep("LTO_CameraFade", Enum.RenderPriority.Camera.Value + 2, function()
 		local camera = Workspace.CurrentCamera
 		local character = Players.LocalPlayer.Character
@@ -347,6 +349,24 @@ function CameraController.Start()
 				now[part] = true
 				part.LocalTransparencyModifier = 0.75
 				from = hit.Position + (to - from).Unit * 0.05
+			end
+		end
+		-- and a see-through piece right in front of the lens (a name board you walk past fills half the
+		-- view without ever crossing the line to your head; phone run, 12-06)
+		if head and camera.CameraType == Enum.CameraType.Custom then
+			local lens = camera.CFrame
+			for _, part in
+				Workspace:GetPartBoundsInRadius(lens.Position + lens.LookVector * 2.5, 3, nearParams)
+			do
+				if
+					not part.CanCollide
+					and part.Transparency < 0.95
+					and not part:IsDescendantOf(character :: Model)
+					and (faded[part] or part.LocalTransparencyModifier == 0)
+				then
+					now[part] = true
+					part.LocalTransparencyModifier = 0.75
+				end
 			end
 		end
 		for part in faded do
