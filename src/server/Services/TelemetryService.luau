@@ -285,7 +285,15 @@ local function milestone(player: Player, funnel: string, step: number)
 	TelemetryService.Funnel(player, funnel, sessionId, step, Config.Funnels[funnel][step], nil)
 end
 
+-- A team test account (Tuning.Telemetry.TeamUserIds) or any Studio session.
+local function isTeam(player: Player): boolean
+	return RunService:IsStudio() or table.find(T.TeamUserIds, player.UserId) ~= nil
+end
+
 local function experienceOf(player: Player): string
+	if isTeam(player) then
+		return "team"
+	end
 	local profile = DataService.GetProfile(player)
 	local runs = if profile then profile.stats.runs or 0 else 0
 	return if runs > 0 then "returning" else "first_run"
@@ -1194,6 +1202,9 @@ local function onPlayerAdded(player: Player)
 		if IS_CAR_SERVER then "car" else "hall",
 		if joinData and joinData.SourcePlaceId then "teleport" else "direct",
 	})
+	if isTeam(player) then
+		keep(player, "team_session", 1, { if RunService:IsStudio() then "studio" else "roster" })
+	end
 	if early[player] ~= nil then
 		TelemetryService.ReportDevice(player, early[player])
 		early[player] = nil

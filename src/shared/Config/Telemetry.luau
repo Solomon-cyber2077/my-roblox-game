@@ -27,7 +27,7 @@ end
 
 local Vocab = table.freeze({
 	Device = list({ "phone", "tablet", "desktop", "console", "unknown" }),
-	Experience = list({ "first_run", "returning" }),
+	Experience = list({ "first_run", "returning", "team" }),
 	CrewSize = list({ "1", "2", "3", "4" }),
 	RunTier = list({ "1", "2", "3", "4", "5" }), -- Difficulty.RunTier.Max
 	TutorialTier = list({ "0", "1", "2", "3" }),

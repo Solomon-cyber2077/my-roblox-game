@@ -25,6 +25,7 @@ local TeleportService = game:GetService("TeleportService")
 local Shared = ReplicatedStorage.Shared
 local Tuning = require(Shared.Config.Tuning)
 local CrewQueue = require(Shared.Logic.CrewQueue)
+local Retry = require(Shared.Logic.Retry)
 local Safe = require(Shared.Util.Safe)
 
 local StateService = require(script.Parent.StateService)
@@ -49,37 +50,55 @@ local function good()
 	healthyAt = os.clock()
 end
 
+-- One MemoryStore request, retried a little: MemoryStore sometimes answers InternalError for a moment
+-- (seen live on the lock's Update and the queue's GetRange), and a retry inside the same pass keeps that
+-- from costing a matcher tick or a hall's refresh. Every call here is safe to repeat: UpdateAsync runs
+-- its transform again on the current value, and claim/unclaim/takeLock check the match id or owner.
+-- Still failing after the last try: the error goes up as before (callers pcall it).
+local function request(call: () -> any): any
+	local ok, result = Retry.run(call, C.StoreTries, C.StoreRetryDelay, task.wait)
+	if not ok then
+		error(result, 0)
+	end
+	good()
+	return result
+end
+
 local function wrap(name: string): CrewQueue.Store
 	local map = MemoryStoreService:GetSortedMap(name)
 	return {
 		get = function(key: string): any
-			local value = map:GetAsync(key)
-			good()
-			return value
+			return request(function()
+				return map:GetAsync(key)
+			end)
 		end,
 		set = function(key: string, value: any, ttl: number, sortKey: number?)
-			map:SetAsync(key, value, ttl, sortKey)
-			good()
+			request(function()
+				return map:SetAsync(key, value, ttl, sortKey)
+			end)
 		end,
 		update = function(key: string, transform: (any) -> any, ttl: number): any
-			local result = map:UpdateAsync(key, function(old: any, sortKey: any)
-				local new = transform(old)
-				if new == nil then
-					return nil
-				end
-				-- keep the ticket's place in the queue (its `since`)
-				return new, sortKey or (if type(new) == "table" then new.since else nil)
-			end, ttl)
-			good()
-			return result
+			return request(function()
+				return map:UpdateAsync(key, function(old: any, sortKey: any)
+					local new = transform(old)
+					if new == nil then
+						return nil
+					end
+					-- keep the ticket's place in the queue (its `since`)
+					return new, sortKey or (if type(new) == "table" then new.since else nil)
+				end, ttl)
+			end)
 		end,
 		remove = function(key: string)
-			map:RemoveAsync(key)
-			good()
+			request(function()
+				map:RemoveAsync(key)
+				return nil
+			end)
 		end,
 		range = function(count: number): { { key: string, value: any } }
-			local items = map:GetRangeAsync(Enum.SortDirection.Ascending, count)
-			good()
+			local items = request(function()
+				return map:GetRangeAsync(Enum.SortDirection.Ascending, count)
+			end)
 			local rows = {}
 			for _, item in items do
 				table.insert(rows, { key = item.key, value = item.value })

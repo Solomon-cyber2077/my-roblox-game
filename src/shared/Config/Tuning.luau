@@ -107,6 +107,8 @@ local Tuning = {
 		TeleportTries = 3, -- attempts at a matched teleport before the car opens again
 		FallbackAfter = 12, -- seconds past a car's countdown with no match before it leaves on its own
 		HealthySeconds = 15, -- the queue counts as working this long after its last good MemoryStore call
+		StoreTries = 3, -- attempts per MemoryStore call: a passing InternalError is retried inside the same pass
+		StoreRetryDelay = 0.2, -- seconds before the 2nd attempt, doubled before the 3rd (0.6 s at most)
 	},
 
 	Motion = {
@@ -871,6 +873,9 @@ local Tuning = {
 		SinkEnabled = true,
 		SinkRetries = 3,
 		SinkRetryDelay = 1,
+		-- Team test accounts: their events carry the experience "team" (not first_run/returning) and their
+		-- sink sessions a team_session record, so test visits drop out of player counts. Studio is always team.
+		TeamUserIds = table.freeze({ 11744048795 }),
 		ShutdownWaitSeconds = 20, -- BindToClose waits this long for the last flushes
 		DumpMaxKeys = 200, -- Dev `telemetry dump` reads at most this many keys
 		PollSeconds = 1, -- crew status checks (off the train, late joiners)
