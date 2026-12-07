@@ -63,6 +63,8 @@ type Visitor = {
 	healthReports: number, -- client health reports kept from this server
 	timings: { [string]: number }, -- first_session_timing milestones waiting for the profile and device
 	buffer: TelemetrySink.Buffer,
+	session: string, -- this connection's sink session id (a rejoin to the same server gets a new one)
+	seq: number, -- sink records kept this session
 	flushing: boolean,
 	again: boolean, -- records arrived for a flush while one was running; run it once more after
 	left: boolean, -- the player has left; unsent records wait in `departed`
@@ -139,13 +141,27 @@ local function custom(fields: Fields?): { [string]: string }
 	return out
 end
 
-local function keep(player: Player, name: string, value: number, fields: Fields?)
-	local visitor = visitors[player]
-	if visitor and sinkStore then
+local function stamp(visitor: Visitor, name: string, value: number, fields: Fields?)
+	if sinkStore then
+		visitor.seq += 1
 		TelemetrySink.add(
 			visitor.buffer,
-			TelemetrySink.record(os.clock() - visitor.joinedAt, name, value, fields)
+			TelemetrySink.record(
+				os.clock() - visitor.joinedAt,
+				name,
+				value,
+				fields,
+				visitor.session,
+				visitor.seq
+			)
 		)
+	end
+end
+
+local function keep(player: Player, name: string, value: number, fields: Fields?)
+	local visitor = visitors[player]
+	if visitor then
+		stamp(visitor, name, value, fields)
 	end
 end
 
@@ -693,11 +709,8 @@ function TelemetryService.SaveFailed(player: Player, kind: string, reason: strin
 	local ok, why = Telemetry.check("save_failed", fields)
 	if ok then
 		local visitor = visitors[player] or departed[player]
-		if visitor and sinkStore then
-			TelemetrySink.add(
-				visitor.buffer,
-				TelemetrySink.record(os.clock() - visitor.joinedAt, "save_failed", round(value, 1), fields)
-			)
+		if visitor then
+			stamp(visitor, "save_failed", round(value, 1), fields)
 		end
 		diagnose(player, "event", "save_failed", value, fields)
 	else
@@ -1050,7 +1063,14 @@ local function flush(player: Player, visitor: Visitor): boolean
 	local started = os.clock()
 	local count = #visitor.buffer.pending
 	local snapshot = table.move(visitor.buffer.pending, 1, count, 1, {})
-	local key = TelemetrySink.key(game.PlaceId, serverId, player.UserId)
+	local key = TelemetrySink.key(serverId, player.UserId)
+	if not TelemetrySink.fits(key) then
+		-- cannot happen with a checked server id; a bad key would fail every retry, so stop here
+		visitor.flushing = false
+		inFlight -= 1
+		warn(`[Telemetry] sink key too long, records kept in memory: {key}`)
+		return false
+	end
 	local dropped = visitor.buffer.dropped
 	local total = dropped
 	local ok, err = Retry.run(function()
@@ -1093,13 +1113,24 @@ function TelemetryService.FlushAll()
 end
 
 -- Dev `telemetry dump [serverId]`: every sink key of this place (or of one server) as CSV.
-function TelemetryService.Dump(server: string?)
+-- `telemetry dump v1 [serverId]` reads the schema 1 store (only Studio's short keys ever landed there).
+function TelemetryService.Dump(server: string?, legacyServer: string?)
+	local legacy = server == "v1"
 	local store = sinkStore
+	if legacy and store then
+		local ok, result = pcall(function()
+			return DataStoreService:GetDataStore(T.SinkLegacyStore)
+		end)
+		store = if ok then result else nil
+	end
 	if store == nil then
 		print("[Telemetry] the sink is off or its DataStore is unavailable")
 		return
 	end
-	local pages = store:ListKeysAsync(TelemetrySink.prefix(game.PlaceId, server), 50)
+	local prefix = if legacy
+		then TelemetrySink.legacyPrefix(game.PlaceId, legacyServer)
+		else TelemetrySink.prefix(server)
+	local pages = store:ListKeysAsync(prefix, 50)
 	local keys = 0
 	print(TelemetrySink.csvHeader())
 	while keys < T.DumpMaxKeys do
@@ -1121,6 +1152,14 @@ function TelemetryService.Dump(server: string?)
 	print(`[Telemetry] dumped {keys} key(s); this server is {serverId}`)
 end
 
+-- A teleport is about to take these players to another server (CarService: hall to car, car back to
+-- the hall), so the export reads the session_ended that follows as a transfer, not a quit.
+function TelemetryService.Transferring(players: { Player }, to: string, matchId: string?)
+	for _, player in players do
+		keep(player, "transfer_out", #players, if matchId then { to, matchId } else { to })
+	end
+end
+
 function TelemetryService.ServerId(): string
 	return serverId
 end
@@ -1137,6 +1176,8 @@ local function onPlayerAdded(player: Player)
 		healthReports = 0,
 		timings = {},
 		buffer = TelemetrySink.newBuffer(),
+		session = string.sub(string.lower((string.gsub(HttpService:GenerateGUID(false), "-", ""))), 1, 12),
+		seq = 0,
 		flushing = false,
 		again = false,
 		left = false,
@@ -1145,6 +1186,14 @@ local function onPlayerAdded(player: Player)
 		lastGrab = nil,
 	}
 	visitors[player] = visitor
+	-- server arrival, before any wait on the profile or device: value is the UTC start (os.time),
+	-- fields the place version, this server's role and whether the player came by teleport
+	local joinData = player:GetJoinData()
+	keep(player, "session_started", os.time(), {
+		tostring(game.PlaceVersion),
+		if IS_CAR_SERVER then "car" else "hall",
+		if joinData and joinData.SourcePlaceId then "teleport" else "direct",
+	})
 	if early[player] ~= nil then
 		TelemetryService.ReportDevice(player, early[player])
 		early[player] = nil
@@ -1247,13 +1296,11 @@ local function poll()
 end
 
 function TelemetryService.Init()
-	serverId = if game.JobId ~= ""
-		then game.JobId
-		else `studio-{string.sub(HttpService:GenerateGUID(false), 1, 8)}`
+	serverId = TelemetrySink.serverId(game.JobId, TelemetrySink.studioId(HttpService:GenerateGUID(false)))
 	local wanted = T.SinkEnabled or RunService:IsStudio() or game.PrivateServerId ~= ""
 	if wanted then
 		local ok, result = pcall(function()
-			return DataStoreService:GetDataStore(T.SinkStore)
+			return DataStoreService:GetDataStore(T.SinkStore, TelemetrySink.scope(game.PlaceId))
 		end)
 		if ok then
 			sinkStore = result

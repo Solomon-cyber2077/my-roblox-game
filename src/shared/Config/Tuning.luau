@@ -864,7 +864,8 @@ local Tuning = {
 	-- (Logic/TelemetrySink). The sink always runs in Studio and private servers; SinkEnabled turns it
 	-- on for public servers. PROVISIONAL: store name, flush interval, cap; SinkEnabled goes false after G1.
 	Telemetry = {
-		SinkStore = "TelemetryLog_v1",
+		SinkStore = "TelemetryLog_v2", -- schema 2: scoped by place, `<serverId>:<userId>` keys (Logic/TelemetrySink)
+		SinkLegacyStore = "TelemetryLog_v1", -- schema 1, read only by `telemetry dump v1`
 		SinkFlushSeconds = 30,
 		SinkMaxRecords = 2000, -- per player per server, well under the DataStore value limit
 		SinkEnabled = true,

@@ -151,6 +151,13 @@ local function teleport(crew: { Player }, match: CrewQueue.Match?): boolean
 	for _, player in crew do
 		table.insert(userIds, player.UserId)
 	end
+	Safe.call(
+		"CarService.transferMark",
+		Registry.TelemetryService.Transferring,
+		crew,
+		"car",
+		match and match.matchId
+	)
 	local ok, err = pcall(function()
 		local options = Instance.new("TeleportOptions")
 		-- ReservedServerAccessCode and ShouldReserveServer are deprecated (still live) and missing from newer
@@ -326,6 +333,7 @@ local function settleAfterRun()
 			end
 		end
 		if #leaving > 0 then
+			Safe.call("CarService.transferMark", Registry.TelemetryService.Transferring, leaving, "hall", nil)
 			task.spawn(pcall, TeleportService.TeleportAsync, TeleportService, game.PlaceId, leaving)
 		end
 		task.wait(0.25)

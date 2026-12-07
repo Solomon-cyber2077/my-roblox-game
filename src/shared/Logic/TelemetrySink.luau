@@ -1,9 +1,15 @@
 --!strict
 --[[
 	The durable playtest sink (Design step 0, Gate G1): every telemetry call is also kept as a record in a
-	DataStore, one key per player per server (`<placeId>/<serverId>/<userId>`), so a closed playtest
-	can be read back after its servers have shut down. Pure: Services/TelemetryService owns the
-	buffers and the store; this module holds the record, buffer, cap and CSV rules.
+	DataStore, one key per player per server, so a closed playtest can be read back after its servers have
+	shut down. Pure: Services/TelemetryService owns the buffers and the store; this module holds the key,
+	record, buffer, cap and CSV rules.
+
+	Schema 2 keys: the store is scoped to the place (`scope`), and a key is `<serverId>:<userId>`. The
+	server id is the JobId with its dashes removed (32 characters) or, in Studio, `studio` plus 8 hex
+	characters, so every key fits Roblox's 50-character limit (a 36-character JobId inside the old
+	`<placeId>/<jobId>/<userId>` key did not, and production rejected every write). Each connection gets
+	its own session id and a sequence number per record, so a rejoin to the same server reads apart.
 
 	A buffer collects records until a flush. A flush merges what is pending onto what the key
 	already holds; a failed flush leaves the buffer as it was. A key never holds more than `max`
@@ -19,6 +25,8 @@ export type Record = {
 	f1: string?,
 	f2: string?,
 	f3: string?,
+	s: string?, -- session: one connection to this server (schema 2)
+	q: number?, -- sequence within the session, from 1
 }
 
 export type Buffer = {
@@ -28,11 +36,42 @@ export type Buffer = {
 
 TelemetrySink.Overflow = "sink_overflow"
 
-function TelemetrySink.key(placeId: number, serverId: string, userId: number): string
-	return `{placeId}/{serverId}/{userId}`
+TelemetrySink.Schema = 2
+TelemetrySink.MaxName = 50 -- Roblox's limit for a key name and a scope
+
+-- The server part of a key: a JobId without dashes (lower case, letters and digits only, at most 32
+-- characters), or `fallback` when the JobId is empty or not that shape (Studio has no JobId).
+function TelemetrySink.serverId(jobId: string, fallback: string): string
+	local id = string.lower((string.gsub(jobId, "-", "")))
+	if id == "" or #id > 32 or string.find(id, "[^%w]") then
+		return fallback
+	end
+	return id
 end
 
-function TelemetrySink.prefix(placeId: number, serverId: string?): string
+-- Studio's stand-in server id from a GUID: `studio` and its first 8 hex characters.
+function TelemetrySink.studioId(guid: string): string
+	return `studio{string.sub(string.lower((string.gsub(guid, "[^%w]", ""))), 1, 8)}`
+end
+
+function TelemetrySink.scope(placeId: number): string
+	return tostring(placeId)
+end
+
+function TelemetrySink.key(serverId: string, userId: number): string
+	return `{serverId}:{userId}`
+end
+
+function TelemetrySink.prefix(serverId: string?): string
+	return if serverId and serverId ~= "" then `{serverId}:` else ""
+end
+
+function TelemetrySink.fits(name: string): boolean
+	return #name > 0 and #name <= TelemetrySink.MaxName
+end
+
+-- The schema 1 prefix, kept only so `telemetry dump v1` can read what Studio wrote before.
+function TelemetrySink.legacyPrefix(placeId: number, serverId: string?): string
 	return if serverId then `{placeId}/{serverId}/` else `{placeId}/`
 end
 
@@ -40,7 +79,14 @@ function TelemetrySink.newBuffer(): Buffer
 	return { pending = {}, dropped = 0 }
 end
 
-function TelemetrySink.record(t: number, name: string, value: number, fields: { string | false }?): Record
+function TelemetrySink.record(
+	t: number,
+	name: string,
+	value: number,
+	fields: { string | false }?,
+	session: string?,
+	seq: number?
+): Record
 	local f = fields or {}
 	local function slot(i: number): string?
 		local v = f[i]
@@ -53,6 +99,8 @@ function TelemetrySink.record(t: number, name: string, value: number, fields: { 
 		f1 = slot(1),
 		f2 = slot(2),
 		f3 = slot(3),
+		s = session,
+		q = seq,
 	}
 end
 
@@ -110,7 +158,7 @@ function TelemetrySink.flushed(buffer: Buffer, count: number, dropped: number)
 end
 
 function TelemetrySink.csvHeader(): string
-	return "key,t,name,value,f1,f2,f3"
+	return "key,session,seq,t,name,value,f1,f2,f3"
 end
 
 function TelemetrySink.csv(key: string, records: { Record }): { string }
@@ -118,10 +166,17 @@ function TelemetrySink.csv(key: string, records: { Record }): { string }
 	for _, r in records do
 		table.insert(
 			rows,
-			table.concat(
-				{ key, tostring(r.t), r.name, tostring(r.value), r.f1 or "", r.f2 or "", r.f3 or "" },
-				","
-			)
+			table.concat({
+				key,
+				r.s or "",
+				if r.q then tostring(r.q) else "",
+				tostring(r.t),
+				r.name,
+				tostring(r.value),
+				r.f1 or "",
+				r.f2 or "",
+				r.f3 or "",
+			}, ",")
 		)
 	end
 	return rows

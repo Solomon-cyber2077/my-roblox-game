@@ -399,7 +399,7 @@ end
 Commands.telemetry = function(_, args)
 	local telemetry = Registry.TelemetryService
 	if args[1] == "dump" then
-		telemetry.Dump(args[2])
+		telemetry.Dump(args[2], args[3])
 	elseif args[1] == "flush" then
 		telemetry.FlushAll()
 		print("[Dev] telemetry flush started")

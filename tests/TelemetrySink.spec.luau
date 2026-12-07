@@ -12,10 +12,52 @@ local function records(count: number, from: number?): { any }
 end
 
 describe("TelemetrySink records", function()
-	it("keys by place, server and user", function()
-		expect(TelemetrySink.key(123, "job", 7)).toBe("123/job/7")
-		expect(TelemetrySink.prefix(123, "job")).toBe("123/job/")
-		expect(TelemetrySink.prefix(123)).toBe("123/")
+	it("keys by server and user inside a place scope", function()
+		expect(TelemetrySink.key("job", 7)).toBe("job:7")
+		expect(TelemetrySink.prefix("job")).toBe("job:")
+		expect(TelemetrySink.prefix()).toBe("")
+		expect(TelemetrySink.prefix("")).toBe("")
+		expect(TelemetrySink.scope(91247088125378)).toBe("91247088125378")
+	end)
+
+	it("fits a production JobId and an 11-digit user id under the 50-character limit", function()
+		local jobId = "9F2C1A7E-3B4D-4E5F-8A6B-1C2D3E4F5A6B" -- production shape, 36 characters
+		local server = TelemetrySink.serverId(jobId, "fallback")
+		expect(server).toBe("9f2c1a7e3b4d4e5f8a6b1c2d3e4f5a6b")
+		expect(#server).toBe(32)
+		local key = TelemetrySink.key(server, 12345678901)
+		expect(#key).toBe(44)
+		expect(TelemetrySink.fits(key)).toBe(true)
+		-- headroom for user ids up to 17 digits
+		expect(TelemetrySink.fits(TelemetrySink.key(server, 12345678901234567))).toBe(true)
+		-- the schema 1 key that production rejected
+		expect(TelemetrySink.fits(`91247088125378/{jobId}/12345678901`)).toBe(false)
+		expect(TelemetrySink.fits(TelemetrySink.scope(91247088125378))).toBe(true)
+	end)
+
+	it("falls back for Studio's empty JobId and anything not GUID-shaped", function()
+		local studio = TelemetrySink.studioId("{AB12CD34-0000-0000-0000-000000000000}")
+		expect(studio).toBe("studioab12cd34")
+		expect(TelemetrySink.serverId("", studio)).toBe(studio)
+		expect(TelemetrySink.serverId("a/b", studio)).toBe(studio)
+		expect(TelemetrySink.serverId(string.rep("a", 40), studio)).toBe(studio)
+		expect(TelemetrySink.fits(TelemetrySink.key(studio, 12345678901))).toBe(true)
+		expect(TelemetrySink.fits("")).toBe(false)
+	end)
+
+	it("keeps the schema 1 prefix for the legacy reader", function()
+		expect(TelemetrySink.legacyPrefix(123, "job")).toBe("123/job/")
+		expect(TelemetrySink.legacyPrefix(123)).toBe("123/")
+	end)
+
+	it("stamps session and sequence, so a same-server rejoin reads apart", function()
+		local a =
+			TelemetrySink.record(0.5, "session_started", 1765000000, { "16", "hall", "direct" }, "aaa", 1)
+		local b =
+			TelemetrySink.record(0.4, "session_started", 1765000300, { "16", "hall", "direct" }, "bbb", 1)
+		local rows = TelemetrySink.csv("job:7", { a, b })
+		expect(rows[1]).toBe("job:7,aaa,1,0.5,session_started,1765000000,16,hall,direct")
+		expect(rows[2]).toBe("job:7,bbb,1,0.4,session_started,1765000300,16,hall,direct")
 	end)
 
 	it("keeps only string fields and rounds time to a hundredth", function()
@@ -85,7 +127,7 @@ describe("TelemetrySink buffers", function()
 			"1/j/2",
 			{ TelemetrySink.record(3, "session_ended", 12.5, { "Lobby", "desktop", false }) }
 		)
-		expect(TelemetrySink.csvHeader()).toBe("key,t,name,value,f1,f2,f3")
-		expect(rows[1]).toBe("1/j/2,3,session_ended,12.5,Lobby,desktop,")
+		expect(TelemetrySink.csvHeader()).toBe("key,session,seq,t,name,value,f1,f2,f3")
+		expect(rows[1]).toBe("1/j/2,,,3,session_ended,12.5,Lobby,desktop,")
 	end)
 end)
