@@ -47,6 +47,13 @@ local function hasKeyboard(): boolean
 end
 local ticket: ImageLabel? = nil
 local shownFor: string? = nil
+-- A tap or button already on its way when the ticket appears (mashing the grab struggle on a phone)
+-- must not close it unread: closing and AGAIN wait this long after it shows.
+local SETTLE_SECONDS = 2.5
+local shownAt = 0
+local function settled(): boolean
+	return os.clock() - shownAt >= SETTLE_SECONDS
+end
 
 local function hide()
 	if root.Visible then
@@ -99,6 +106,9 @@ local function refreshAgain()
 end
 
 local function pressAgain()
+	if not settled() then
+		return
+	end
 	local eligible, chose = againState()
 	if eligible and chose ~= "again" then
 		Net.Fire("Again", true)
@@ -106,6 +116,9 @@ local function pressAgain()
 end
 
 local function depot()
+	if not settled() then
+		return
+	end
 	local eligible = againState()
 	if eligible then
 		Net.Fire("Again", false)
@@ -139,6 +152,7 @@ local function show()
 	hint.Visible = hasKeyboard()
 	refreshAgain()
 
+	shownAt = os.clock()
 	root.Visible = true
 	GuiService.SelectedObject = if againButton.Visible then againButton else closeButton
 	ContextActionService:BindActionAtPriority("LTO_RunCard", function(_, inputState, input)
@@ -182,7 +196,11 @@ function RunCard.mount(gui: ScreenGui)
 		ZIndex = Z,
 		Parent = gui,
 	})
-	root.Activated:Connect(hide)
+	root.Activated:Connect(function()
+		if settled() then
+			hide()
+		end
+	end)
 	-- one large bottom row: AGAIN, the crew's ready count, DEPOT; the stamps sit above it
 	againButton = Ui.button("AGAIN", "Primary", pressAgain, {
 		Name = "Again",
