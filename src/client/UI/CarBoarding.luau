@@ -226,7 +226,7 @@ function CarBoardingUi.mount(gui: ScreenGui)
 			and (profile.tutorialRuns or 0) == 0
 			and (stats and stats.runs or 0) == 0
 		then
-			Overlay.alert("Want to go now? Press START to leave right away.", nil, 5)
+			Overlay.alert("Want to go now? Press START to leave faster.", nil, 5)
 		end
 	end
 	local glows: { [number]: { BasePart } } = {}

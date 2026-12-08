@@ -122,6 +122,7 @@ local function onRepair(player: Player, prompt: ProximityPrompt)
 	end
 	local done
 	state, done = Breakdown.repair(state, now())
+	Registry.TelemetryService.Act(player, "fixed", if done then "breakdown_done" else "breakdown")
 	NetService.FireAll(
 		"Notify",
 		"Crew",

@@ -258,6 +258,10 @@ local function complete(heal: Heal)
 	set(patient, Injury.restore(InjuryService.Get(patient)))
 	NetService.FireAll("Fx", "ArmRestored", { userId = patient.UserId, arm = arm })
 	NetService.Fire("Fx", patient, "Heal", {})
+	Registry.TelemetryService.Act(patient, "completed", `heal {heal.source}`)
+	if heal.provider and heal.provider ~= patient then
+		Registry.TelemetryService.Act(heal.provider, "completed", "heal ally")
+	end
 end
 
 -- One step of a heal: interrupted, still going, or done.

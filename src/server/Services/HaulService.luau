@@ -183,6 +183,7 @@ local function deliver(player: Player)
 	end
 	Payroll.sample(state, distance(c:GetPivot().Position, marker.Position))
 	local bonus = Payroll.eligible(state)
+	Registry.TelemetryService.Act(player, "completed", if bonus then "payroll bonus" else "payroll")
 	for _, id in table.clone(state.carriers) do
 		leave(id)
 	end

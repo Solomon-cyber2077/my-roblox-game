@@ -26,6 +26,7 @@ local AnalyticsService = game:GetService("AnalyticsService")
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -72,6 +73,7 @@ type Visitor = {
 	lastOutcomeAt: number?,
 	lastGrab: { kind: string, at: number, escaped: boolean }?,
 	steps: { [string]: boolean }, -- once-per-session BoardSteps already kept
+	acts: number, -- act records kept this session (capped at ACT_CAP)
 }
 
 type Participant = {
@@ -680,6 +682,50 @@ function TelemetryService.Looted(player: Player)
 	end
 end
 
+-- Every action a player takes, kept in the session recorder only (no analytics event, so no field
+-- limits): act {verb, what, where}. Verbs: picked, dropped, used, deposited, opened, interacted (any
+-- prompt), clicked (any UI remote), upgraded, fixed, completed. `where` is stopN, or the phase.
+local ACT_CAP = 2500 -- per server session; leaves half of SinkMaxRecords for every other record
+local QUIET_REMOTES: { [string]: boolean } = {
+	-- telemetry, and remotes fired many times a second by minigames
+	ClientReady = true,
+	ClientHealth = true,
+	StopCues = true,
+	FeatureSeen = true,
+	BoardStep = true,
+	SkillCheck = true,
+	Rescue = true,
+	Grasp = true,
+}
+
+local function short(v: any): string
+	if type(v) == "string" then
+		return if v == "" then "-" else string.sub(v, 1, 60)
+	elseif type(v) == "number" or type(v) == "boolean" then
+		return tostring(v)
+	end
+	return "-"
+end
+
+local function whereNow(): string
+	local current = run
+	if current and current.stop then
+		return `stop{current.stop}`
+	end
+	local director = Registry.RunDirector
+	local phase = director and director.Phase()
+	return if type(phase) == "string" then string.lower(phase) else "unknown"
+end
+
+function TelemetryService.Act(player: Player, verb: string, what: any, where: string?)
+	local visitor = visitors[player]
+	if visitor == nil or visitor.acts >= ACT_CAP then
+		return
+	end
+	visitor.acts += 1
+	keep(player, "act", 1, { verb, short(what), where or whereNow() })
+end
+
 -- The warning sounds a player's client played at the stop that just left (Controllers/HealthController):
 -- one stop_cues event per cue, once per player and stop. Counts are the client's own, so capped.
 function TelemetryService.StopCues(player: Player, bells: number, whistles: number, breaths: number)
@@ -1200,6 +1246,7 @@ local function onPlayerAdded(player: Player)
 		lastOutcomeAt = nil,
 		lastGrab = nil,
 		steps = {},
+		acts = 0,
 	}
 	visitors[player] = visitor
 	-- server arrival, before any wait on the profile or device: value is the UTC start (os.time),
@@ -1356,6 +1403,25 @@ function TelemetryService.Start()
 		end
 		visitor.steps[step] = true
 		keep(player, "board_step", 1, { step, TelemetryService.Device(player) })
+	end)
+	-- every prompt anyone triggers (search, pick up, force, repair, talk, ring, board...): one hook
+	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, player: Player)
+		local action = prompt:GetAttribute("Action")
+		local object = if prompt.ObjectText ~= ""
+			then prompt.ObjectText
+			else (if prompt.Parent then prompt.Parent.Name else "-")
+		local name = if type(action) == "string" then action else prompt.ActionText
+		TelemetryService.Act(player, "interacted", `{name}|{object}`)
+	end)
+	-- every UI action that reaches the server (use, drop, buy, upgrade, chest, vote, settings...)
+	Registry.NetService.Observe(function(player: Player, remote: string, first: any)
+		if not QUIET_REMOTES[remote] then
+			TelemetryService.Act(
+				player,
+				"clicked",
+				if first == nil then remote else `{remote}|{short(first)}`
+			)
+		end
 	end)
 	Registry.NetService.Handle("StopCues", function(player, bells, whistles, breaths)
 		TelemetryService.StopCues(player, bells, whistles, breaths)

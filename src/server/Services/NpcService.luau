@@ -123,6 +123,7 @@ local function complete(rq: NpcQuest.RunQuest)
 					end
 				end)
 				Registry.TelemetryService.Feature(player, "quest", "finished")
+				Registry.TelemetryService.Act(player, "completed", `quest {quest.id}`)
 				if credit.story then
 					NetService.Fire("Notify", player, "Info", credit.story)
 				end
