@@ -25,6 +25,9 @@ local Tuning = require(ReplicatedStorage.Shared.Config.Tuning)
 local Difficulty = require(ReplicatedStorage.Shared.Config.Difficulty)
 local GrabLook = require(ReplicatedStorage.Shared.Logic.GrabLook)
 local GasFlame = require(ReplicatedStorage.Shared.Visual.GasFlame)
+local AudioConfig = require(ReplicatedStorage.Shared.Config.Audio)
+local StokingConfig = require(ReplicatedStorage.Shared.Config.Stoking)
+local Stoking = require(ReplicatedStorage.Shared.Logic.Stoking)
 
 local Registry = require(script.Parent.Parent.Registry)
 local BrokenThingMarkers = require(script.Parent.Parent.UI.BrokenThingMarkers)
@@ -407,30 +410,131 @@ local function updateBreaches(rig: Rig)
 	end
 end
 
+-- Firing by hand (Config/Stoking): the smothered fire's smoke at this player's graphics setting.
+local function smokeLevel(): { puff: number, curl: number }
+	local level = Players.LocalPlayer:GetAttribute("GraphicsQuality")
+	local levels = StokingConfig.Smoke :: { [string]: { puff: number, curl: number } }
+	return (type(level) == "string" and levels[level]) or StokingConfig.Smoke.Quality
+end
+
+-- The smoke a smothered fire chokes out of the fire-hole, made once beside the flames (TrainInterior
+-- "FireFlame"): a dark puff on the smother, then a thinning curl until the fire comes back.
+local function stokeSmoke(rig: Rig): ParticleEmitter?
+	local flames = rig.flames[1]
+	local holder = flames and flames.Parent
+	if holder == nil then
+		return nil
+	end
+	local existing = holder:FindFirstChild("StokeSmoke")
+	if existing and existing:IsA("ParticleEmitter") then
+		return existing
+	end
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Name = "StokeSmoke"
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Color = ColorSequence.new(Color3.fromRGB(46, 40, 36), Color3.fromRGB(96, 90, 86))
+	smoke.LightEmission = 0
+	smoke.LightInfluence = 0.6
+	smoke.Rate = 0
+	smoke.Lifetime = NumberRange.new(1.2, 2.2)
+	smoke.Speed = NumberRange.new(0.8, 2.2)
+	smoke.SpreadAngle = Vector2.new(28, 20)
+	smoke.EmissionDirection = Enum.NormalId.Left
+	smoke.Acceleration = Vector3.new(0, 2.2, 0)
+	smoke.Drag = 1.5
+	smoke.Rotation = NumberRange.new(0, 360)
+	smoke.RotSpeed = NumberRange.new(-40, 40)
+	smoke.Size =
+		NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1.7) })
+	smoke.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.3),
+		NumberSequenceKeypoint.new(0.6, 0.6),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	smoke.Parent = holder
+	return smoke
+end
+
+-- Each frame while firing by hand is on: the fire drawn from the last shovelful (Logic/Stoking.look).
+-- Raises the flare while it roars and returns how far it is smothered dark (0..1); the curl of smoke,
+-- the coals' colour and the roar's level and pitch follow it.
+local function stokeLook(rig: Rig): number
+	local at = rig.model:GetAttribute("FireAt")
+	local kind = rig.model:GetAttribute("FireKind")
+	local glow, smokeShare = 0, 0
+	if type(at) == "number" then
+		glow, smokeShare = Stoking.look(Workspace:GetServerTimeNow() - at, kind :: Stoking.Kind?)
+	end
+	local dim = math.max(-glow, 0)
+	rig.flare = math.max(rig.flare, glow)
+	local smoke = if kind ~= nil then stokeSmoke(rig) else nil
+	if smoke then
+		smoke.Rate = smokeLevel().curl * smokeShare
+	end
+	local hole = rig.firebox and rig.firebox.Parent
+	if hole and hole:IsA("BasePart") then
+		local base = hole:GetAttribute("StokeBaseColor")
+		if typeof(base) ~= "Color3" then
+			base = hole.Color
+			hole:SetAttribute("StokeBaseColor", base)
+		end
+		-- smothered coals glow a dull red under the fresh coal
+		hole.Color = (base :: Color3):Lerp(Color3.fromRGB(70, 18, 8), 0.75 * dim)
+		local roar = hole:FindFirstChild("FireboxRoar")
+		local cue = AudioConfig.FireboxRoar
+		if roar and roar:IsA("Sound") and cue then
+			local up = math.max(glow, 0)
+			roar.Volume = cue.volume * (1 + 0.45 * up - 0.55 * dim)
+			roar.PlaybackSpeed = (cue.pitch or 1) * (1 + 0.08 * up - 0.06 * dim)
+		end
+	end
+	return dim
+end
+
 local function track(model: Model, live: boolean)
 	local rig = rigFor(model, live)
 	table.insert(rigs, rig)
 	if live then
-		-- firing by hand (Config/Stoking): every shovelful scrapes; one the fire takes throws the coal in,
-		-- knocks the fire-hole ring and flares the fire as a delivery does
+		-- firing by hand (Config/Stoking): every shovelful scrapes. A ready or settling fire takes the coal
+		-- (thrown in, the blade knocks the fire-hole ring, sparks; its glow is drawn each frame by
+		-- stokeLook); a roaring fire is smothered: a dead thud, a wet hiss and a puff of dark smoke; an
+		-- already smothered one only chokes out a little smoke. No HUD: the fire is the read
 		model:GetAttributeChangedSignal("StokeSeq"):Connect(function()
 			local hole = rig.firebox and rig.firebox.Parent
 			local at = if hole and hole:IsA("BasePart") then hole.Position else nil
 			local audio = Registry.AudioController
+			local result = model:GetAttribute("StokeResult")
 			if audio then
 				audio.Play("StokeScrape", at)
 			end
-			if model:GetAttribute("StokeTaken") ~= true then
+			if result == "Full" then
 				return
 			end
 			task.delay(0.35, function()
-				if audio then
-					audio.Play("StokeCoal", at)
-					audio.Play("StokeDoor", at)
-				end
-				rig.flare = 1
-				for _, emitter in rig.flames do
-					emitter:Emit(if emitter.Name == "Sparks" then 18 else 8)
+				if result == "Clean" or result == "Hot" then
+					if audio then
+						audio.Play("StokeCoal", at)
+						audio.Play("StokeDoor", at)
+					end
+					local burst = if result == "Clean" then 1 else 0.5
+					for _, emitter in rig.flames do
+						emitter:Emit(math.round((if emitter.Name == "Sparks" then 18 else 8) * burst))
+					end
+				elseif result == "Smothered" then
+					if audio then
+						audio.Play("StokeCoal", at, 0.8)
+						audio.Play("StokeSmother", at)
+						audio.Play("StokeHiss", at)
+					end
+					local smoke = stokeSmoke(rig)
+					if smoke then
+						smoke:Emit(smokeLevel().puff)
+					end
+				elseif result == "Damped" then
+					local smoke = stokeSmoke(rig)
+					if smoke then
+						smoke:Emit(math.ceil(smokeLevel().puff * 0.25))
+					end
 				end
 			end)
 		end)
@@ -688,14 +792,17 @@ function TrainVisualsController.Start()
 				updateDoorLamps(rig, t)
 			end
 			rig.flare = math.max(rig.flare - dt * 0.6, 0)
+			local dim = if rig.live and Stoking.on() then stokeLook(rig) else 0
 			if rig.firebox then
 				rig.firebox.Brightness = if starving
 					then math.max(0.15 + math.noise(t * 11) * 0.9, 0.05)
-					else 1.8 + math.noise(t * 6) * 0.8 + 2.4 * rig.flare
+					else (1.8 + math.noise(t * 6) * 0.8 + 2.4 * rig.flare) * (1 - 0.75 * dim)
 			end
 			for _, emitter in rig.flames do
 				local base = if emitter.Name == "Sparks" then 4 else 18
-				emitter.Rate = if starving then base * 0.15 else base * (1 + 1.5 * rig.flare)
+				emitter.Rate = if starving
+					then base * 0.15
+					else base * (1 + 1.5 * rig.flare) * (1 - 0.85 * dim)
 			end
 			-- a failing hull flickers the lamps, then turns them to emergency red (HullController)
 			local hull = Registry.HullController

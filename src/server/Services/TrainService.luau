@@ -474,6 +474,8 @@ function TrainService.BeginLeg(km: number, seconds: number, stop: number, d: num
 	end
 	table.sort(bursts)
 	local cost = Ledger.legCoalCost(train, km)
+	built.model:SetAttribute("FireAt", nil)
+	built.model:SetAttribute("FireKind", nil)
 	leg = {
 		cost = cost,
 		base = cost,
@@ -507,8 +509,9 @@ function TrainService.EndLeg(): number?
 end
 
 -- One shovelful on the fire (Logic/Stoking), only during a cruise and only from someone aboard. The fire
--- is the crew's: a shovelful too soon or past the leg's limit scrapes and saves nothing. Clients hear
--- and see it through the train model's StokeSeq / StokeTaken attributes (TrainVisualsController).
+-- is the crew's: read wrong it smothers or only scrapes and saves nothing. Clients draw the fire from the
+-- train model's FireAt (server time) / FireKind, and play each shovelful from StokeSeq / StokeResult
+-- (TrainVisualsController); no notice or HUD.
 function TrainService.Stoke(player: Player)
 	local current = leg
 	if
@@ -519,13 +522,17 @@ function TrainService.Stoke(player: Player)
 	then
 		return
 	end
-	local fire, result = Stoking.shovel(current.fire, os.clock())
+	local fire: Stoking.Fire, result: Stoking.Result =
+		Stoking.shovel(current.fire, Workspace:GetServerTimeNow())
 	current.fire = fire
-	if result == "Taken" then
-		current.cost -= Stoking.saving(current.base, current.cost - current.burned)
+	local share = Stoking.share(result)
+	if share > 0 then
+		current.cost -= Stoking.saving(current.base, current.cost - current.burned, share)
 	end
 	stokeSeq += 1
-	built.model:SetAttribute("StokeTaken", result == "Taken")
+	built.model:SetAttribute("FireAt", fire.lastAt)
+	built.model:SetAttribute("FireKind", fire.kind)
+	built.model:SetAttribute("StokeResult", result)
 	built.model:SetAttribute("StokeSeq", stokeSeq)
 end
 

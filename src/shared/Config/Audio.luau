@@ -1059,7 +1059,8 @@ local Cues: { [string]: Cue } = {
 	},
 	-- firing by hand (Config/Stoking): the blade dug into the coal ("Gravel Shovel And Scrape 1"), the
 	-- lumps thrown in ("Pebbles On Wood 10", lower), and the blade's edge knocking the fire-hole ring
-	-- ("Stove Doors 8", small and soft); an early shovelful plays only the scrape
+	-- ("Stove Doors 8", small and soft). A roaring fire smothered: the coal lands dead ("Door Bang Rattle
+	-- 8", low and muffled) and the wet coal hisses ("Medium Pressure Air Release 6", low and short)
 	StokeScrape = {
 		id = 9114657970,
 		start = 0.07,
@@ -1077,6 +1078,27 @@ local Cues: { [string]: Cue } = {
 		volume = 2.2,
 		pitch = 0.62,
 		maxSeconds = 0.9,
+		spatial = true,
+		rollOff = 40,
+		mix = "Feedback",
+		gap = 0.3,
+	},
+	StokeSmother = {
+		id = 9114129572,
+		start = 0.08,
+		volume = 1.1,
+		pitch = 0.5,
+		maxSeconds = 0.7,
+		spatial = true,
+		rollOff = 40,
+		mix = "Feedback",
+		gap = 0.3,
+	},
+	StokeHiss = {
+		id = 9116496074,
+		volume = 0.9,
+		pitch = 0.7,
+		maxSeconds = 1.6,
 		spatial = true,
 		rollOff = 40,
 		mix = "Feedback",

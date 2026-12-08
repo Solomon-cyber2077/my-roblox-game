@@ -1,23 +1,33 @@
 --!strict
 --[[
 	Firing by hand (Config/Stoking). Pure: Services/TrainService keeps one Fire per leg, feeds it each
-	shovelful with the time, and takes the coal saved off the leg's cost.
+	shovelful with the time, and takes the coal saved off the leg's cost; clients draw the fire from the
+	last shovelful's time and kind (look).
 
 	  on        the switch
-	  newFire   a leg's fresh fire: nothing on it yet
-	  shovel    one shovelful at `now`: Taken (the fire was ready), Early (the last one has not burned
-	            down: nothing changes, and it does not restart the wait) or Full (the leg's limit is
-	            reached). One fire for the whole crew, so a bigger crew never lands more
-	  saving    coal one taken shovelful saves on a leg planned at `base`, never more than `left` to burn
+	  newFire   a leg's fresh fire: nothing on it yet, ready
+	  shovel    one shovelful at `now`:
+	              Clean      the fire was ready: taken in full
+	              Hot        the fire was settling: taken, at HotShare
+	              Smothered  the fire was still roaring: nothing saved, it smokes for SmotherSeconds
+	              Damped     it is already smothered: only a scrape (one smother per wait, so nobody can keep
+	                         the crew's fire down)
+	              Full       the leg's limit is reached: only a scrape
+	            One fire for the whole crew, so a bigger crew never lands more
+	  share     the share of a full shovelful a result saves
+	  saving    coal a shovelful of `share` saves on a leg planned at `base`, never more than `left` to burn
+	  look      the fire `since` seconds after a shovelful of `kind`: glow -1..1 (above 0 roaring up, below
+	            0 smothered dark, 0 the steady fire) and smoke 0..1
 	  most      the most a leg can save, as a share of its cost
-	  fits      taken shovelfuls a crew can land in a cruise of `seconds`, starting at once
+	  fits      full shovelfuls a crew can land in a cruise of `seconds`, starting at once
 ]]
 
 local Shared = script.Parent.Parent
 local Config = require(Shared.Config.Stoking)
 
-export type Fire = { lastAt: number?, taken: number }
-export type Result = "Taken" | "Early" | "Full"
+export type Kind = "Burn" | "Smother"
+export type Fire = { lastAt: number?, kind: Kind?, taken: number }
+export type Result = "Clean" | "Hot" | "Smothered" | "Damped" | "Full"
 
 local Stoking = {}
 
@@ -26,21 +36,57 @@ function Stoking.on(): boolean
 end
 
 function Stoking.newFire(): Fire
-	return { lastAt = nil, taken = 0 }
+	return { lastAt = nil, kind = nil, taken = 0 }
 end
 
 function Stoking.shovel(fire: Fire, now: number): (Fire, Result)
 	if fire.taken >= Config.MaxShovels then
 		return fire, "Full"
 	end
-	if fire.lastAt ~= nil and now - fire.lastAt < Config.GapSeconds then
-		return fire, "Early"
+	local since = if fire.lastAt then now - fire.lastAt else math.huge
+	local wait = if fire.kind == "Smother" then Config.SmotherSeconds else Config.GapSeconds
+	if since >= wait then
+		return { lastAt = now, kind = "Burn", taken = fire.taken + 1 }, "Clean"
 	end
-	return { lastAt = now, taken = fire.taken + 1 }, "Taken"
+	if fire.kind == "Smother" then
+		return fire, "Damped"
+	end
+	if since >= Config.SettleSeconds then
+		return { lastAt = now, kind = "Burn", taken = fire.taken + 1 }, "Hot"
+	end
+	return { lastAt = now, kind = "Smother", taken = fire.taken }, "Smothered"
 end
 
-function Stoking.saving(base: number, left: number): number
-	return math.clamp(base * Config.SavingPerShovel, 0, math.max(left, 0))
+function Stoking.share(result: Result): number
+	if result == "Clean" then
+		return 1
+	elseif result == "Hot" then
+		return Config.HotShare
+	end
+	return 0
+end
+
+function Stoking.saving(base: number, left: number, share: number?): number
+	return math.clamp(base * Config.SavingPerShovel * (share or 1), 0, math.max(left, 0))
+end
+
+function Stoking.look(since: number, kind: Kind?): (number, number)
+	local gap, settle = Config.GapSeconds, Config.SettleSeconds
+	if kind == "Smother" then
+		if since < 0 or since >= Config.SmotherSeconds then
+			return 0, 0
+		end
+		local left = 1 - since / Config.SmotherSeconds
+		return -left, left
+	end
+	if kind == nil or since < 0 or since >= gap then
+		return 0, 0
+	end
+	-- roaring holds high, then drops a clear step into the settling burn that fades to the steady fire
+	if since < settle then
+		return 1 - 0.35 * since / settle, 0
+	end
+	return 0.4 * (1 - (since - settle) / (gap - settle)), 0
 end
 
 function Stoking.most(): number
