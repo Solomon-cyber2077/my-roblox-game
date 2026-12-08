@@ -23,7 +23,7 @@ local Items: { [string]: Supply } = {
 }
 
 return table.freeze({
-	Enabled = false,
+	Enabled = true,
 	Items = table.freeze(Items),
 	-- what the hall prompt packs; one supply for now
 	Offered = "FirstAid",
