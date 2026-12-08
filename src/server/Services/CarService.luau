@@ -151,12 +151,14 @@ local function teleport(crew: { Player }, match: CrewQueue.Match?): boolean
 	for _, player in crew do
 		table.insert(userIds, player.UserId)
 	end
+	local trace = Registry.TelemetryService.NewTrace()
 	Safe.call(
 		"CarService.transferMark",
 		Registry.TelemetryService.Transferring,
 		crew,
 		"car",
-		match and match.matchId
+		match and match.matchId,
+		trace
 	)
 	local ok, err = pcall(function()
 		local options = Instance.new("TeleportOptions")
@@ -165,10 +167,15 @@ local function teleport(crew: { Player }, match: CrewQueue.Match?): boolean
 		local legacy: any = options
 		if match then
 			legacy.ReservedServerAccessCode = match.code
-			options:SetTeleportData({ carRun = true, crew = match.crew, matchId = match.matchId })
+			options:SetTeleportData({
+				carRun = true,
+				crew = match.crew,
+				matchId = match.matchId,
+				trace = trace,
+			})
 		else
 			legacy.ShouldReserveServer = true
-			options:SetTeleportData({ carRun = true, crew = userIds })
+			options:SetTeleportData({ carRun = true, crew = userIds, trace = trace })
 		end
 		TeleportService:TeleportAsync(game.PlaceId, crew, options)
 	end)
@@ -333,8 +340,18 @@ local function settleAfterRun()
 			end
 		end
 		if #leaving > 0 then
-			Safe.call("CarService.transferMark", Registry.TelemetryService.Transferring, leaving, "hall", nil)
-			task.spawn(pcall, TeleportService.TeleportAsync, TeleportService, game.PlaceId, leaving)
+			local trace = Registry.TelemetryService.NewTrace()
+			Safe.call(
+				"CarService.transferMark",
+				Registry.TelemetryService.Transferring,
+				leaving,
+				"hall",
+				nil,
+				trace
+			)
+			local options = Instance.new("TeleportOptions")
+			options:SetTeleportData({ trace = trace })
+			task.spawn(pcall, TeleportService.TeleportAsync, TeleportService, game.PlaceId, leaving, options)
 		end
 		task.wait(0.25)
 	end

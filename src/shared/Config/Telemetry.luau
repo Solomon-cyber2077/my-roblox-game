@@ -193,6 +193,17 @@ local Events: { [string]: EventDef } = table.freeze({
 	came_back = event("Feature", "UsedFirstDay", "ReturnGap"),
 })
 
+-- Steps on the way onto a train the client reports itself (remote BoardStep), kept in the session
+-- recorder only. Step -> true when it is kept once per server session.
+local BoardSteps: { [string]: boolean } = table.freeze({
+	door_seen = true, -- a car's Board prompt came into range
+	start_pressed = true, -- START (ready) pressed in the hall
+	card_seen = false, -- the run card showed
+	again_tap = false, -- AGAIN tapped and sent
+	again_tap_early = false, -- AGAIN tapped before the card settled (ignored)
+	again_tap_ineligible = false, -- AGAIN tapped by a player not on the ended run (ignored)
+})
+
 -- Features the client reports itself (remote FeatureSeen): only screens and cameras the server never
 -- sees open. Feature -> its action.
 local ClientFeatures: { [string]: string } = table.freeze({
@@ -240,6 +251,7 @@ return table.freeze({
 	Events = Events,
 	Funnels = Funnels,
 	ClientFeatures = ClientFeatures,
+	BoardSteps = BoardSteps,
 	Economy = Economy,
 	Buckets = Buckets,
 	MaxCombinations = 8000, -- Roblox's limit per custom event

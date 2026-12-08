@@ -107,11 +107,15 @@ end
 
 local function pressAgain()
 	if not settled() then
+		Net.Fire("BoardStep", "again_tap_early")
 		return
 	end
 	local eligible, chose = againState()
-	if eligible and chose ~= "again" then
+	if not eligible then
+		Net.Fire("BoardStep", "again_tap_ineligible")
+	elseif chose ~= "again" then
 		Net.Fire("Again", true)
+		Net.Fire("BoardStep", "again_tap")
 	end
 end
 
@@ -127,6 +131,7 @@ local function depot()
 end
 
 local function show()
+	Net.Fire("BoardStep", "card_seen")
 	if ticket then
 		-- the buttons and the hint live on the ticket; lift them off before it goes, or they go with it
 		closeButton.Parent = root

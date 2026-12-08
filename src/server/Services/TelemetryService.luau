@@ -71,6 +71,7 @@ type Visitor = {
 	lastOutcome: string?,
 	lastOutcomeAt: number?,
 	lastGrab: { kind: string, at: number, escaped: boolean }?,
+	steps: { [string]: boolean }, -- once-per-session BoardSteps already kept
 }
 
 type Participant = {
@@ -1161,11 +1162,17 @@ function TelemetryService.Dump(server: string?, legacyServer: string?)
 end
 
 -- A teleport is about to take these players to another server (CarService: hall to car, car back to
--- the hall), so the export reads the session_ended that follows as a transfer, not a quit.
-function TelemetryService.Transferring(players: { Player }, to: string, matchId: string?)
+-- the hall), so the export reads the session_ended that follows as a transfer, not a quit. `trace` is
+-- the short token sent in the teleport data; the destination keeps it in transfer_in, so the two legs join.
+function TelemetryService.Transferring(players: { Player }, to: string, matchId: string?, trace: string?)
 	for _, player in players do
-		keep(player, "transfer_out", #players, if matchId then { to, matchId } else { to })
+		keep(player, "transfer_out", #players, { to, matchId or "none", trace or "none" })
 	end
+end
+
+-- A short opaque token for one teleport (no user id in it).
+function TelemetryService.NewTrace(): string
+	return string.sub(string.lower((string.gsub(HttpService:GenerateGUID(false), "-", ""))), 1, 10)
 end
 
 function TelemetryService.ServerId(): string
@@ -1192,6 +1199,7 @@ local function onPlayerAdded(player: Player)
 		lastOutcome = nil,
 		lastOutcomeAt = nil,
 		lastGrab = nil,
+		steps = {},
 	}
 	visitors[player] = visitor
 	-- server arrival, before any wait on the profile or device: value is the UTC start (os.time),
@@ -1202,6 +1210,15 @@ local function onPlayerAdded(player: Player)
 		if IS_CAR_SERVER then "car" else "hall",
 		if joinData and joinData.SourcePlaceId then "teleport" else "direct",
 	})
+	-- the arriving end of a CarService teleport: the token its transfer_out kept on the other server
+	local data: any = joinData and joinData.TeleportData
+	if type(data) == "table" and type(data.trace) == "string" then
+		keep(player, "transfer_in", 1, {
+			string.sub(data.trace, 1, 16),
+			if IS_CAR_SERVER then "car" else "hall",
+			if type(data.matchId) == "string" then string.sub(data.matchId, 1, 40) else "none",
+		})
+	end
 	if isTeam(player) then
 		keep(player, "team_session", 1, { if RunService:IsStudio() then "studio" else "roster" })
 	end
@@ -1330,6 +1347,15 @@ function TelemetryService.Start()
 		if action then
 			TelemetryService.Feature(player, feature, action)
 		end
+	end)
+	Registry.NetService.Handle("BoardStep", function(player, step: string)
+		local oncePerSession = Config.BoardSteps[step]
+		local visitor = visitors[player]
+		if oncePerSession == nil or visitor == nil or (oncePerSession and visitor.steps[step]) then
+			return
+		end
+		visitor.steps[step] = true
+		keep(player, "board_step", 1, { step, TelemetryService.Device(player) })
 	end)
 	Registry.NetService.Handle("StopCues", function(player, bells, whistles, breaths)
 		TelemetryService.StopCues(player, bells, whistles, breaths)

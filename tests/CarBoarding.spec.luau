@@ -32,7 +32,7 @@ describe("CarBoarding", function()
 			return { count = 1, departing = departing == true, soloSince = soloSince }
 		end
 		local wait = CarBoarding.SoloWaitSeconds
-		expect(wait > Cars.CountdownSeconds + Cars.FallbackAfter).toBe(true)
+		expect(wait >= Cars.QueueRefresh + 2 * Cars.MatchTick).toBe(true)
 		expect(CarBoarding.soloRemaining(alone(10), 20)).toBe(wait - 10)
 		expect(CarBoarding.soloRemaining(car(1), 20)).toBe(nil)
 		expect(CarBoarding.shouldDepart(alone(0), wait - 1)).toBe(false)

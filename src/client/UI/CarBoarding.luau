@@ -20,8 +20,10 @@ local Shared = ReplicatedStorage.Shared
 local Tuning = require(Shared.Config.Tuning)
 local CarBoarding = require(Shared.Logic.CarBoarding)
 
+local Net = require(script.Parent.Parent.Net)
 local Registry = require(script.Parent.Parent.Registry)
 local Session = require(script.Parent.Parent.Session)
+local Overlay = require(script.Parent.Overlay)
 local Theme = require(script.Parent.Theme)
 local Ui = require(script.Parent.Ui)
 
@@ -208,6 +210,25 @@ function CarBoardingUi.mount(gui: ScreenGui)
 
 	-- Door prompts and floor glow -----------------------------------------------------------------
 	local prompts: { ProximityPrompt } = {}
+	-- The first Board prompt this session: kept for the boarding funnel, and on a player's first
+	-- visit (no runs yet) the usual notice says START doesn't wait for a crew (paid test, Dec 8).
+	local doorSeen = false
+	local function boardShown()
+		if doorSeen then
+			return
+		end
+		doorSeen = true
+		Net.Fire("BoardStep", "door_seen")
+		local profile = Registry.StateController.GetPrivate({ "profile" })
+		local stats = type(profile) == "table" and profile.stats or nil
+		if
+			type(profile) == "table"
+			and (profile.tutorialRuns or 0) == 0
+			and (stats and stats.runs or 0) == 0
+		then
+			Overlay.alert("Want to go now? Press START to leave right away.", nil, 5)
+		end
+	end
 	local glows: { [number]: { BasePart } } = {}
 	task.spawn(function()
 		local hall = Workspace:WaitForChild("DepotHall", 60)
@@ -233,6 +254,9 @@ function CarBoardingUi.mount(gui: ScreenGui)
 					p.HoldDuration = 0 -- touch players tap the chip
 				end
 				table.insert(prompts, p)
+				if p:GetAttribute("Action") == "CarBoard" then
+					p.PromptShown:Connect(boardShown)
+				end
 			end
 		end
 		doors.ChildAdded:Connect(add)

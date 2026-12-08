@@ -449,6 +449,9 @@ function Lobby.mount(gui: ScreenGui)
 		else
 			local mine = State.Get({ "lobby", "ready", Session.userKey }) == true
 			Net.Fire("SetReady", not mine)
+			if not mine then
+				Net.Fire("BoardStep", "start_pressed")
+			end
 		end
 	end)
 

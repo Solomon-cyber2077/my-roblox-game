@@ -20,7 +20,8 @@ export type Car = {
 }
 
 local CarBoarding = {
-	SoloWaitSeconds = 45, -- past the crew queue's own fallback, so a match still comes first
+	SoloWaitSeconds = 15, -- a few crew-queue passes first (QueueRefresh + 2 MatchTick); was 45, which held lone riders
+	-- in a quiet hall far longer than START (paid test, Dec 8: 19 of 60 hall joins left before boarding)
 }
 
 function CarBoarding.canEnter(car: Car): boolean
