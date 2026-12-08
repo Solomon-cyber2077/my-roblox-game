@@ -469,6 +469,7 @@ function CrewService.BeginRun(players: { Player })
 		members[player] = member
 		publish(member)
 		Registry.InventoryService.Reset(player)
+		Registry.ShopService.SettleSupply(player)
 		task.spawn(CrewService.LoadCharacterAt, player, Registry.TrainService.SpawnPoint(i))
 	end
 end
@@ -714,6 +715,7 @@ function CrewService.SpawnPendingJoiners()
 			members[player] = member
 			publish(member)
 			Registry.InventoryService.Reset(player)
+			Registry.ShopService.SettleSupply(player)
 			task.spawn(CrewService.LoadCharacterAt, player, Registry.StationService.StragglerSpawn())
 			Registry.TelemetryService.RunJoined(player)
 		end

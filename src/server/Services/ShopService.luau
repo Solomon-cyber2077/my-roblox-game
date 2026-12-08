@@ -15,6 +15,8 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local Cosmetics = require(Shared.Config.Cosmetics)
+local Supplies = require(Shared.Config.Supplies)
+local SupplyLogic = require(Shared.Logic.Supplies)
 local Tuning = require(Shared.Config.Tuning)
 local Catalog = require(Shared.Logic.Catalog)
 
@@ -176,6 +178,66 @@ function ShopService.Start()
 	DataService.ProfileLoaded:Connect(function(player)
 		task.spawn(syncGamePasses, player)
 	end)
+end
+
+-- The hall's Supplies prompt: packs the offered supply for the next run, or clears it. Free: the
+-- Brass is taken at the run's first spawn (ShopService.SettleSupply).
+function ShopService.ToggleSupply(player: Player)
+	if not Supplies.Enabled or not canShop(player) then
+		return
+	end
+	local packed: string? = nil
+	DataService.Update(player, function(p)
+		p.supply = SupplyLogic.toggle(p.supply)
+		packed = p.supply
+	end)
+	DataService.SaveNow(player)
+	if packed then
+		local supply = Supplies.Items[packed :: string]
+		NetService.Fire(
+			"Notify",
+			player,
+			"Info",
+			`{supply.name} packed for your next run: {supply.brass} Brass when you board.`
+		)
+	else
+		NetService.Fire("Notify", player, "Info", "Supplies unpacked. You board as usual.")
+	end
+end
+
+-- At a player's first place in this run's crew: charges and hands over what they packed, once.
+-- The reservation is cleared whatever happens, so the next ticket starts empty.
+function ShopService.SettleSupply(player: Player)
+	local profile = DataService.GetProfile(player)
+	if profile == nil or profile.supply == nil then
+		return
+	end
+	local verdict, supply = SupplyLogic.settle(Supplies.Enabled, profile.supply, profile.brass)
+	DataService.Update(player, function(p)
+		p.supply = nil
+	end)
+	if verdict == "NoBrass" and supply then
+		NetService.Fire(
+			"Notify",
+			player,
+			"Warning",
+			`Not enough Brass for {supply.name}. You kept your Brass.`
+		)
+		return
+	end
+	if verdict ~= "Ok" or supply == nil then
+		return
+	end
+	if #Registry.InventoryService.Give(player, { supply.item }) > 0 then
+		NetService.Fire("Notify", player, "Warning", `No room for {supply.name}. You kept your Brass.`)
+		return
+	end
+	local balance = profile.brass
+	DataService.Update(player, function(p)
+		p.brass -= supply.brass
+	end)
+	NetService.Fire("Notify", player, "Info", `{supply.name} is in your pack.`)
+	Registry.TelemetryService.Brass(player, "Sink", supply.brass, balance, `supply_{supply.id}`)
 end
 
 return ShopService

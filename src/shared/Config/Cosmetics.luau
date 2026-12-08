@@ -240,8 +240,8 @@ local Catalog: { CosmeticDef } = {
 		id = "hat_signalman",
 		name = "Signalman's Cap",
 		category = "Headwear",
-		description = "Earned by firing a flare that brought someone home.",
-		milestone = "NoOneLeftBehind",
+		description = "A signalman's peaked cap.",
+		brass = 500, -- off the shelf with all Headwear (Hidden); its milestone pays Brass now
 		look = {
 			style = "Conductor",
 			primary = { 140, 34, 30 },
@@ -275,8 +275,7 @@ local Catalog: { CosmeticDef } = {
 		name = "Miner's Lamp Cap",
 		category = "Headwear",
 		description = "A hard cap with a lamp on the front.",
-		milestone = "DeepLine",
-		record = { { stat = "bestStation", goal = 8 } },
+		brass = 900, -- off the shelf with all Headwear (Hidden); its milestone pays Brass now
 		look = { style = "LampCap", primary = { 70, 66, 58 }, secondary = { 255, 230, 170 } },
 	},
 	{
@@ -284,8 +283,7 @@ local Catalog: { CosmeticDef } = {
 		name = "Stationmaster's Topper",
 		category = "Headwear",
 		description = "A tall silk hat. Hard to miss.",
-		milestone = "Stationmaster",
-		record = { { stat = "victories", goal = 5 } },
+		brass = 1200, -- off the shelf with all Headwear (Hidden); its milestone pays Brass now
 		look = { style = "TopHat", primary = { 26, 24, 26 }, secondary = { 132, 46, 52 } },
 	},
 

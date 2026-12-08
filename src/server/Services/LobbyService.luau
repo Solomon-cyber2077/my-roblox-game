@@ -22,6 +22,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Difficulty = require(Shared.Config.Difficulty)
+local Supplies = require(Shared.Config.Supplies)
 local Tuning = require(Shared.Config.Tuning)
 local Again = require(Shared.Logic.Again)
 local Routes = require(Shared.Logic.Routes)
@@ -187,6 +188,26 @@ function LobbyService.Init()
 	local b = built :: LobbyBuilder.Built
 	prompt(b.outfitter, "Outfitter", "Outfitter", "Browse")
 	prompt(b.ledger, "Ledger", "Service Record", "Read")
+	if Supplies.Enabled then
+		-- the Supplies counter beside the departure board: one prompt packs or clears First Aid
+		local o = Supplies.PromptOffset
+		local spot = Instance.new("Part")
+		spot.Name = "SuppliesPrompt"
+		spot.Anchored = true
+		spot.CanCollide = false
+		spot.CanQuery = false
+		spot.CanTouch = false
+		spot.Transparency = 1
+		spot.Size = Vector3.new(2, 2, 2)
+		spot.CFrame = b.board.CFrame * CFrame.new(o[1], o[2], o[3])
+		spot.Parent = b.board.Parent
+		local offered = Supplies.Items[Supplies.Offered]
+		prompt(spot, "Supplies", "Supplies", `Pack {offered.name} ({offered.brass} Brass) / Unpack`)
+		local packPrompt = spot:FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt
+		packPrompt.Triggered:Connect(function(player)
+			Registry.ShopService.ToggleSupply(player)
+		end)
+	end
 	-- every chair and bench in the hall: step up onto it and you sit, jump to stand (SeatWatch)
 	SeatWatch.watch("LobbyService.seat", b.seats, Tuning.Lobby.SeatRetouchDelay)
 	StateService.Set({ "lobby" }, { ready = {}, origin = origin })

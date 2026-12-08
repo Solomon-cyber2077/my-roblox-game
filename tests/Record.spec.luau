@@ -9,8 +9,8 @@ local Catalog = require(Shared.Logic.Catalog)
 local Economy = require(Shared.Logic.Economy)
 local Milestones = require(Shared.Logic.Milestones)
 
-local STATUS = { "hat_lampcap", "hat_topper", "livery_royal" }
-local KEEP_PRICE = { "hat_conductor", "hat_goggles" }
+local STATUS = { "livery_royal" }
+local KEEP_PRICE = { "hat_conductor", "hat_goggles", "hat_signalman" }
 
 describe("Line Mastery record", function()
 	it("takes the Brass price off the status items and gates them by record", function()

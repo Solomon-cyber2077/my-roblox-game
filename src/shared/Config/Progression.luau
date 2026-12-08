@@ -63,7 +63,7 @@ local Milestones: { Milestone } = {
 		description = "Fire a flare that brings a crewmate back.",
 		stat = "rescues",
 		goal = 1,
-		reward = { cosmetic = "hat_signalman" },
+		reward = { brass = 150 },
 	},
 	{
 		id = "LastSecondHero",
@@ -87,7 +87,7 @@ local Milestones: { Milestone } = {
 		description = "Reach stop 8 in a single Relief.",
 		stat = "bestStation",
 		goal = 8,
-		reward = { cosmetic = "hat_lampcap" },
+		reward = { brass = 300 },
 	},
 	{
 		id = "EndOfTheLine",
@@ -127,7 +127,7 @@ local Milestones: { Milestone } = {
 		description = "Ride a line to its last stop five times.",
 		stat = "victories",
 		goal = 5,
-		reward = { cosmetic = "hat_topper" },
+		reward = { brass = 400 },
 	},
 	{
 		id = "uniform_stoker_veteran",

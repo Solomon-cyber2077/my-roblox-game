@@ -213,6 +213,7 @@ export type Profile = {
 	milestones: { [string]: boolean },
 	stats: { [string]: number },
 	daily: { lastBonusDay: number, charterBrassDay: number, charterBrass: number },
+	supply: string?, -- a Supplies id packed in the hall for the next run (Config/Supplies)
 	receipts: { [string]: number },
 	settings: { [string]: any },
 	npcs: { [string]: NpcProgress }, -- Logic/NpcSave
