@@ -149,6 +149,7 @@ local function onSearch(
 	end
 	handle.model:SetAttribute("Searched", true)
 	prompt.Enabled = false
+	Registry.TelemetryService.Act(player, "opened", handle.def.kind)
 	local archetype = Stations.List[(StationService.Plan() :: LayoutGen.Plan).archetype]
 	local items = LootRoll.roll(
 		handle.def.kind,

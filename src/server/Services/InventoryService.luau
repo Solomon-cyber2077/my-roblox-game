@@ -172,6 +172,15 @@ function InventoryService.Give(player: Player, items: { string }): { string }
 	local inv, leftovers = Inventory.addMany(InventoryService.Get(player), items)
 	if #leftovers < #items then
 		set(player, inv)
+		local spare = table.clone(leftovers)
+		for _, itemId in items do
+			local i = table.find(spare, itemId)
+			if i then
+				table.remove(spare, i)
+			else
+				Registry.TelemetryService.Act(player, "picked", itemId)
+			end
+		end
 	end
 	return leftovers
 end
@@ -201,6 +210,9 @@ function InventoryService.DepositCargo(player: Player, withRelics: boolean?)
 	set(player, kept)
 	local receipt = Registry.TrainService.Deposit(cargo)
 	Registry.CrewService.RecordDeposit(player, receipt)
+	for _, itemId in cargo do
+		Registry.TelemetryService.Act(player, "deposited", itemId)
+	end
 	NetService.Fire("Fx", player, "Deposit", receipt)
 	if receipt.coalWasted > 0 then
 		NetService.FireAll("Notify", "Warning", `Bunker full: {receipt.coalWasted} coal spilled.`)
@@ -229,6 +241,7 @@ function InventoryService.Use(player: Player, slot: number)
 	if humanoid == nil or root == nil then
 		return
 	end
+	Registry.TelemetryService.Act(player, "used", itemId)
 	if def.use == "Heal" and Registry.InjuryService.NeedsArm(player) then
 		-- an arm to bring back: a two-second treatment, spent only when it completes
 		Registry.InjuryService.BeginSelfHeal(player)
@@ -282,6 +295,7 @@ function InventoryService.Drop(player: Player, slot: number)
 	local at = root.Position + root.CFrame.LookVector * 3
 	if Registry.LootService.DropAt(itemId, at) then
 		set(player, nextInv)
+		Registry.TelemetryService.Act(player, "dropped", itemId)
 		-- heard by everyone near where it landed (Config/Audio ItemDrop)
 		NetService.FireAll("Fx", "Sound", { cue = "ItemDrop", position = at - Vector3.new(0, 2.5, 0) })
 	end

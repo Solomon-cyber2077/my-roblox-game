@@ -129,6 +129,7 @@ local function patchBreach(player: Player, id: string)
 	train = nextTrain
 	closeBreach(id)
 	publish(true)
+	Registry.TelemetryService.Act(player, "fixed", "breach")
 end
 
 local function openBreach()
@@ -519,6 +520,7 @@ function TrainService.BuyUpgrade(player: Player, upgradeId: string)
 	)
 	TrainService.UpgradeBought:Fire(upgradeId, level)
 	Registry.TelemetryService.Feature(player, "workbench", "bought")
+	Registry.TelemetryService.Act(player, "upgraded", `{upgradeId} {level}`)
 end
 
 -- The crew chest (Logic/CrewChest): only in a run, aboard and within reach of it.
@@ -621,6 +623,7 @@ function TrainService.RepairHull(player: Player)
 	train = nextTrain
 	publish(true)
 	Registry.TelemetryService.Feature(player, "hull_repair", "used")
+	Registry.TelemetryService.Act(player, "fixed", "hull")
 end
 
 function TrainService.FireFlare(player: Player)

@@ -66,6 +66,12 @@ function NetService.Start()
 end
 
 -- Registers the single handler for a client-to-server remote.
+-- One listener told of every accepted client call, after its handler (TelemetryService's act log).
+local observer: ((Player, string, any) -> ())? = nil
+function NetService.Observe(fn: (Player, string, any) -> ())
+	observer = fn
+end
+
 function NetService.Handle(name: string, handler: Handler, gate: Gate?)
 	local def = Remotes.List[name]
 	assert(def and def.direction == "ToServer", `{name} is not a client-to-server remote`)
@@ -83,6 +89,11 @@ function NetService.Handle(name: string, handler: Handler, gate: Gate?)
 			return
 		end
 		handler(player, ...)
+		local watch = observer
+		if watch then
+			local first = ...
+			task.spawn(pcall, watch, player, name, first)
+		end
 	end)
 end
 
