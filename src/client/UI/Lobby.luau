@@ -380,6 +380,7 @@ function Lobby.mount(gui: ScreenGui)
 		XAlign = Enum.TextXAlignment.Center,
 	})
 	detail.Parent = panel
+	local joinPending = false -- JOIN RUN pressed: waiting for the crew's next stop
 	local readyButton = Ui.button("START", "Primary", nil, {
 		Size = UDim2.new(1, -24, 0, 34),
 		Position = UDim2.new(0.5, 0, 1, -10),
@@ -446,6 +447,7 @@ function Lobby.mount(gui: ScreenGui)
 		local phase = Session.phase()
 		if RunRules.isRunPhase(phase :: any) then
 			Net.Fire("JoinInProgress")
+			joinPending = true
 		else
 			local mine = State.Get({ "lobby", "ready", Session.userKey }) == true
 			Net.Fire("SetReady", not mine)
@@ -476,6 +478,8 @@ function Lobby.mount(gui: ScreenGui)
 	lineButton.TextColor3 = Theme.Color.bone
 	lineButton:SetAttribute("Wired", true)
 	lineButton.Parent = hallRow
+	-- a player who has never run: the panel names the goal for their first minute (owner, 11-10)
+	local firstTime = false
 	local lineFixed, myLine = false, "Long"
 	lineButton.Activated:Connect(function()
 		if not lineFixed then
@@ -491,7 +495,11 @@ function Lobby.mount(gui: ScreenGui)
 		local route = if known then line.route else "Long"
 		local mine = if known and line.votes then line.votes[Session.userKey] else nil
 		if lineFixed then
-			lineButton.Text = `{string.upper(route)} LINE · NEW HAND`
+			-- the line is set for a newcomer in the hall; only a newcomer reads it as their own first line
+			-- (owner, 12-08: a stranger joined and the button called the owner a New Hand)
+			lineButton.Text = if firstTime
+				then `{string.upper(route)} LINE · FIRST RIDE`
+				else `{string.upper(route)} LINE · NEWCOMER ABOARD`
 		else
 			myLine = mine or route
 			lineButton.Text = `{string.upper(myLine)} LINE · {Routes.length(myLine :: any)} STOPS`
@@ -500,6 +508,21 @@ function Lobby.mount(gui: ScreenGui)
 	end
 	State.Observe("public", { "lobby", "line" }, renderLine)
 	renderLine()
+	-- while another crew's run holds the hall: ride a car out alone instead of joining (CarService.RideSolo)
+	local soloButton = Ui.button("RIDE ALONE", "Secondary", nil, {
+		Name = "RideAlone",
+		Size = UDim2.new(0.5, -4, 0, 32),
+		Position = UDim2.fromScale(0.5, 0),
+		AnchorPoint = Vector2.new(0.5, 0),
+		TextSize = 16,
+	})
+	soloButton.TextColor3 = Theme.Color.bone
+	soloButton:SetAttribute("Wired", true)
+	soloButton.Visible = false
+	soloButton.Parent = hallRow
+	soloButton.Activated:Connect(function()
+		Net.Fire("RideSolo")
+	end)
 
 	-- INVITE is the friends mark on the MENU box (UI/Menu), while this player may invite. Line
 	-- Mastery is read at its honours board in the hall (its own prompt), not from the screen.
@@ -617,8 +640,6 @@ function Lobby.mount(gui: ScreenGui)
 		end
 	end
 
-	-- a player who has never run: the panel names the goal for their first minute (owner, 11-10)
-	local firstTime = false
 	local function renderProfile(profile)
 		if profile == nil then
 			return
@@ -661,16 +682,23 @@ function Lobby.mount(gui: ScreenGui)
 
 		local head, rows = Premise.BoardHead, ""
 		local stopCount = run.stopCount or Tuning.Run.StationCount
-		hallRow.Visible = panel.Visible and (phase == "Lobby" or phase == "Countdown")
-		if RunRules.isRunPhase(phase :: any) or phase == "RunEnd" then
+		local underway = RunRules.isRunPhase(phase :: any) or phase == "RunEnd"
+		hallRow.Visible = panel.Visible and (phase == "Lobby" or phase == "Countdown" or underway)
+		lineButton.Visible = not underway
+		soloButton.Visible = underway
+		if not underway or member then
+			joinPending = false
+		end
+		if underway then
 			local stop = math.min(run.nextStop or 1, stopCount)
 			status.Text = `RUN UNDERWAY  ·  STOP {stop}/{stopCount}`
 			local joinable = (run.nextStop or 1) <= Tuning.Run.JoinInProgressMaxStation and phase ~= "RunEnd"
-			detail.Text = if joinable
-				then "Jump in: you'll arrive at the next station and run for the train."
-				else "Too far down the line. Next departure after this run."
-			readyButton.Text = "JOIN RUN"
-			Ui.setButtonEnabled(readyButton, joinable)
+			detail.Text = if joinPending
+				then "You'll arrive at their next stop. Run for the train."
+				elseif joinable then "Join them at their next stop, or ride alone now."
+				else "Too far down the line to join. Ride alone now."
+			readyButton.Text = if joinPending then "JOINING AT NEXT STOP" else "JOIN RUN"
+			Ui.setButtonEnabled(readyButton, joinable and not joinPending)
 			rows = `RELIEF EN ROUTE  ·  STOP {stop} OF {stopCount}\nNEXT RELIEF AFTER THIS ONE`
 		elseif phase == "Countdown" then
 			local remaining = math.max((run.phaseEndsAt or now) - now, 0)

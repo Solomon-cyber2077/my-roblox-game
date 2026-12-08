@@ -27,6 +27,4 @@ return table.freeze({
 	Items = table.freeze(Items),
 	-- what the hall prompt packs; one supply for now
 	Offered = "FirstAid",
-	-- the prompt's place: from the departure board's centre, in the board's frame (studs)
-	PromptOffset = table.freeze({ -24, -14, 4 }),
 })

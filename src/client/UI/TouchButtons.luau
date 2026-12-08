@@ -14,6 +14,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -66,6 +67,10 @@ end
 -- (or a world chip that walks under it) reaches that button's InputBegan too; only a touch that started there
 -- is a press (owner, 12-01: walking past the workbench while dragging opened it).
 local touchStarts: { [InputObject]: number } = {}
+local frameTime = 1 / 60
+RunService.RenderStepped:Connect(function(dt)
+	frameTime = frameTime + (math.min(dt, 0.5) - frameTime) * 0.3
+end)
 UserInputService.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.Touch and touchStarts[input] == nil then
 		touchStarts[input] = os.clock()
@@ -87,7 +92,9 @@ function TouchButtons.freshPress(input: InputObject): boolean
 		touchStarts[input] = os.clock()
 		return true
 	end
-	return os.clock() - started < 0.12
+	-- a slow frame (another player joining, a death, a busy stop) can hold the button's event past
+	-- 0.12 s, which threw real presses away on phones (12-08); allow two frames at the current rate
+	return os.clock() - started < math.max(0.12, 2 * frameTime)
 end
 
 -- Whether a screen point (AbsolutePosition space) lies in the thumb zones, where a tap is meant for a control

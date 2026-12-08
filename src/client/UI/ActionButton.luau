@@ -20,6 +20,7 @@ local Shared = ReplicatedStorage.Shared
 local TouchAction = require(Shared.Logic.TouchAction)
 
 local Theme = require(script.Parent.Theme)
+local Session = require(script.Parent.Parent.Session)
 local TouchButtons = require(script.Parent.TouchButtons)
 local Ui = require(script.Parent.Ui)
 
@@ -120,6 +121,11 @@ function ActionButton.mount(gui: ScreenGui)
 				inputType ~= Enum.ProximityPromptInputType.Touch
 				or prompt.Style ~= Enum.ProximityPromptStyle.Custom
 			then
+				return
+			end
+			-- a spectator (out of the run, watching the crew) uses nothing: the camera near a leak showed
+			-- its prompt (owner's phone run, 12-08)
+			if Session.isMember() and not Session.isAlive() then
 				return
 			end
 			-- a door chip is tapped where it stands (UI/Prompts)

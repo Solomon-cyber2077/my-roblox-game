@@ -301,7 +301,8 @@ table.insert(targets, {
 
 table.insert(targets, {
 	name = "Train",
-	budget = { parts = 1800, quality = 2200, lights = 34, shadows = 10, emitters = 4 },
+	-- +10 for the invisible collision-only walls (car gaps, roof; 12-08): nothing drawn, no shadow
+	budget = { parts = 1810, quality = 2210, lights = 34, shadows = 10, emitters = 4 },
 	build = function()
 		local train = TrainBuilder.build(CFrame.new(), nil).model
 		Limewash.train(train, CFrame.new()) -- as TrainService does

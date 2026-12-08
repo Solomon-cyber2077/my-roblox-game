@@ -389,7 +389,29 @@ function CarService.Init()
 	publish()
 end
 
+-- RIDE ALONE on the hall panel (owner's phone run, 12-08: a stranger's run held the hall and JOIN RUN was the
+-- only way out): the first empty car takes the player and leaves now, to a run of their own.
+function CarService.RideSolo(player: Player): boolean
+	if aboard[player] ~= nil or Registry.CrewService.IsMember(player) then
+		return false
+	end
+	for index, car in cars do
+		if #car.players == 0 and not car.departing then
+			board(player, index)
+			if aboard[player] == index then
+				depart(index)
+				return true
+			end
+		end
+	end
+	NetService.Fire("Notify", player, "Info", "Every car is taken. Board one with a crew, or join the run.")
+	return false
+end
+
 function CarService.Start()
+	NetService.Handle("RideSolo", function(player)
+		CarService.RideSolo(player)
+	end)
 	Players.PlayerRemoving:Connect(remove)
 	-- a player who resets in a car comes back in it
 	local function watch(player: Player)
