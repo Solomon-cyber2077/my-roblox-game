@@ -189,8 +189,8 @@ function LobbyService.Init()
 	prompt(b.outfitter, "Outfitter", "Outfitter", "Browse")
 	prompt(b.ledger, "Ledger", "Service Record", "Read")
 	if Supplies.Enabled then
-		-- the Supplies counter beside the departure board: one prompt packs or clears First Aid
-		local o = Supplies.PromptOffset
+		-- the Supplies counter: the ticket booth set into the back wall, its counter top (owner, 12-08: the
+		-- prompt floated by the board; "repurpose the stand that is inside the wall")
 		local spot = Instance.new("Part")
 		spot.Name = "SuppliesPrompt"
 		spot.Anchored = true
@@ -199,7 +199,7 @@ function LobbyService.Init()
 		spot.CanTouch = false
 		spot.Transparency = 1
 		spot.Size = Vector3.new(2, 2, 2)
-		spot.CFrame = b.board.CFrame * CFrame.new(o[1], o[2], o[3])
+		spot.CFrame = b.booth.CFrame * CFrame.new(0, 1.2, -0.4)
 		spot.Parent = b.board.Parent
 		local offered = Supplies.Items[Supplies.Offered]
 		prompt(spot, "Supplies", "Supplies", `Pack {offered.name} ({offered.brass} Brass) / Unpack`)

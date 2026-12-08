@@ -366,9 +366,13 @@ local function shapeLeak(part: BasePart, emitter: ParticleEmitter)
 	local off = not BrokenThingMarkers.visible()
 	emitter.Rate = (if off then leaks.SteamRateOff else leaks.SteamRate) * severity
 	emitter.Lifetime = if off then NumberRange.new(1, 1.9) else NumberRange.new(0.6, 1.1)
+	-- 20% smaller than the 12-05 plume (owner's phone run, 12-08: "still too large")
 	emitter.Size = if off
-		then NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 6.5) })
-		else NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 4) })
+		then NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.96), NumberSequenceKeypoint.new(1, 5.2) })
+		else NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.64),
+			NumberSequenceKeypoint.new(1, 3.2),
+		})
 	local sound = Registry.AudioController and Registry.AudioController.LoopSound(`breach_{part.Name}`)
 	if sound then
 		sound.RollOffMaxDistance = if off then leaks.HissRangeOff else leaks.HissRange
@@ -384,7 +388,7 @@ local function updateBreaches(rig: Rig)
 			if active and emitter == nil then
 				local steam = steamEmitter(part, 40)
 				steam.EmissionDirection = Enum.NormalId.Front
-				steam.Speed = NumberRange.new(10, 16)
+				steam.Speed = NumberRange.new(8, 12.8)
 				rig.breaches[part] = steam
 				if Registry.AudioController then
 					Registry.AudioController.Loop(`breach_{part.Name}`, "SteamLeak", part)

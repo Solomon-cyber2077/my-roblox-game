@@ -506,12 +506,33 @@ function BuildingBuilder.build(
 
 	-- windows ----------------------------------------------------------------------------------
 	local glass: { BasePart } = {}
+	-- a room behind a locked door keeps its windows shut to bodies: players climbed in through them and
+	-- skipped the part it costs to force the lock (owner's phone run, 12-08). Sight still passes.
+	local lockedRooms: { [number]: boolean } = {}
+	for _, r in plan.rooms do
+		if r.locked then
+			lockedRooms[r.id] = true
+		end
+	end
 	for _, window in plan.windows do
 		local sill, head = window.y0, window.y1
 		local along = if window.axis == "X" then CFrame.identity else Kit.angles(0, 90, 0)
 		local base = at(window.x, 0, window.z) * along
 		local out = window.outward * (Buildings.Wall / 2 + 0.12)
 		local w = window.width
+		if lockedRooms[window.room] then
+			local shut = block(
+				Vector3.new(w + 0.4, head - sill + 0.4, Buildings.Wall),
+				base * CFrame.new(0, (sill + head) / 2, 0),
+				GLASS,
+				M.Glass,
+				true
+			)
+			shut.Name = "WindowShut"
+			shut.Transparency = 1
+			shut.CastShadow = false
+			shut.CanQuery = false
+		end
 		detail(
 			block(
 				Vector3.new(w + 0.8, 0.35, 0.25),

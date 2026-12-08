@@ -35,7 +35,7 @@ describe("TouchAction", function()
 		expect(TouchAction.press(s, 11)).toBe(nil) -- a second thumb does not restart it
 	end)
 
-	it("cancels a hold when its prompt goes or another takes its place", function()
+	it("cancels a hold when its prompt goes, not when another appears", function()
 		local s = TouchAction.new()
 		TouchAction.show(s, entry("vault", 2))
 		TouchAction.press(s, 10)
@@ -44,9 +44,13 @@ describe("TouchAction", function()
 
 		TouchAction.show(s, entry("vault", 2))
 		TouchAction.press(s, 20)
-		expect(TouchAction.show(s, entry("door"))).toBe("vault")
-		expect(TouchAction.release(s)).toBe(nil) -- nothing left held
-		-- hiding something else leaves the hold alone
+		-- a prompt popping up mid-hold (phone run, 12-08) leaves the hold running
+		expect(TouchAction.show(s, entry("door"))).toBe(nil)
+		expect((TouchAction.target(s) :: any).id).toBe("vault")
+		expect(TouchAction.progress(s, 21)).toBe(0.5)
+		expect(TouchAction.release(s)).toBe("vault")
+		-- once let go, the newest prompt has the button again
+		expect((TouchAction.target(s) :: any).id).toBe("door")
 		TouchAction.press(s, 30)
 		expect(TouchAction.hide(s, "vault")).toBe(nil)
 		expect(TouchAction.release(s)).toBe("door")

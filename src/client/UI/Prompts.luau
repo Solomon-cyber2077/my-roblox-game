@@ -13,6 +13,7 @@ local TweenService = game:GetService("TweenService")
 
 local Registry = require(script.Parent.Parent.Registry)
 local Theme = require(script.Parent.Theme)
+local Session = require(script.Parent.Parent.Session)
 local TouchButtons = require(script.Parent.TouchButtons)
 local Ui = require(script.Parent.Ui)
 
@@ -380,6 +381,11 @@ function Prompts.mount(gui: ScreenGui)
 	ProximityPromptService.PromptShown:Connect(
 		function(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInputType)
 			if prompt.Style ~= Enum.ProximityPromptStyle.Custom then
+				return
+			end
+			-- a spectator (out of the run, watching the crew) uses nothing: the camera near a leak showed
+			-- its prompt (owner's phone run, 12-08)
+			if Session.isMember() and not Session.isAlive() then
 				return
 			end
 			local kind = prompt:GetAttribute("Action")

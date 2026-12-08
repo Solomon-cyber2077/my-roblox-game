@@ -176,6 +176,40 @@ function CrewChest.mount(gui: ScreenGui)
 			render()
 		end
 	end)
+	-- the strongbox stands beside the chest: its "Deposit valuables" tag shows only to a player carrying
+	-- something it takes (valuables, cargo, relics), so the two tags stop crowding each other at the chest
+	-- (owner's phone run, 12-08). Local only; the server's deposit check is unchanged.
+	local strongbox: ProximityPrompt? = nil
+	local lastGate = 0
+	local function gateStrongbox()
+		if strongbox == nil or strongbox.Parent == nil then
+			local model = Workspace:FindFirstChild("Haul strongbox", true)
+			local body = model and model:FindFirstChild("Locked strongbox")
+			strongbox = body and body:FindFirstChildOfClass("ProximityPrompt")
+		end
+		local prompt = strongbox
+		if prompt == nil then
+			return
+		end
+		local inv = State.GetPrivate({ "inventory" }) or { items = {} }
+		local carrying = false
+		for _, id in inv.items or {} do
+			local def = Items[id]
+			if def and (def.kind == "Valuable" or def.kind == "Cargo" or def.kind == "Relic") then
+				carrying = true
+				break
+			end
+		end
+		prompt.Enabled = carrying
+	end
+	State.Observe("private", { "inventory" }, gateStrongbox)
+	RunService.Heartbeat:Connect(function()
+		local t = os.clock()
+		if t - lastGate > 1 then
+			lastGate = t
+			gateStrongbox()
+		end
+	end)
 	-- the chest is in the stores car: walk away (or step off) and it closes
 	RunService.Heartbeat:Connect(function()
 		if not modal:isOpen() then

@@ -41,6 +41,16 @@ local function indexOf(state: State, id: any): number?
 end
 
 function TouchAction.target(state: State): Entry?
+	-- a hold under way keeps the button while its prompt stays shown: a prompt that pops up nearby
+	-- mid-hold (a crewmate, a seat or pickup passing as the car moves) reset it over and over on phones
+	-- (owner's phone run, 12-08)
+	local held = state.holding
+	if held ~= nil then
+		local i = indexOf(state, held)
+		if i then
+			return state.shown[i]
+		end
+	end
 	for i = #state.shown, 1, -1 do
 		if state.shown[i].urgent then
 			return state.shown[i]

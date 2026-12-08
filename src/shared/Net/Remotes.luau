@@ -84,6 +84,8 @@ local Remotes: { [string]: RemoteDef } = {
 		burst = Tuning.Grasp.AttemptBurst,
 	},
 	JoinInProgress = { direction = "ToServer", args = {}, rate = 1, burst = 1 },
+	-- the hall panel's RIDE ALONE while another crew's run holds the hall: an empty car leaves at once
+	RideSolo = { direction = "ToServer", args = {}, rate = 1, burst = 1 },
 	-- one press for a skill check while a Hollow holds you, with the server time the client saw
 	-- when the key went down; the server judges (within a latency tolerance) and rate-limits it
 	SkillCheck = { direction = "ToServer", args = { "check", "time" }, rate = 10, burst = 10 },

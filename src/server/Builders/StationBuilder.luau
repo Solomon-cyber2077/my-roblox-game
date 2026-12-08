@@ -95,6 +95,17 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 	local rng = Random.new(plan.seed % 2147483647)
 
 	local model = Kit.model(`Station_{plan.archetype}`)
+	-- Built over several frames when the caller can wait (the stop built ahead during the ride): one
+	-- frame for a whole town stalled the server, the train slowed, then jumped into Gallowgate (owner's
+	-- phone run, 12-08). The model is unparented until it is done, so nothing sees it half built.
+	local sliceStart = os.clock()
+	local function breathe()
+		local tasks = task :: any -- absent where the offline audit builds stations
+		if tasks ~= nil and os.clock() - sliceStart > 0.006 and coroutine.isyieldable() then
+			tasks.wait()
+			sliceStart = os.clock()
+		end
+	end
 	-- y is above the yard's level there (the station remake's ground; 0 on a flat stop)
 	local function L(x: number, y: number, z: number): CFrame
 		return docked * CFrame.new(x, y + LayoutGen.levelAt(plan, z), z)
@@ -174,6 +185,7 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 	}
 	-- the ends run on across the platform rows, which the yard's side rails (LayoutGen EdgeMark) leave open
 	for _, slab in plan.slabs do
+		breathe()
 		if slab.kind == "Safe" then
 			bedNear = math.max(bedNear, slab.z + slab.sizeZ / 2)
 		end
@@ -204,6 +216,7 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 	-- Slabs ---------------------------------------------------------------------------------
 	local slabParts: { [number]: BasePart } = {}
 	for _, slab in plan.slabs do
+		breathe()
 		local slabModel = Kit.model(`Slab_{slab.id}`, model)
 		local top: BasePart
 		if slab.kind == "Safe" then
@@ -487,6 +500,7 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 
 	-- Structures --------------------------------------------------------------------------------
 	for _, structure in plan.structures do
+		breathe()
 		local piece = Kit.model(structure.kind, model)
 		local turned = structure.rot % 180 == 90
 		local width = (if turned then structure.d else structure.w) * plan.tile
@@ -507,6 +521,7 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 	-- Enterable buildings ---------------------------------------------------------------------------
 	local buildings: { [number]: BuildingBuilder.Handle } = {}
 	for _, building in plan.buildings do
+		breathe()
 		local piece = Kit.model(building.kind, model)
 		-- the plan's front (its -z wall) turned to face building.rot (Tuning.StationRemake.Parts Facing)
 		local frame = L(building.x, 0, building.z) * Kit.angles(0, building.rot, 0)
@@ -597,6 +612,7 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 	-- Containers ---------------------------------------------------------------------------------
 	local containers: { [number]: ContainerHandle } = {}
 	for _, def in plan.containers do
+		breathe()
 		local piece = Kit.model(`Container_{def.id}`, model)
 		local frame = L(def.x, def.y or 0, def.z) * Kit.angles(0, def.rot, 0)
 		local containerRng = Random.new(def.id * 104729 + plan.seed % 99991)
@@ -633,6 +649,7 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 	-- Loose pickups -----------------------------------------------------------------------------
 	local loose: { [number]: LooseHandle } = {}
 	for _, item in plan.loose do
+		breathe()
 		local piece = ItemModel.build(
 			item.item,
 			L(item.x, 0.75, item.z) * Kit.angles(0, rng:NextNumber() * 360, 0),
@@ -648,6 +665,7 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 
 	-- Props -----------------------------------------------------------------------------------
 	for _, prop in plan.props do
+		breathe()
 		local piece = Kit.model(prop.kind, model)
 		local frame = L(prop.x, -(prop.drop or 0), prop.z) * Kit.angles(0, prop.rot, 0)
 		StructureKit.prop(prop.kind, {

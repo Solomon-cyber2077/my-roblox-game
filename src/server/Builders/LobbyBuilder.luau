@@ -39,6 +39,7 @@ export type Built = {
 	board: BasePart,
 	outfitter: BasePart,
 	ledger: BasePart,
+	booth: BasePart, -- the ticket booth's counter top (the Supplies counter)
 	seats: { Seat },
 	displayTrain: Model,
 	displayCabins: { Cabin },
@@ -1017,6 +1018,7 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 		C.iron,
 		Enum.Material.Metal
 	)
+	local boothCounter: BasePart? = nil -- its marble top: the Supplies counter (Services/LobbyService)
 	-- the ticket office: one booth east of the board, as wide and tall as the old office front, open at
 	-- the front over a brass-topped counter, with room behind it for the clerk: a ticket rack of
 	-- Edmondson cards, a date press, a stool and an oil lamp
@@ -1073,7 +1075,8 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 		for k = -2, 2 do
 			decor(Vector3.new(2.2, 2.2, 0.06), at(tx + k * 2.7, 1.9, front - 0.03), panel, Enum.Material.Wood)
 		end
-		block(Vector3.new(W - 1.2, 0.25, 1.6), at(tx, 3.725, front + 0.6), C.marble, Enum.Material.Marble)
+		boothCounter =
+			block(Vector3.new(W - 1.2, 0.25, 1.6), at(tx, 3.725, front + 0.6), C.marble, Enum.Material.Marble)
 		decor(Vector3.new(W - 1.2, 0.14, 0.14), at(tx, 3.62, front - 0.22), C.brass, Enum.Material.Metal)
 		for k = -3, 3 do
 			Kit.post(model, 1.3, 0.1, at(tx + k * 2, 4.5, front + 1.2), C.brass, {
@@ -2279,6 +2282,7 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 		board = board,
 		outfitter = outfitter,
 		ledger = ledger,
+		booth = boothCounter :: BasePart,
 		seats = seats,
 		displayTrain = display.model,
 		displayCabins = display.cabins,

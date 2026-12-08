@@ -1161,6 +1161,21 @@ function TrainBuilder.build(origin: CFrame, parent: Instance?): Built
 	local function gangway(x0: number, x1: number)
 		local cx = (x0 + x1) / 2
 		local len = x1 - x0
+		-- invisible walls over the open gap beside the gangway: a newcomer who dropped in from the
+		-- platform or the roof was stuck there unless they jumped out at one exact angle (owner's phone run, 12-08)
+		local function blocker(size: Vector3, cf: CFrame)
+			local part = Kit.block(model, size, cf, Color3.new(), { transparency = 1, shadow = false })
+			part.Name = "GapBlocker"
+			part.CanQuery = false
+			part.CanTouch = false
+		end
+		local sideW = HALF - 2.5
+		for _, side in { -1, 1 } do
+			blocker(
+				Vector3.new(len, MONITOR_TOP + 4, sideW),
+				at(cx, (MONITOR_TOP + 4) / 2 - 3, side * (2.5 + sideW / 2))
+			)
+		end
 		Kit.block(
 			model,
 			Vector3.new(len, 1, 4.4),
@@ -1310,6 +1325,21 @@ function TrainBuilder.build(origin: CFrame, parent: Instance?): Built
 	-- Workshop, two cars: the bench in the first, stores in the second -----------------
 	car(-20, -1.5, { -6.25 }, true, true, { curtains = false, carpet = true, bareSide = -1 })
 	gangway(-1.5, 1.5)
+	-- no riding on top (owner's phone run, 12-08: a player got onto the roof at a stop, stayed there and
+	-- died when it left): one invisible slab over every car and gangway, low enough that nobody fits
+	-- standing on the roof decks, the clerestory or a gangway's bellows; clear of everything inside
+	do
+		local part = Kit.block(
+			model,
+			Vector3.new(110.6, 20, WIDTH + 3),
+			at(-35, MONITOR_TOP + 0.4 + 10, 0),
+			Color3.new(),
+			{ transparency = 1, shadow = false }
+		)
+		part.Name = "RoofBlocker"
+		part.CanQuery = false
+		part.CanTouch = false
+	end
 	car(1.5, 20, { 6.25 }, false, true, { curtains = false, carpet = false })
 	local BX = -6.8 -- the workbench's middle
 	Kit.block(model, Vector3.new(9, 0.4, 3), at(BX, 3.0, -4.6), C.interior, { material = Enum.Material.Wood })
