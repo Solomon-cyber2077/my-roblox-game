@@ -52,6 +52,8 @@ local DOCKED = CFrame.new(0, Tuning.World.FloorY, Tuning.World.PlatformEdgeZ)
 local ROOT_OFFSET = CFrame.new(0, -2, 6) -- where StationBuilder puts Root, in station space
 local DOCKED_ROOT = DOCKED * ROOT_OFFSET
 local GAIN = 4
+local TRICKLE_BUDGET = 600 -- instances a prebuilt stop sends per batch (trickleIn)
+local TRICKLE_GAP = 0.1 -- seconds between batches: ~6,000 a second, so a 30,000-instance stop takes ~5 s of a ~35 s cruise
 local DOCK_SLACK = 0.02 -- studs a docked station may sit off its spot before the motor nudges it back
 
 local active: Active? = nil
@@ -154,6 +156,124 @@ function StationService.DiscardPrepared()
 	end
 end
 
+-- Parents a built stop (20,000+ instances) under `into` a batch at a time instead of in one go: sent
+-- whole, every client created it in one frame mid-travel (Studio, Dec 8: a 488 ms frame on a desktop;
+-- 1,500 a frame still reached clients as 5,000+ at once, hence the gap).
+-- Each part carries its own weld (Kit.weld) to the root or a slab, so a piece goes in only once
+-- everything it is welded to is already there: no unanchored part is ever left unwelded to fall.
+-- Returns false, with the model's pieces destroyed, if `keep()` turns false on the way.
+local function trickleIn(model: Model, root: BasePart, into: Instance, keep: () -> boolean): boolean
+	type Unit = { inst: Instance, parent: Instance, primary: BasePart? }
+	local units: { Unit } = {}
+	local function split(inst: Instance, parent: Instance)
+		if inst:IsA("BasePart") or #inst:GetDescendants() < TRICKLE_BUDGET then
+			table.insert(units, { inst = inst, parent = parent, primary = nil } :: Unit)
+			return
+		end
+		-- a large folder or model: the empty shell first, then its children into it
+		local primary = if inst:IsA("Model") then inst.PrimaryPart else nil
+		local children = inst:GetChildren()
+		for _, child in children do
+			child.Parent = nil
+		end
+		table.insert(units, { inst = inst, parent = parent, primary = nil } :: Unit)
+		for _, child in children do
+			split(child, inst)
+		end
+		if primary then
+			table.insert(
+				units,
+				{ inst = primary :: Instance, parent = primary.Parent or inst, primary = primary } :: Unit
+			)
+		end
+	end
+	local top = model:GetChildren()
+	for _, child in top do
+		if child ~= root then
+			child.Parent = nil
+		end
+	end
+	for _, child in top do
+		if child ~= root then
+			split(child, model)
+		end
+	end
+	model.Parent = into
+
+	local function ready(unit: Unit): boolean
+		local function placedOrInside(part: Instance?): boolean
+			return part == nil
+				or part:IsDescendantOf(Workspace)
+				or part == unit.inst
+				or part:IsDescendantOf(unit.inst)
+		end
+		local list = unit.inst:GetDescendants()
+		table.insert(list, unit.inst)
+		for _, joint in list do
+			if joint:IsA("WeldConstraint") or joint:IsA("JointInstance") then
+				local j: any = joint
+				if not (placedOrInside(j.Part0) and placedOrInside(j.Part1)) then
+					return false
+				end
+			end
+		end
+		return true
+	end
+
+	local pending = units
+	while #pending > 0 do
+		local waiting: { Unit } = {}
+		local spent = 0
+		local progressed = false
+		for _, unit in pending do
+			if unit.primary then
+				-- a split model's PrimaryPart is restored once its parts are back
+				local m = unit.parent
+				if m:IsA("Model") and unit.primary:IsDescendantOf(m) then
+					m.PrimaryPart = unit.primary
+					progressed = true
+				else
+					table.insert(waiting, unit)
+				end
+			elseif unit.parent:IsDescendantOf(Workspace) and ready(unit) then
+				unit.inst.Parent = unit.parent
+				progressed = true
+				spent += 1 + #unit.inst:GetDescendants()
+				if spent >= TRICKLE_BUDGET then
+					spent = 0
+					task.wait(TRICKLE_GAP)
+					if not keep() then
+						for _, rest in units do
+							if rest.inst.Parent == nil then
+								rest.inst:Destroy()
+							end
+						end
+						return false
+					end
+				end
+			else
+				table.insert(waiting, unit)
+			end
+		end
+		if not progressed then
+			-- a weld to a part outside this stop: put the rest in together, as before
+			for _, unit in waiting do
+				if unit.primary then
+					local m = unit.parent
+					if m:IsA("Model") then
+						m.PrimaryPart = unit.primary
+					end
+				elseif unit.inst.Parent == nil then
+					unit.inst.Parent = unit.parent
+				end
+			end
+			break
+		end
+		pending = waiting
+	end
+	return keep()
+end
+
 -- Builds the next stop out of sight while the train cruises. `key` (the stop's layout seed)
 -- is what Spawn must pass to use it.
 function StationService.Prepare(plan: LayoutGen.Plan, stationName: string, key: number)
@@ -170,8 +290,8 @@ function StationService.Prepare(plan: LayoutGen.Plan, stationName: string, key: 
 			return
 		end
 		local ok, result = pcall(StationBuilder.build, plan, DOCKED, stationName)
-		entry.done = true
 		if not ok then
+			entry.done = true
 			warn("[StationService] building the next stop ahead failed:", result)
 			if prepared == entry then
 				prepared = nil
@@ -180,13 +300,21 @@ function StationService.Prepare(plan: LayoutGen.Plan, stationName: string, key: 
 		end
 		local built = result :: StationBuilder.Built
 		if prepared ~= entry then
+			entry.done = true
 			built.model:Destroy()
 			return
 		end
 		built.root.Anchored = true
 		built.model:PivotTo(STAGED * built.model:GetPivot())
 		built.model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-		built.model.Parent = stagingFolder()
+		local placed = trickleIn(built.model, built.root, stagingFolder(), function()
+			return prepared == entry
+		end)
+		entry.done = true
+		if not placed then
+			built.model:Destroy()
+			return
+		end
 		entry.built = built
 	end)
 end
