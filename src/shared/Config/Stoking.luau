@@ -14,11 +14,11 @@
 	crew of four lands no more than a solo player. Optional and quiet: no notices, no prompts outside the
 	cruise.
 
-	Off by default; with it off the fire burns by itself exactly as before.
+	On (2026-12-08). With it off the fire burns by itself exactly as before.
 ]]
 
 return table.freeze({
-	Enabled = false,
+	Enabled = true,
 
 	GapSeconds = 7, -- seconds from a shovelful until the fire is ready again (crew-wide); a 24 s first cruise fits 4
 	SettleSeconds = 4, -- before this the fire is still roaring: a shovelful smothers it

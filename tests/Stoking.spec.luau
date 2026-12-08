@@ -24,10 +24,10 @@ local function crew(hands: number, every: number, seconds: number): number
 	return worth
 end
 
-describe("Firing by hand ships off", function()
-	it("keeps stoking behind its own switch, off", function()
-		expect(Config.Enabled).toBe(false)
-		expect(Stoking.on()).toBe(false)
+describe("Firing by hand ships on", function()
+	it("keeps stoking behind its own switch, on", function()
+		expect(Config.Enabled).toBe(true)
+		expect(Stoking.on()).toBe(true)
 	end)
 end)
 
