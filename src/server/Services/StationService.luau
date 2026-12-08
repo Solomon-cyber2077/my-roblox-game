@@ -52,6 +52,7 @@ local DOCKED = CFrame.new(0, Tuning.World.FloorY, Tuning.World.PlatformEdgeZ)
 local ROOT_OFFSET = CFrame.new(0, -2, 6) -- where StationBuilder puts Root, in station space
 local DOCKED_ROOT = DOCKED * ROOT_OFFSET
 local GAIN = 4
+local DOCK_SLACK = 0.02 -- studs a docked station may sit off its spot before the motor nudges it back
 
 local active: Active? = nil
 
@@ -78,11 +79,13 @@ end
 	platform would slide along with it for the whole stop (badly so when a dev skip
 	docks the station mid-brake). Stop the motor, anchor, then zero the motion.
 ]]
+-- Docks the station at `cframe` and holds it there on the rail motor. It is not anchored: anchoring a
+-- whole stop (4,000+ welded parts) makes every client rebuild the assembly in one frame, which froze
+-- phones as each stop opened (Studio, Dec 8: 160-630 ms on a desktop per re-anchor, none on release).
 local function anchorAt(station: Active, cframe: CFrame)
 	local root = station.built.root
-	station.prismatic.ActuatorType = Enum.ActuatorType.None
+	station.prismatic.ActuatorType = Enum.ActuatorType.Motor
 	station.prismatic.Velocity = 0
-	root.Anchored = true
 	root.CFrame = cframe
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.AssemblyAngularVelocity = Vector3.zero
@@ -113,6 +116,9 @@ local function step()
 			local target = Motion.arrivalOffset(t)
 			station.prismatic.Velocity = Motion.arrivalVelocity(t) + GAIN * (target - current)
 		end
+	elseif station.mode == "Docked" then
+		-- hold at the docked spot (offset 0); a still station is left at rest so it can sleep
+		station.prismatic.Velocity = if math.abs(current) > DOCK_SLACK then -GAIN * current else 0
 	elseif station.mode == "Departing" then
 		local target = Motion.departureOffset(t, station.accel)
 		station.prismatic.Velocity = Motion.departureVelocity(t, station.accel) + GAIN * (target - current)
