@@ -1,18 +1,23 @@
 --!strict
--- The Robux items are kept in the catalog but left out of what the shop shows until the
--- Official Release (Config/Cosmetics PAID_ITEMS_SHOWN).
+-- The Robux items are on sale (Config/Cosmetics PAID_ITEMS_SHOWN): every one is in the shop list
+-- and carries the product or pass id the purchase prompt needs.
 
 local Cosmetics = require(Shared.Config.Cosmetics)
 
-describe("Robux items before the Official Release", function()
-	it("are left out of the shop list while the switch is off", function()
-		expect(Cosmetics.PaidItemsShown).toBe(false)
-		for _, def in Cosmetics.List do
-			expect(def.robux == nil and def.gamePass == nil).toBe(true)
+describe("Robux items on sale", function()
+	it("are in the shop list, each with an id to prompt", function()
+		expect(Cosmetics.PaidItemsShown).toBe(true)
+		expect(#Cosmetics.All).toBe(#Cosmetics.List)
+		for _, def in Cosmetics.All do
+			if def.robux then
+				expect(def.robux.productId ~= nil).toBe(true)
+			elseif def.gamePass then
+				expect(def.gamePass.id ~= nil).toBe(true)
+			end
 		end
 	end)
 
-	it("keep their prices in the full catalog", function()
+	it("keep their prices", function()
 		local prices: { [string]: number } = {}
 		for _, def in Cosmetics.All do
 			if def.robux then
@@ -21,12 +26,11 @@ describe("Robux items before the Official Release", function()
 				prices[def.id] = def.gamePass.price
 			end
 		end
+		expect(prices.lantern_signal).toBe(50)
+		expect(prices.lantern_ember).toBe(60)
+		expect(prices.lantern_curio).toBe(70)
+		expect(prices.lantern_aurora).toBe(80)
 		expect(prices.lantern_founder).toBe(249)
 		expect(prices.livery_midnight).toBe(299)
-		expect(#Cosmetics.All - #Cosmetics.List).toBe(2)
-	end)
-
-	it("still look up by id, so nothing that names one breaks", function()
-		expect(Cosmetics.ById.lantern_founder ~= nil).toBe(true)
 	end)
 end)

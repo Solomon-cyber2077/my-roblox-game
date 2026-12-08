@@ -47,7 +47,7 @@ local Milestones: { Milestone } = {
 		description = "Deliver 100 coal to the bunker.",
 		stat = "coalDelivered",
 		goal = 100,
-		reward = { cosmetic = "lantern_ember" },
+		reward = { brass = 200 },
 	},
 	{
 		id = "Tinker",
@@ -79,7 +79,7 @@ local Milestones: { Milestone } = {
 		description = "Bank 10 relics on the train.",
 		stat = "relicsBanked",
 		goal = 10,
-		reward = { cosmetic = "lantern_curio" },
+		reward = { brass = 250 },
 	},
 	{
 		id = "DeepLine",
@@ -119,7 +119,7 @@ local Milestones: { Milestone } = {
 		description = "Ride a line to its last stop three times.",
 		stat = "victories",
 		goal = 3,
-		reward = { cosmetic = "lantern_aurora" },
+		reward = { brass = 300 },
 	},
 	{
 		id = "Stationmaster",

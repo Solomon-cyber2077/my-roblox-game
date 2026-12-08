@@ -9,11 +9,11 @@ local Catalog = require(Shared.Logic.Catalog)
 local Economy = require(Shared.Logic.Economy)
 local Milestones = require(Shared.Logic.Milestones)
 
-local STATUS = { "hat_lampcap", "lantern_aurora", "hat_topper", "livery_royal" }
-local KEEP_PRICE = { "lantern_signal", "hat_conductor", "hat_goggles" }
+local STATUS = { "hat_lampcap", "hat_topper", "livery_royal" }
+local KEEP_PRICE = { "hat_conductor", "hat_goggles" }
 
 describe("Line Mastery record", function()
-	it("takes the Brass price off the four status items and gates them by record", function()
+	it("takes the Brass price off the status items and gates them by record", function()
 		for _, id in STATUS do
 			local def = Cosmetics.ById[id]
 			expect(def.brass).toBe(nil)

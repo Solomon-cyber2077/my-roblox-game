@@ -59,7 +59,7 @@ local Catalog: { CosmeticDef } = {
 		name = "Signal Green",
 		category = "Lantern",
 		description = "Green, like a clear signal.",
-		brass = 600,
+		robux = { productId = 3741393101, price = 50 },
 		look = {
 			body = { 40, 46, 42 },
 			glass = { 80, 222, 112 }, -- signal-lamp green, lit: deep green read too dark at a distance
@@ -71,8 +71,8 @@ local Catalog: { CosmeticDef } = {
 		id = "lantern_ember",
 		name = "Ember Lamp",
 		category = "Lantern",
-		description = "Earned by stokers who fed the firebox 100 coal.",
-		milestone = "Stoker",
+		description = "Burns like a stoked firebox.",
+		robux = { productId = 3741393354, price = 60 },
 		look = {
 			body = { 58, 30, 28 },
 			glass = { 255, 170, 96 }, -- a coal's hot heart: crimson glass vanished on a dim screen
@@ -86,7 +86,7 @@ local Catalog: { CosmeticDef } = {
 		name = "Shambles Lantern",
 		category = "Lantern",
 		description = "A gilded lantern with fine filigree work.",
-		milestone = "Collector",
+		robux = { productId = 3741393528, price = 70 },
 		look = {
 			body = { 201, 160, 82 },
 			glass = { 255, 214, 140 },
@@ -100,8 +100,7 @@ local Catalog: { CosmeticDef } = {
 		name = "Ogleforth Lamp",
 		category = "Lantern",
 		description = "The flame shifts from teal to violet.",
-		milestone = "AuroraWatch",
-		record = { { stat = "victories", goal = 3 } },
+		robux = { productId = 3741393681, price = 80 },
 		look = {
 			body = { 36, 34, 48 },
 			glass = { 90, 255, 230 },
@@ -116,7 +115,7 @@ local Catalog: { CosmeticDef } = {
 		name = "Founder's Lantern",
 		category = "Lantern",
 		description = "For the first crews to ride the line.",
-		gamePass = { id = nil, price = 249 },
+		gamePass = { id = 2113062465, price = 249 },
 		look = {
 			body = { 206, 164, 72 }, -- gilt
 			glass = { 255, 222, 140 },
@@ -275,7 +274,7 @@ local Catalog: { CosmeticDef } = {
 		name = "Midnight Mail",
 		category = "Livery",
 		description = "Indigo with silver lining, in night-mail colours.",
-		robux = { productId = nil, price = 299 },
+		robux = { productId = 3741394274, price = 299 },
 		look = {
 			gilded = true, -- metal trim and shell
 			body = { 26, 24, 54 },
@@ -324,10 +323,9 @@ for _, def in Catalog do
 end
 Defaults.Uniform = CrewClothing.Default
 
--- The Robux items stay out of the shop until the Official Release (owner, 2026-11-24: "do not show
--- them until we officially release"). Their prices are kept. Turn this on at the release, once each
--- item has its product or pass id. List is what players are shown; All is every item.
-local PAID_ITEMS_SHOWN = false
+-- Robux items are on sale from 2026-12-07 (owner: "Show them now"); each carries its product or pass
+-- id. Turning this off hides them again. List is what players are shown; All is every item.
+local PAID_ITEMS_SHOWN = true
 local Shown: { CosmeticDef } = {}
 for _, def in Catalog do
 	if PAID_ITEMS_SHOWN or (def.robux == nil and def.gamePass == nil) then
