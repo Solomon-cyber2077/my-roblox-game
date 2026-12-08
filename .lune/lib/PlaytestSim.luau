@@ -724,13 +724,35 @@ local function travel(mods, session, crew, train, option, stopNext, d)
 	local rng = session.rng:fork("trip", stopNext)
 	local cost = mods.Ledger.legCoalCost(train, option.distanceKm)
 	local tripSeconds = mods.DifficultyModel.cruiseSeconds(option.distanceKm)
+	-- firing by hand (Logic/Stoking): the crew's one fire takes the same shovelfuls for one hand or four;
+	-- a solo player loses one per leak, busy patching, and nobody stokes once everyone is gone
+	local n = mods.Leaks.count(stopNext, d, train.upgrades, rng:next())
+	local saved = 0
+	if session.stoke and mods.Stoking then
+		local hands = 0
+		for _, p in crew do
+			if p.status == "Playing" then
+				hands += 1
+			end
+		end
+		local shovels = mods.Stoking.fits(tripSeconds)
+		if hands == 1 then
+			shovels = math.max(shovels - n, 0)
+		elseif hands == 0 then
+			shovels = 0
+		end
+		for _ = 1, shovels do
+			local step = mods.Stoking.saving(cost, cost - saved)
+			saved += step
+		end
+		cost -= saved
+	end
 	local coalBefore = train.coal
 	train = mods.Ledger.burn(train, cost)
 	local starveShare = if cost > coalBefore then (cost - coalBefore) / cost else 0
 	local integrity = train.integrity
 	integrity -= mods.Difficulty.Hull.StarvingPerSecond * tripSeconds * starveShare
 
-	local n = Leaks.count(stopNext, d, train.upgrades, rng:next())
 	local shares = Leaks.shares(n, function()
 		return rng:range(-1, 1)
 	end)
@@ -769,7 +791,13 @@ local function travel(mods, session, crew, train, option, stopNext, d)
 		end
 	end
 	return nextTrain,
-		{ leaks = n, coalBurned = cost, starving = starveShare > 0, hull = math.floor(nextTrain.integrity) }
+		{
+			leaks = n,
+			coalBurned = cost,
+			coalStoked = saved,
+			starving = starveShare > 0,
+			hull = math.floor(nextTrain.integrity),
+		}
 end
 
 local function vote(mods, session, crew, options, leg)
@@ -823,6 +851,7 @@ function Sim.run(mods, cfg)
 		actionButton = cfg.actionButton ~= false,
 		huntedCue = cfg.huntedCue ~= false,
 		frameLead = cfg.frameLead ~= false,
+		stoke = if cfg.stoke ~= nil then cfg.stoke else (mods.Stoking ~= nil and mods.Stoking.on()),
 	}
 	local train = mods.Ledger.newTrain()
 	local runSeed = cfg.seed

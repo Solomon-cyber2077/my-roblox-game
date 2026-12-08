@@ -107,7 +107,7 @@ end
 -- choose between what you actually want when there's a bunch of items around you"): a small tag
 -- over each item, the key and the item's name only, shown at once with no grow-in, sitting low so
 -- the tags of items lying together don't stack.
-local SMALL: { [string]: boolean } = { Pickup = true, Haul = true }
+local SMALL: { [string]: boolean } = { Pickup = true, Haul = true, Stoke = true }
 
 local function buildSmall(
 	gui: Instance,

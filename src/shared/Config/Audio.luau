@@ -1057,6 +1057,42 @@ local Cues: { [string]: Cue } = {
 		maxSeconds = 1,
 		mix = "Outdoor",
 	},
+	-- firing by hand (Config/Stoking): the blade dug into the coal ("Gravel Shovel And Scrape 1"), the
+	-- lumps thrown in ("Pebbles On Wood 10", lower), and the blade's edge knocking the fire-hole ring
+	-- ("Stove Doors 8", small and soft); an early shovelful plays only the scrape
+	StokeScrape = {
+		id = 9114657970,
+		start = 0.07,
+		volume = 0.8,
+		pitch = 0.85,
+		maxSeconds = 0.8,
+		spatial = true,
+		rollOff = 40,
+		mix = "Feedback",
+		gap = 0.3,
+	},
+	StokeCoal = {
+		id = 9117273725,
+		start = 0.58,
+		volume = 2.2,
+		pitch = 0.62,
+		maxSeconds = 0.9,
+		spatial = true,
+		rollOff = 40,
+		mix = "Feedback",
+		gap = 0.3,
+	},
+	StokeDoor = {
+		id = 9119645362,
+		start = 1.36,
+		volume = 0.45,
+		pitch = 1.1,
+		maxSeconds = 0.4,
+		spatial = true,
+		rollOff = 40,
+		mix = "Feedback",
+		gap = 0.3,
+	},
 	-- fire ("Fireworks Hiss 2", a burning crackle): slowed into the firebox's roar on the footplate, and
 	-- quickened into the lantern's flame, which gutters louder as a Hollow comes near (a tell)
 	FireboxRoar = {

@@ -411,6 +411,29 @@ local function track(model: Model, live: boolean)
 	local rig = rigFor(model, live)
 	table.insert(rigs, rig)
 	if live then
+		-- firing by hand (Config/Stoking): every shovelful scrapes; one the fire takes throws the coal in,
+		-- knocks the fire-hole ring and flares the fire as a delivery does
+		model:GetAttributeChangedSignal("StokeSeq"):Connect(function()
+			local hole = rig.firebox and rig.firebox.Parent
+			local at = if hole and hole:IsA("BasePart") then hole.Position else nil
+			local audio = Registry.AudioController
+			if audio then
+				audio.Play("StokeScrape", at)
+			end
+			if model:GetAttribute("StokeTaken") ~= true then
+				return
+			end
+			task.delay(0.35, function()
+				if audio then
+					audio.Play("StokeCoal", at)
+					audio.Play("StokeDoor", at)
+				end
+				rig.flare = 1
+				for _, emitter in rig.flames do
+					emitter:Emit(if emitter.Name == "Sparks" then 18 else 8)
+				end
+			end)
+		end)
 		model:GetAttributeChangedSignal("CoalFill"):Connect(function()
 			local fill: number = (model:GetAttribute("CoalFill") :: number?) or 0
 			-- coal going in: the fire roars up and throws sparks

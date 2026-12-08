@@ -17,6 +17,8 @@ local LeakAlert = require(Shared.Logic.LeakAlert)
 local CrewChest = require(Shared.Logic.CrewChest)
 local Leaks = require(Shared.Logic.Leaks)
 local Ledger = require(Shared.Logic.Ledger)
+local Stoking = require(Shared.Logic.Stoking)
+local StokingConfig = require(Shared.Config.Stoking)
 local RunRules = require(Shared.Logic.RunRules)
 local Signal = require(Shared.Util.Signal)
 local Types = require(Shared.Types)
@@ -46,8 +48,12 @@ type Leg = {
 	bursts: { number },
 	opened: number,
 	cap: number,
+	base: number, -- the cost planned at the start: each shovelful saves a share of it (Logic/Stoking)
+	fire: Stoking.Fire,
 }
 local leg: Leg? = nil
+local stokePrompt: ProximityPrompt? = nil
+local stokeSeq = 0
 local breachSeq = 0
 local breachPrompts: { [string]: { prompt: ProximityPrompt, anchor: BasePart } } = {}
 local pendingBursts = 0 -- leaks asked for while standing (a timed Breakdown): they burst once moving
@@ -171,6 +177,9 @@ local function tick(dt: number)
 	if not RunRules.isRunPhase(phase) then
 		return
 	end
+	if stokePrompt then
+		stokePrompt.Enabled = leg ~= nil and phase == "Cruise"
+	end
 	if leg and phase == "Cruise" then
 		local amount = math.min(leg.cost / leg.seconds * dt, leg.cost - leg.burned)
 		if amount > 0 then
@@ -289,6 +298,17 @@ function TrainService.Init()
 	bellPrompt.Triggered:Connect(function(player)
 		TrainService.RingBell(player)
 	end)
+	-- firing by hand (Config/Stoking): a quiet hold at the fire-hole, shown only during a cruise
+	local fireHole = built.model:FindFirstChild("Firebox", true)
+	if Stoking.on() and fireHole and fireHole:IsA("BasePart") then
+		local prompt = makePrompt(fireHole, "Stoke", "Firebox", "Stoke", StokingConfig.Hold)
+		prompt.MaxActivationDistance = StokingConfig.Reach
+		prompt.Enabled = false
+		prompt.Triggered:Connect(function(player)
+			TrainService.Stoke(player)
+		end)
+		stokePrompt = prompt
+	end
 	TrainService.SetDoors(false)
 	publish(true)
 end
@@ -453,8 +473,11 @@ function TrainService.BeginLeg(km: number, seconds: number, stop: number, d: num
 		table.insert(bursts, share * math.max(seconds, 1))
 	end
 	table.sort(bursts)
+	local cost = Ledger.legCoalCost(train, km)
 	leg = {
-		cost = Ledger.legCoalCost(train, km),
+		cost = cost,
+		base = cost,
+		fire = Stoking.newFire(),
 		seconds = math.max(seconds, 1),
 		burned = 0,
 		elapsed = 0,
@@ -464,16 +487,46 @@ function TrainService.BeginLeg(km: number, seconds: number, stop: number, d: num
 	}
 end
 
--- Settles the leg's full coal cost even if the tick loop came up a little short.
-function TrainService.EndLeg()
+-- Settles the leg's full coal cost even if the tick loop came up a little short. With firing by hand
+-- on (Config/Stoking), returns the coal the leg really burned for its ticket; otherwise nil.
+function TrainService.EndLeg(): number?
+	local burned: number? = nil
 	if leg then
 		local remaining = leg.cost - leg.burned
 		if remaining > 0 then
 			train = Ledger.burn(train, remaining)
 		end
+		burned = if Stoking.on() then leg.cost else nil
 		leg = nil
 	end
+	if stokePrompt then
+		stokePrompt.Enabled = false
+	end
 	publish()
+	return burned
+end
+
+-- One shovelful on the fire (Logic/Stoking), only during a cruise and only from someone aboard. The fire
+-- is the crew's: a shovelful too soon or past the leg's limit scrapes and saves nothing. Clients hear
+-- and see it through the train model's StokeSeq / StokeTaken attributes (TrainVisualsController).
+function TrainService.Stoke(player: Player)
+	local current = leg
+	if
+		not Stoking.on()
+		or current == nil
+		or Registry.RunDirector.Phase() ~= "Cruise"
+		or not isAboard(player)
+	then
+		return
+	end
+	local fire, result = Stoking.shovel(current.fire, os.clock())
+	current.fire = fire
+	if result == "Taken" then
+		current.cost -= Stoking.saving(current.base, current.cost - current.burned)
+	end
+	stokeSeq += 1
+	built.model:SetAttribute("StokeTaken", result == "Taken")
+	built.model:SetAttribute("StokeSeq", stokeSeq)
 end
 
 function TrainService.Deposit(cargo: { string }): Ledger.Receipt

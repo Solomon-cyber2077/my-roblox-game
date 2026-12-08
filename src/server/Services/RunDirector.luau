@@ -431,7 +431,12 @@ Enter.Arrival = function()
 		arriveAtVillage()
 		return
 	end
-	Registry.TrainService.EndLeg()
+	local burned = Registry.TrainService.EndLeg()
+	-- the ticket records what the leg really burned (less when the crew fired by hand: Logic/Stoking)
+	local pending = state.pending
+	if burned and pending then
+		pending.coalBurned = math.floor(burned * 10 + 0.5) / 10
+	end
 	local option = state.chosen :: Types.RouteOption
 	local params = state.params :: Types.HazardParams
 	local arch = Stations.List[option.archetype]

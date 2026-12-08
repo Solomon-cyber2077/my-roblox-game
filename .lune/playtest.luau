@@ -9,6 +9,7 @@
 	           lune run playtest --device=LowPhone --first=1   (first session on a low-end phone)
 	           lune run playtest --route=Long --chip=1     (force the Long Line; old touch prompts)
 	           lune run playtest --cue=0 --framelead=0     (before the hunted cue and frame-stamped presses)
+	           lune run playtest --stoke=1                  (crews fire by hand, Config/Stoking, switch or not)
 
 ]]
 
@@ -45,6 +46,7 @@ local mods = {
 	Vote = load(Shared.Logic.Vote),
 	Rng = load(Shared.Util.Rng),
 	CashOut = load(Shared.Logic.CashOut),
+	Stoking = load(Shared.Logic.Stoking),
 }
 
 local args: { [string]: string } = {}
@@ -114,6 +116,7 @@ for i = 0, sessions - 1 do
 		actionButton = actionButton,
 		huntedCue = args.cue ~= "0", -- --cue=0 replays the build before the hunted cue
 		frameLead = args.framelead ~= "0", -- --framelead=0 replays presses without the frame stamp
+		stoke = if args.stoke then args.stoke == "1" else nil, -- --stoke=1|0 fires by hand or not (else Config/Stoking)
 	})
 	if ok then
 		table.insert(results, session)
