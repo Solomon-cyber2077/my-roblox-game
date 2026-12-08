@@ -1223,6 +1223,13 @@ local Tuning = {
 		DefaultPreset = "Teal",
 		Debug = false,
 	},
+
+	-- The remade lanterns: every lantern a real lamp with its own outline (Visual/LanternForms), glass
+	-- and light in flame colours only (each lantern's `remake` in Config/Cosmetics). On from 2026-12-08.
+	-- Off keeps the part-built lanterns. Reach and brightness rules are unchanged either way.
+	LanternForms = {
+		Enabled = true,
+	},
 }
 
 return table.freeze(Tuning)

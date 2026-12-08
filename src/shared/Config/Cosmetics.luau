@@ -37,6 +37,8 @@ export type CosmeticDef = {
 	charterStamps: number?,
 	npc: string?,
 	look: { [string]: any },
+	-- a lantern's remade name, description and look, swapped in when Tuning.LanternForms is on
+	remake: { name: string?, description: string?, look: { [string]: any } }?,
 }
 
 local Catalog: { CosmeticDef } = {
@@ -53,6 +55,15 @@ local Catalog: { CosmeticDef } = {
 			light = { 255, 196, 128 },
 			style = "Classic",
 		},
+		remake = {
+			look = {
+				form = "Hand",
+				body = { 64, 60, 56 }, -- weathered black tin
+				trim = { 150, 120, 70 }, -- dull brass
+				glass = { 250, 232, 200 },
+				light = { 255, 196, 128 },
+			},
+		},
 	},
 	{
 		id = "lantern_signal",
@@ -65,6 +76,17 @@ local Catalog: { CosmeticDef } = {
 			glass = { 80, 222, 112 }, -- signal-lamp green, lit: deep green read too dark at a distance
 			light = { 40, 220, 96 },
 			style = "Signal",
+		},
+		remake = {
+			name = "Signal Lamp",
+			description = "A signalman's lamp: one thick bull's-eye lens, one steady beam down the line.",
+			look = {
+				form = "Signal",
+				body = { 34, 32, 30 }, -- japanned black
+				trim = { 176, 140, 74 },
+				glass = { 255, 232, 186 },
+				light = { 255, 224, 176 }, -- the whitest flame of the six, and the steadiest
+			},
 		},
 	},
 	{
@@ -80,6 +102,16 @@ local Catalog: { CosmeticDef } = {
 			glow = 1.4,
 			style = "Squat",
 		}, -- ember
+		remake = {
+			look = {
+				form = "Safety",
+				body = { 40, 34, 30 }, -- soot
+				trim = { 150, 108, 56 }, -- sooted brass
+				glass = { 255, 170, 96 },
+				light = { 255, 100, 52 },
+				glow = 1.4,
+			},
+		},
 	},
 	{
 		id = "lantern_curio",
@@ -93,6 +125,16 @@ local Catalog: { CosmeticDef } = {
 			light = { 255, 196, 104 },
 			glow = 1.5, -- a collector's lamp: burns brighter than standard issue
 			style = "Filigree",
+		},
+		remake = {
+			look = {
+				form = "Pierced",
+				body = { 92, 66, 34 }, -- dark bronze
+				trim = { 201, 160, 82 }, -- gilt
+				glass = { 255, 220, 160 },
+				light = { 255, 200, 112 },
+				glow = 1.5,
+			},
 		},
 	},
 	{
@@ -109,6 +151,18 @@ local Catalog: { CosmeticDef } = {
 			glow = 1.6,
 			style = "Prism",
 		},
+		remake = {
+			description = "Its flame drifts from rose to straw, like first light over the line.",
+			look = {
+				form = "Hooded",
+				body = { 48, 38, 30 },
+				trim = { 150, 112, 62 },
+				glass = { 255, 214, 190 },
+				light = { 255, 178, 150 }, -- rose
+				light2 = { 255, 226, 168 }, -- straw
+				glow = 1.6,
+			},
+		},
 	},
 	{
 		id = "lantern_founder",
@@ -123,6 +177,45 @@ local Catalog: { CosmeticDef } = {
 			glow = 1.3,
 			style = "Crown",
 			sparkle = true,
+		},
+		remake = {
+			look = {
+				form = "Globe",
+				body = { 26, 22, 22 }, -- black enamel
+				trim = { 206, 164, 72 }, -- gilt
+				glass = { 255, 224, 160 },
+				light = { 255, 204, 110 },
+				glow = 1.3,
+			},
+		},
+	},
+
+	{
+		id = "lantern_roundhouse",
+		name = "Roundhouse Lamp",
+		category = "Lantern",
+		description = "A fitter's oil lamp from the engine shed: low tin body, forward spout, hooded chimney.",
+		brass = 270,
+		look = {
+			form = "Roundhouse",
+			body = { 36, 33, 31 }, -- blackened tin
+			trim = { 132, 104, 64 }, -- dull brass
+			glass = { 250, 232, 200 },
+			light = { 255, 196, 128 },
+		},
+	},
+	{
+		id = "lantern_twintube",
+		name = "Twin-Tube Lamp",
+		category = "Lantern",
+		description = "A pear-shaped globe between two air tubes, slate enamel over a broad oil tank.",
+		brass = 300,
+		look = {
+			form = "TwinTube",
+			body = { 78, 84, 90 }, -- slate-grey enamel
+			trim = { 158, 124, 70 },
+			glass = { 255, 226, 180 },
+			light = { 255, 176, 96 }, -- amber
 		},
 	},
 
@@ -290,6 +383,7 @@ local Catalog: { CosmeticDef } = {
 -- assets have passed the visual/triangle audit. They still appear in the locker so
 -- a player can see the upcoming identities and their unlock paths.
 local CrewClothing = require(script.Parent.CrewClothing)
+local Tuning = require(script.Parent.Tuning)
 for _, recipe in CrewClothing.List do
 	table.insert(Catalog, {
 		id = recipe.id,
@@ -306,6 +400,12 @@ end
 local ById: { [string]: CosmeticDef } = {}
 local Defaults: { [string]: string } = {}
 for _, def in Catalog do
+	local remake = def.remake
+	if remake and Tuning.LanternForms.Enabled then
+		def.name = remake.name or def.name
+		def.description = remake.description or def.description
+		def.look = remake.look
+	end
 	def.origin = if def.default
 		then "Issued"
 		elseif def.robux or def.gamePass then "Founder"

@@ -9,6 +9,7 @@
 
 local Kit = require(script.Parent.Kit)
 local Details = require(script.Parent.CosmeticDetails)
+local LanternForms = require(script.Parent.LanternForms)
 local Tuning = require(script.Parent.Parent.Config.Tuning)
 
 local CosmeticModels = {}
@@ -28,6 +29,10 @@ end
 
 -- Lantern hanging at `frame` (handle at the top).
 function CosmeticModels.lantern(look: { [string]: any }, frame: CFrame): Model
+	-- a remade lantern (Tuning.LanternForms swaps these looks in, Config/Cosmetics) has a shape of its own
+	if LanternForms.has(look) then
+		return finish(LanternForms.build(look, frame))
+	end
 	local model = Kit.model("Lantern")
 	local body = Kit.rgb(look.body)
 	local glass = Kit.rgb(look.glass)

@@ -1,0 +1,59 @@
+{
+ "className": "Folder",
+ "children": [
+  {
+   "name": "Hand",
+   "className": "SurfaceAppearance",
+   "properties": {
+    "ColorMap": "rbxassetid://134836710334623",
+    "RoughnessMap": "rbxassetid://91207180988279",
+    "MetalnessMap": "rbxassetid://121953099500245"
+   }
+  },
+  {
+   "name": "Signal",
+   "className": "SurfaceAppearance",
+   "properties": {
+    "ColorMap": "rbxassetid://98317120141019",
+    "RoughnessMap": "rbxassetid://119652809882485",
+    "MetalnessMap": "rbxassetid://72943939416416"
+   }
+  },
+  {
+   "name": "Safety",
+   "className": "SurfaceAppearance",
+   "properties": {
+    "ColorMap": "rbxassetid://96394500774607",
+    "RoughnessMap": "rbxassetid://96088187905255",
+    "MetalnessMap": "rbxassetid://96812445928641"
+   }
+  },
+  {
+   "name": "Pierced",
+   "className": "SurfaceAppearance",
+   "properties": {
+    "ColorMap": "rbxassetid://87495602069863",
+    "RoughnessMap": "rbxassetid://72066955237447",
+    "MetalnessMap": "rbxassetid://88445099416073"
+   }
+  },
+  {
+   "name": "Hooded",
+   "className": "SurfaceAppearance",
+   "properties": {
+    "ColorMap": "rbxassetid://132068127529853",
+    "RoughnessMap": "rbxassetid://78042085229861",
+    "MetalnessMap": "rbxassetid://104673204304078"
+   }
+  },
+  {
+   "name": "Globe",
+   "className": "SurfaceAppearance",
+   "properties": {
+    "ColorMap": "rbxassetid://84148571952207",
+    "RoughnessMap": "rbxassetid://135880639937506",
+    "MetalnessMap": "rbxassetid://125997534032818"
+   }
+  }
+ ]
+}
