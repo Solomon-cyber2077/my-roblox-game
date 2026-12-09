@@ -348,14 +348,18 @@ end
 
 local ALERT_KINDS: { [string]: Color3 } = {
 	Alarm = Theme.Color.alarm,
+	-- "Hull breach in the ...!": 20% smaller than the other centre lines (owner, 12-08); it rings the
+	-- hand bell like any alarm
+	Breach = Theme.Color.alarm,
 	Rescue = Theme.Color.sky,
 }
+local ALERT_SIZE: { [string]: number } = { Breach = 0.8 }
 
 local function onNotify(kind: string, text: string)
 	-- an alert is said once: the big centre line for the crew, the feed for everyone else; a stop's pay is
 	-- only its popup and ring below (clutter list A3)
 	if ALERT_KINDS[kind] and Session.isMember() then
-		Overlay.alert(string.upper(text), ALERT_KINDS[kind], 2.6)
+		Overlay.alert(string.upper(text), ALERT_KINDS[kind], 2.6, ALERT_SIZE[kind])
 	elseif kind ~= "Banked" then
 		Overlay.feed(kind, text)
 	end
@@ -368,7 +372,7 @@ local function onNotify(kind: string, text: string)
 			audio("BrassPop")
 		end
 	end
-	if kind == "Alarm" then
+	if kind == "Alarm" or kind == "Breach" then
 		audio("HullBell") -- the hand bell, not the electric alarm bell (owner, 11-10)
 	elseif kind == "Elimination" then
 		audio("Toll")
