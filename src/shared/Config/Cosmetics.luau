@@ -449,6 +449,10 @@ return table.freeze({
 	-- the Outfitter's Roblox Plus button (owner, 12-09: "yes go"), hidden from players already
 	-- subscribed. A sign-up through it pays 250 Robux a month for the first three paid months.
 	PlusPromptShown = true,
+	-- Robux gifts between players (owner, 12-09: "Do the robux gifting between players as well"). Only
+	-- Plus members can send; Roblox runs the prompt and its checks. The game keeps 10%.
+	GiftsShown = true,
+	GiftAmounts = table.freeze({ 10, 50, 100, 500 }),
 	List = table.freeze(Shown),
 	All = table.freeze(Catalog),
 	ById = table.freeze(ById),

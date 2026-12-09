@@ -187,6 +187,51 @@ function ShopService.Start()
 		end
 	end)
 
+	-- Robux gifts: Roblox's transfer prompt for a Plus member to another player in this server. The
+	-- receiver hears who sent it once the sender's receipt lands.
+	local pendingGifts: { [string]: { to: number, amount: number } } = {}
+	NetService.Handle("GiftRobux", function(player, receiverId: string, index: number)
+		local amount = Cosmetics.GiftAmounts[index]
+		local userId = tonumber(receiverId)
+		if not Cosmetics.GiftsShown or amount == nil or userId == nil or userId == player.UserId then
+			return
+		end
+		if Players:GetPlayerByUserId(userId) == nil then
+			NetService.Fire("Notify", player, "Warning", "That player has left the server.")
+			return
+		end
+		local ok, requestId = pcall(function(): any
+			return (MarketplaceService :: any):PromptRobuxTransferAsync(player, userId, amount)
+		end)
+		if ok and type(requestId) == "string" then
+			pendingGifts[requestId] = { to = userId, amount = amount }
+		elseif not ok then
+			warn(`ShopService: gift prompt failed: {requestId}`)
+		end
+	end)
+	pcall(function()
+		local service = MarketplaceService :: any
+		local processed = (Enum :: any).ReceiptDecision.Processed
+		service:BindReceiptHandler((Enum :: any).ReceiptType.RobuxTransferSender, function(receipt: any)
+			local gift = pendingGifts[receipt.TransferRequestId]
+			pendingGifts[receipt.TransferRequestId] = nil
+			local sender = Players:GetPlayerByUserId(receipt.PlayerId)
+			local receiver = gift and Players:GetPlayerByUserId(gift.to)
+			if gift and sender and receiver then
+				NetService.Fire(
+					"Notify",
+					receiver,
+					"Info",
+					`{sender.DisplayName} sent you {gift.amount} Robux.`
+				)
+			end
+			return processed
+		end)
+		service:BindReceiptHandler((Enum :: any).ReceiptType.RobuxTransferReceiver, function()
+			return processed
+		end)
+	end)
+
 	MarketplaceService.ProcessReceipt = processReceipt
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
 		local itemId = passToItem[passId]

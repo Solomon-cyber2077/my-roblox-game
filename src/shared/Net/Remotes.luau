@@ -79,6 +79,9 @@ local Remotes: { [string]: RemoteDef } = {
 	ShopEquip = { direction = "ToServer", args = { "id" }, rate = 4, burst = 4 },
 	-- the Outfitter's Roblox Plus button: the server shows Roblox's own subscription prompt (ShopService)
 	PlusPrompt = { direction = "ToServer", args = {}, rate = 0.2, burst = 1 },
+	-- a Plus member's Robux gift: the receiver's user id and an index into Cosmetics.GiftAmounts;
+	-- the server shows Roblox's own transfer prompt (ShopService)
+	GiftRobux = { direction = "ToServer", args = { "id", "slot" }, rate = 0.2, burst = 1 },
 	Grasp = {
 		direction = "ToServer",
 		args = {},
