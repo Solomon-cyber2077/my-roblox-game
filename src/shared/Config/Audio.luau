@@ -1058,9 +1058,12 @@ local Cues: { [string]: Cue } = {
 		mix = "Outdoor",
 	},
 	-- firing by hand (Config/Stoking): the blade dug into the coal ("Gravel Shovel And Scrape 1"), the
-	-- lumps thrown in ("Pebbles On Wood 10", lower), and the blade's edge knocking the fire-hole ring
-	-- ("Stove Doors 8", small and soft). A roaring fire smothered: the coal lands dead ("Door Bang Rattle
-	-- 8", low and muffled) and the wet coal hisses ("Medium Pressure Air Release 6", low and short)
+	-- lumps thrown in, heavy and rough ("Rocks Tumble 1" over "Shale Break Low End Crackling Rock 9", both
+	-- lower; the pebbles take before it sounded like coins: owner, 12-08), and the blade's edge knocking
+	-- the fire-hole ring ("Stove Doors 8"), the good shovel's own mark. A roaring fire smothered: the coal
+	-- lands dead ("Door Bang Rattle 8", low and muffled) and the wet coal hisses loud and plain ("Medium
+	-- Pressure Air Release 6", low), the failed shovel's mark. Both sit with Loot and DepositCoal, the
+	-- loudest Feedback cues, so a crew learns them
 	StokeScrape = {
 		id = 9114657970,
 		start = 0.07,
@@ -1073,10 +1076,22 @@ local Cues: { [string]: Cue } = {
 		gap = 0.3,
 	},
 	StokeCoal = {
-		id = 9117273725,
-		start = 0.58,
-		volume = 2.2,
-		pitch = 0.62,
+		id = 9118693444,
+		start = 0.35,
+		volume = 0.3,
+		pitch = 0.8,
+		maxSeconds = 0.9,
+		spatial = true,
+		rollOff = 40,
+		mix = "Feedback",
+		gap = 0.3,
+		with = "StokeCoalRock",
+	},
+	StokeCoalRock = {
+		id = 9119050286,
+		start = 0.03,
+		volume = 0.8,
+		pitch = 0.8,
 		maxSeconds = 0.9,
 		spatial = true,
 		rollOff = 40,
@@ -1096,7 +1111,7 @@ local Cues: { [string]: Cue } = {
 	},
 	StokeHiss = {
 		id = 9116496074,
-		volume = 0.9,
+		volume = 2.5,
 		pitch = 0.7,
 		maxSeconds = 1.6,
 		spatial = true,
@@ -1107,7 +1122,7 @@ local Cues: { [string]: Cue } = {
 	StokeDoor = {
 		id = 9119645362,
 		start = 1.36,
-		volume = 0.45,
+		volume = 1.4,
 		pitch = 1.1,
 		maxSeconds = 0.4,
 		spatial = true,

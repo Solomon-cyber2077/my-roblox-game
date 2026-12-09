@@ -554,7 +554,7 @@ end
 -- One shovelful on the fire (Logic/Stoking), only during a cruise and only from someone aboard. The fire
 -- is the crew's: read wrong it smothers or only scrapes and saves nothing. Clients draw the fire from the
 -- train model's FireAt (server time) / FireKind, and play each shovelful from StokeSeq / StokeResult
--- (TrainVisualsController); no notice or HUD.
+-- (TrainVisualsController); a plate over the fire-hole, no notice or HUD.
 function TrainService.Stoke(player: Player)
 	local current = leg
 	if
@@ -576,6 +576,8 @@ function TrainService.Stoke(player: Player)
 	built.model:SetAttribute("FireAt", fire.lastAt)
 	built.model:SetAttribute("FireKind", fire.kind)
 	built.model:SetAttribute("StokeResult", result)
+	-- the plate over the fire-hole says whether it saved coal (TrainVisualsController)
+	built.model:SetAttribute("StokeSaved", share > 0)
 	built.model:SetAttribute("StokeSeq", stokeSeq)
 	Registry.TelemetryService.Feature(player, "stoking", "used")
 	Registry.TelemetryService.Act(player, "used", `firebox {string.lower(result)}`)
