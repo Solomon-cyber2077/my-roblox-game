@@ -86,6 +86,24 @@ function Outfitter.mount(gui: ScreenGui)
 	balance.ZIndex = 34
 	balance.Parent = modal.header
 
+	-- Roblox Plus: opens Roblox's own subscription prompt (ShopService); not shown to subscribers
+	local read, subscribed = pcall(function(): any
+		return (Players.LocalPlayer :: any).HasRobloxSubscription
+	end)
+	if Cosmetics.PlusPromptShown and not (read and subscribed == true) then
+		local plus = Ui.button("ROBLOX PLUS", "Secondary", function()
+			Net.Fire("PlusPrompt")
+		end, {
+			Name = "PlusButton",
+			Size = UDim2.fromOffset(150, 34),
+			Position = UDim2.new(1, -360, 0, 9),
+			AnchorPoint = Vector2.new(1, 0),
+			TextSize = 15,
+		})
+		plus.ZIndex = 34
+		plus.Parent = modal.header
+	end
+
 	local tabs = Ui.new(
 		"Frame",
 		{ Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, ZIndex = 32, Parent = modal.body }

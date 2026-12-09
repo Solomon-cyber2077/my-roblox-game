@@ -168,6 +168,25 @@ function ShopService.Start()
 		return DataService.GetProfile(player) ~= nil
 	end)
 
+	-- Roblox Plus: Roblox's own prompt; a player already subscribed is not asked again
+	NetService.Handle("PlusPrompt", function(player)
+		if not Cosmetics.PlusPromptShown then
+			return
+		end
+		local read, subscribed = pcall(function(): any
+			return (player :: any).HasRobloxSubscription
+		end)
+		if read and subscribed == true then
+			return
+		end
+		local shown, err = pcall(function()
+			(MarketplaceService :: any):PromptRobloxSubscriptionPurchase(player)
+		end)
+		if not shown then
+			warn(`ShopService: Plus prompt failed: {err}`)
+		end
+	end)
+
 	MarketplaceService.ProcessReceipt = processReceipt
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
 		local itemId = passToItem[passId]
