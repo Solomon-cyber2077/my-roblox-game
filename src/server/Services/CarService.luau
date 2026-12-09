@@ -20,6 +20,7 @@ local Tuning = require(Shared.Config.Tuning)
 local Again = require(Shared.Logic.Again)
 local CarBoarding = require(Shared.Logic.CarBoarding)
 local CrewQueue = require(Shared.Logic.CrewQueue)
+local RunRules = require(Shared.Logic.RunRules)
 local Safe = require(Shared.Util.Safe)
 
 local LobbyService = require(script.Parent.LobbyService)
@@ -408,9 +409,54 @@ function CarService.RideSolo(player: Player): boolean
 	return false
 end
 
+-- NEXT TRAIN on the spectator bar (newcomer audit 12-08: players taken out mid-run left the game a median 19 s
+-- later, with no way back to a hall): an eliminated member of a running run goes to a public Depot Hall.
+-- Giving up the run also gives up a flare revival.
+local nextTrainSent: { [Player]: number } = {}
+function CarService.NextTrain(player: Player): boolean
+	if not Registry.CrewService.IsMember(player) or Registry.CrewService.Status(player) ~= "Eliminated" then
+		return false
+	end
+	if not RunRules.isRunPhase(Registry.RunDirector.Phase() :: any) then
+		return false
+	end
+	local t = os.clock()
+	local sent = nextTrainSent[player]
+	if sent ~= nil and t - sent < Again.HallRetrySeconds then
+		return false
+	end
+	nextTrainSent[player] = t
+	Registry.CrewService.Forfeit(player)
+	local trace = Registry.TelemetryService.NewTrace()
+	Safe.call("CarService.nextTrainAct", Registry.TelemetryService.Act, player, "next_train", "spectate")
+	Safe.call(
+		"CarService.transferMark",
+		Registry.TelemetryService.Transferring,
+		{ player },
+		"hall",
+		nil,
+		trace
+	)
+	local options = Instance.new("TeleportOptions")
+	options:SetTeleportData({ trace = trace })
+	local ok, err = pcall(TeleportService.TeleportAsync, TeleportService, game.PlaceId, { player }, options)
+	if not ok then
+		nextTrainSent[player] = nil
+		warn(`[CarService] next train teleport failed: {err}`)
+		NetService.Fire("Notify", player, "Info", "The next train could not be reached. Try again.")
+	end
+	return ok
+end
+
 function CarService.Start()
 	NetService.Handle("RideSolo", function(player)
 		CarService.RideSolo(player)
+	end)
+	NetService.Handle("NextTrain", function(player)
+		CarService.NextTrain(player)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		nextTrainSent[player] = nil
 	end)
 	Players.PlayerRemoving:Connect(remove)
 	-- a player who resets in a car comes back in it

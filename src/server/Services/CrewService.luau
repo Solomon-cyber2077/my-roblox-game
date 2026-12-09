@@ -657,6 +657,15 @@ function CrewService.RescuableCount(): number
 	return count
 end
 
+-- NEXT TRAIN (CarService.NextTrain): an eliminated member on their way to a hall gives up a flare revival,
+-- so a flare fired during the teleport neither respawns them nor counts them.
+function CrewService.Forfeit(player: Player)
+	local member = members[player]
+	if member and member.status == "Eliminated" then
+		member.rescued = true
+	end
+end
+
 -- Fires the rescue: every rescuable crew member returns as a Straggler.
 function CrewService.Rescue(by: Player): number
 	local count = 0

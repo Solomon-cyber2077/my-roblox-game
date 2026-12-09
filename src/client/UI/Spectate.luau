@@ -3,7 +3,8 @@
 	Elimination card and spectator bar. The card names the cause in large type,
 	says whether a flare can still bring you back, then shrinks into a bar that
 	shows who you are watching (Q/E, shoulder buttons, the arrow keys, or a tap on the arrows
-	either side of the bar to switch; phones have only the tap).
+	either side of the bar to switch; phones have only the tap). NEXT TRAIN above the bar leaves the
+	run for a fresh Depot Hall (CarService.NextTrain), so being taken out early is not a dead end.
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -27,6 +28,7 @@ local cardHope: TextLabel
 local bar: ImageLabel
 local barLabel: TextLabel
 local arrows: { TextButton } = {}
+local nextTrain: TextButton
 local targetIndex = 1
 
 local function aliveOthers(): { Player }
@@ -63,6 +65,11 @@ local function refreshTarget()
 		arrow.Visible = several
 	end
 	Registry.CameraController.SetSpectateTarget(target)
+end
+
+local function resetNextTrain()
+	nextTrain.Text = "NEXT TRAIN"
+	nextTrain:SetAttribute("Disabled", false)
 end
 
 local function cycle(step: number)
@@ -151,6 +158,19 @@ function Spectate.mount(gui: ScreenGui)
 		arrow.Parent = bar
 		table.insert(arrows, arrow)
 	end
+	nextTrain = Ui.button("NEXT TRAIN", "Primary", function()
+		nextTrain.Text = "BOARDING..."
+		nextTrain:SetAttribute("Disabled", true)
+		Net.Fire("NextTrain")
+		task.delay(16, resetNextTrain)
+	end, {
+		Name = "NextTrain",
+		Size = UDim2.fromOffset(200, 44),
+		Position = UDim2.new(0.5, 0, 0, -10),
+		AnchorPoint = Vector2.new(0.5, 1),
+		TextSize = 18,
+	})
+	nextTrain.Parent = bar
 
 	ContextActionService:BindAction(
 		"LTO_SpectateCycle",
@@ -181,6 +201,7 @@ function Spectate.mount(gui: ScreenGui)
 			refreshTarget()
 		else
 			Registry.CameraController.SetSpectateTarget(nil)
+			resetNextTrain()
 		end
 	end)
 end
