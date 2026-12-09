@@ -12,7 +12,8 @@
 	              Smothered  the fire was still roaring: nothing saved, it smokes for SmotherSeconds
 	              Damped     it is already smothered: only a scrape (one smother per wait, so nobody can keep
 	                         the crew's fire down)
-	              Full       the leg's limit is reached: only a scrape
+	            Also returns whether it saves coal: past the leg's MaxShovels the fire still roars, settles
+	            and smothers the same way, but nothing more is saved (the rest of the cruise is a pastime).
 	            One fire for the whole crew, so a bigger crew never lands more
 	  share     the share of a full shovelful a result saves
 	  saving    coal a shovelful of `share` saves on a leg planned at `base`, never more than `left` to burn
@@ -27,7 +28,7 @@ local Config = require(Shared.Config.Stoking)
 
 export type Kind = "Burn" | "Smother"
 export type Fire = { lastAt: number?, kind: Kind?, taken: number }
-export type Result = "Clean" | "Hot" | "Smothered" | "Damped" | "Full"
+export type Result = "Clean" | "Hot" | "Smothered" | "Damped"
 
 local Stoking = {}
 
@@ -39,22 +40,21 @@ function Stoking.newFire(): Fire
 	return { lastAt = nil, kind = nil, taken = 0 }
 end
 
-function Stoking.shovel(fire: Fire, now: number): (Fire, Result)
-	if fire.taken >= Config.MaxShovels then
-		return fire, "Full"
-	end
+function Stoking.shovel(fire: Fire, now: number): (Fire, Result, boolean)
+	local open = fire.taken < Config.MaxShovels
+	local taken = if open then fire.taken + 1 else fire.taken
 	local since = if fire.lastAt then now - fire.lastAt else math.huge
 	local wait = if fire.kind == "Smother" then Config.SmotherSeconds else Config.GapSeconds
 	if since >= wait then
-		return { lastAt = now, kind = "Burn", taken = fire.taken + 1 }, "Clean"
+		return { lastAt = now, kind = "Burn", taken = taken }, "Clean", open
 	end
 	if fire.kind == "Smother" then
-		return fire, "Damped"
+		return fire, "Damped", false
 	end
 	if since >= Config.SettleSeconds then
-		return { lastAt = now, kind = "Burn", taken = fire.taken + 1 }, "Hot"
+		return { lastAt = now, kind = "Burn", taken = taken }, "Hot", open
 	end
-	return { lastAt = now, kind = "Smother", taken = fire.taken }, "Smothered"
+	return { lastAt = now, kind = "Smother", taken = fire.taken }, "Smothered", false
 end
 
 function Stoking.share(result: Result): number

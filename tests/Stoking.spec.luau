@@ -15,9 +15,11 @@ local function crew(hands: number, every: number, seconds: number): number
 	while t <= seconds do
 		for h = 1, hands do
 			-- hands arrive a little apart, as people do
-			local result
-			fire, result = Stoking.shovel(fire, t + (h - 1) * 0.3)
-			worth += Stoking.share(result)
+			local result, saves
+			fire, result, saves = Stoking.shovel(fire, t + (h - 1) * 0.3)
+			if saves then
+				worth += Stoking.share(result)
+			end
 		end
 		t += every
 	end
@@ -72,14 +74,21 @@ describe("Reading the fire", function()
 		expect(result).toBe("Clean")
 	end)
 
-	it("stops at the leg's limit", function()
+	it("stops saving at the leg's limit, but the fire keeps burning and smothering", function()
 		local fire = Stoking.newFire()
 		for i = 0, Config.MaxShovels - 1 do
 			fire = Stoking.shovel(fire, i * GAP)
 		end
 		expect(fire.taken).toBe(Config.MaxShovels)
-		local _, result = Stoking.shovel(fire, 1000)
-		expect(result).toBe("Full")
+		local burning, result, saves = Stoking.shovel(fire, 1000)
+		expect(result).toBe("Clean")
+		expect(saves).toBe(false)
+		expect(burning.taken).toBe(Config.MaxShovels)
+		local _, hot, hotSaves = Stoking.shovel(burning, 1000 + SETTLE + 0.5)
+		expect(hot).toBe("Hot")
+		expect(hotSaves).toBe(false)
+		local _, smothered = Stoking.shovel(burning, 1001)
+		expect(smothered).toBe("Smothered")
 	end)
 end)
 

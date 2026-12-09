@@ -10,8 +10,9 @@
 	  settling  (SettleSeconds..GapSeconds) taken, but saves only HotShare of a full shovelful
 	  ready     (GapSeconds on, or the leg's first) taken in full: SavingPerShovel of the leg's coal
 
-	Up to MaxShovels taken a leg (8% of its coal at most). The firebox is one fire for the whole crew, so a
-	crew of four lands no more than a solo player. Optional and quiet: no notices, no prompts outside the
+	Up to MaxShovels taken a leg (8% of its coal at most); after that the fire still roars, settles and
+	smothers, but saves nothing. The firebox is one fire for the whole crew, so a crew of four lands no
+	more than a solo player. Optional and quiet: no notices, no prompts outside the
 	cruise.
 
 	On (2026-12-08). With it off the fire burns by itself exactly as before.

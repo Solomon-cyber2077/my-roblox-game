@@ -507,9 +507,6 @@ local function track(model: Model, live: boolean)
 			if audio then
 				audio.Play("StokeScrape", at)
 			end
-			if result == "Full" then
-				return
-			end
 			task.delay(0.35, function()
 				if result == "Clean" or result == "Hot" then
 					if audio then

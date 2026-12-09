@@ -522,10 +522,10 @@ function TrainService.Stoke(player: Player)
 	then
 		return
 	end
-	local fire: Stoking.Fire, result: Stoking.Result =
+	local fire: Stoking.Fire, result: Stoking.Result, saves: boolean =
 		Stoking.shovel(current.fire, Workspace:GetServerTimeNow())
 	current.fire = fire
-	local share = Stoking.share(result)
+	local share = if saves then Stoking.share(result) else 0
 	if share > 0 then
 		current.cost -= Stoking.saving(current.base, current.cost - current.burned, share)
 	end
@@ -534,6 +534,8 @@ function TrainService.Stoke(player: Player)
 	built.model:SetAttribute("FireKind", fire.kind)
 	built.model:SetAttribute("StokeResult", result)
 	built.model:SetAttribute("StokeSeq", stokeSeq)
+	Registry.TelemetryService.Feature(player, "stoking", "used")
+	Registry.TelemetryService.Act(player, "used", `firebox {string.lower(result)}`)
 end
 
 function TrainService.Deposit(cargo: { string }): Ledger.Receipt
