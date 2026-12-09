@@ -105,6 +105,7 @@ local Catalog: { CosmeticDef } = {
 		remake = {
 			look = {
 				form = "Safety",
+				scale = 1.2, -- the narrow safety form read small in the hand beside the others
 				body = { 40, 34, 30 }, -- soot
 				trim = { 150, 108, 56 }, -- sooted brass
 				glass = { 255, 170, 96 },
@@ -198,6 +199,7 @@ local Catalog: { CosmeticDef } = {
 		brass = 270,
 		look = {
 			form = "Roundhouse",
+			scale = 1.25, -- the low form read small in the hand beside the others
 			body = { 36, 33, 31 }, -- blackened tin
 			trim = { 132, 104, 64 }, -- dull brass
 			glass = { 250, 232, 200 },
@@ -212,6 +214,7 @@ local Catalog: { CosmeticDef } = {
 		brass = 300,
 		look = {
 			form = "TwinTube",
+			scale = 1.2,
 			body = { 78, 84, 90 }, -- slate-grey enamel
 			trim = { 158, 124, 70 },
 			glass = { 255, 226, 180 },
@@ -443,6 +446,9 @@ return table.freeze({
 	-- Robux items off sale (owner, 12-08: "drop the robux items, label the ones that need robux with
 	-- 'coming soon'"): still listed, darkened, COMING SOON in place of the buy button. Owned ones still equip.
 	PaidOnSale = false,
+	-- the Outfitter's Roblox Plus button (owner, 12-09: "yes go"), hidden from players already
+	-- subscribed. A sign-up through it pays 250 Robux a month for the first three paid months.
+	PlusPromptShown = true,
 	List = table.freeze(Shown),
 	All = table.freeze(Catalog),
 	ById = table.freeze(ById),
