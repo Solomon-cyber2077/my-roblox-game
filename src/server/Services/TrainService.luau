@@ -583,11 +583,20 @@ function TrainService.Stoke(player: Player)
 	Registry.TelemetryService.Act(player, "used", `firebox {string.lower(result)}`)
 end
 
+-- Parts brought aboard since the server started (never goes down): the Emergency Village counts what the
+-- crew carried in, not the bunker's balance, so patching leaks there no longer counts against them
+local partsBroughtIn = 0
+
 function TrainService.Deposit(cargo: { string }): Ledger.Receipt
 	local nextTrain, receipt = Ledger.deposit(train, cargo)
 	train = nextTrain
+	partsBroughtIn += receipt.parts
 	publish(true)
 	return receipt
+end
+
+function TrainService.PartsBroughtIn(): number
+	return partsBroughtIn
 end
 
 function TrainService.Derived(): Ledger.Derived
