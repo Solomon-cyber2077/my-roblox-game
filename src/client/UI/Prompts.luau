@@ -226,11 +226,6 @@ local function build(
 	if steam then
 		chip.BackgroundColor3 = Theme.Color.steelLight
 		Ui.stroke(Theme.Color.brass, 2, 0.05).Parent = chip
-		-- the hull breach plate 20% smaller, centred where it was (owner's phone run, 12-08: "still too large")
-		chip.AnchorPoint = Vector2.new(0.5, 0.5)
-		chip.Position = UDim2.fromScale(0.5, 0.5)
-		local scale = chip:FindFirstChildOfClass("UIScale") or Ui.new("UIScale", { Scale = 1, Parent = chip })
-		scale.Scale *= 0.8
 	end
 	-- a warm leather plate in a blackened-brass rim, matching the other panels
 	Ui.new("ImageLabel", {
