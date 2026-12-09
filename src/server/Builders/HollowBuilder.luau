@@ -21,6 +21,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Safe = require(ReplicatedStorage.Shared.Util.Safe)
 local Kit = require(ReplicatedStorage.Shared.Visual.Kit)
 local StalkerMeshes = require(ReplicatedStorage.Shared.Config.StalkerMeshes)
 local BruteMeshes = require(ReplicatedStorage.Shared.Config.BruteMeshes)
@@ -252,7 +253,7 @@ local function preloadMeshes()
 		if id == nil then
 			return
 		end
-		local loaded, mesh = pcall(function(): any
+		local loaded, mesh = Safe.retry(3, function(): any
 			return (service :: AssetService):CreateMeshPartAsync(Content.fromAssetId(id :: number))
 		end)
 		if loaded and mesh then
