@@ -262,6 +262,34 @@ end
 
 local departureResolved = false
 
+-- On the tutorial runs a fall below the world is not a death: the player is put back on solid
+-- ground (aboard while the train runs or they were aboard, else the stop's straggler ground) and
+-- loses Crew.FallRescueDamage. Past the tutorial, falling still kills. True when rescued.
+local function fallRescue(player: Player, member: Member, character: Model, root: BasePart): boolean
+	local maxTier = Tuning.Crew.FallRescueTutorialTiers
+	local tier = Registry.RunDirector.TutorialTier()
+	if maxTier == nil or tier < 1 or tier > maxTier then
+		return false
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid == nil or humanoid.Health <= 0 then
+		return false
+	end
+	local phase = Registry.RunDirector.Phase()
+	local atStop = Registry.StationService.IsActive()
+		and member.status ~= "Aboard"
+		and (phase == "Arrival" or phase == "Dwell" or phase == "LastCall" or phase == "Departure")
+	local target = if atStop
+		then Registry.StationService.StragglerSpawn()
+		else Registry.TrainService.SpawnPoint(member.slot)
+	character:PivotTo(target + Vector3.new(0, 3, 0))
+	root.AssemblyLinearVelocity = Vector3.zero
+	CrewService.TagDamage(character, "Fall")
+	humanoid:TakeDamage(Tuning.Crew.FallRescueDamage)
+	Registry.TelemetryService.Feature(player, "fall_rescue", "used")
+	return true
+end
+
 local function positionTick()
 	local phase: Types.Phase = Registry.RunDirector.Phase()
 	if not RunRules.isRunPhase(phase) or phase == "Boarding" then
@@ -278,7 +306,9 @@ local function positionTick()
 					position.Y < Tuning.World.FloorY - Tuning.Crew.FallDepth
 					and not Registry.DevService.IsGod(player)
 				then
-					CrewService.Eliminate(player, "Fell")
+					if not fallRescue(player, member, character :: Model, root) then
+						CrewService.Eliminate(player, "Fell")
+					end
 				else
 					-- a credited grasp holds Aboard until the departure resolves (Design step 4)
 					local inside = member.grasped

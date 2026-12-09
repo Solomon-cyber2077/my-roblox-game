@@ -26,6 +26,7 @@ export type Context = {
 	dwellSeconds: number,
 	chaseSeconds: number,
 	holdCountdown: boolean?, -- an AGAIN crew is still readying (Logic/Again): the hall waits
+	firstJunction: boolean?, -- a first run's first junction: Run.FirstJunctionSeconds
 }
 
 local RUN_PHASES: { [Phase]: boolean } = {
@@ -127,7 +128,7 @@ function RunRules.duration(phase: Phase, ctx: Context): number?
 	elseif phase == "Boarding" then
 		return run.BoardingSeconds
 	elseif phase == "Junction" then
-		return run.JunctionSeconds
+		return if ctx.firstJunction then run.FirstJunctionSeconds else run.JunctionSeconds
 	elseif phase == "Cruise" then
 		return ctx.cruiseSeconds
 	elseif phase == "Arrival" then
