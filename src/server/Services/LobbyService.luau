@@ -118,9 +118,7 @@ local function autoStart(player: Player)
 	if Registry.CrewService.IsMember(player) or Registry.CarService.IsAboard(player) then
 		return
 	end
-	if not Registry.DataService.IsLoaded(player) then
-		return
-	end
+	-- the profile in use (a stored one, or the fresh one a store outage or Studio gives)
 	local profile = Registry.DataService.GetProfile(player)
 	if profile == nil or (profile.tutorialRuns or 0) > 0 then
 		return
@@ -336,17 +334,21 @@ function LobbyService.Start()
 		end
 		publishReady()
 	end)
-	Players.PlayerAdded:Connect(function(player)
-		table.insert(joinOrder, player)
-		task.spawn(LobbyService.Spawn, player)
+	local function scheduleAutoStart(player: Player)
 		local after = Tuning.Lobby.FirstVisitAutoStart
 		if after then
 			task.delay(after, Safe.call, "LobbyService.autoStart", autoStart, player)
 		end
+	end
+	Players.PlayerAdded:Connect(function(player)
+		table.insert(joinOrder, player)
+		task.spawn(LobbyService.Spawn, player)
+		scheduleAutoStart(player)
 	end)
 	for _, player in Players:GetPlayers() do
 		table.insert(joinOrder, player)
 		task.spawn(LobbyService.Spawn, player)
+		scheduleAutoStart(player)
 	end
 
 	-- profiles load, players join, leave and come home from runs: keep the host and cap current
