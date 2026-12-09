@@ -1277,6 +1277,14 @@ local function onPlayerAdded(player: Player)
 		if IS_CAR_SERVER then "car" else "hall",
 		if joinData and joinData.SourcePlaceId then "teleport" else "direct",
 	})
+	-- a campaign's launch tag (Ads Manager's advanced join options): which ad brought a direct join
+	local launch: any = joinData and joinData.LaunchData
+	if type(launch) == "string" and launch ~= "" then
+		local tag = string.sub(string.gsub(launch, "[^%w_%-]", ""), 1, 32)
+		if tag ~= "" then
+			keep(player, "launch_tag", 1, { tag })
+		end
+	end
 	-- the arriving end of a CarService teleport: the token its transfer_out kept on the other server
 	local data: any = joinData and joinData.TeleportData
 	if type(data) == "table" and type(data.trace) == "string" then
@@ -1413,6 +1421,9 @@ function TelemetryService.Start()
 		local action = Config.ClientFeatures[feature]
 		if action then
 			TelemetryService.Feature(player, feature, action)
+		end
+		if feature == "roblox_menu" then
+			TelemetryService.Act(player, "menu_open", "roblox")
 		end
 	end)
 	Registry.NetService.Handle("BoardStep", function(player, step: string)

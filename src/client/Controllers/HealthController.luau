@@ -6,8 +6,12 @@
 
 	Also the stop's warning sounds: AudioController and HollowAnimator call Heard for each one that
 	actually played here; the tally goes to the server once, when the stop's departure ends.
+
+	Opening the Roblox menu is reported too (FeatureSeen roblox_menu), so a session that ends soon after
+	reads as a likely Leave press rather than a dropped connection.
 ]]
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -97,6 +101,9 @@ end
 function HealthController.Init() end
 
 function HealthController.Start()
+	GuiService.MenuOpened:Connect(function()
+		Net.Fire("FeatureSeen", "roblox_menu")
+	end)
 	RunService.RenderStepped:Connect(function(dt)
 		ClientHealth.frame(sampler, dt)
 	end)

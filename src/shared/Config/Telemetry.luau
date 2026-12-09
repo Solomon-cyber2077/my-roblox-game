@@ -117,6 +117,7 @@ local Vocab = table.freeze({
 		"stoking", -- a shovelful on the firebox (Logic/Stoking)
 		"fall_rescue", -- a tutorial-run fall put back on solid ground (CrewService)
 		"auto_start", -- a first visit readied by the hall after sitting idle (LobbyService)
+		"roblox_menu", -- the Roblox menu, where Leave is (Controllers/HealthController)
 	}),
 	FeatureAction = list({
 		"opened",
@@ -219,6 +220,8 @@ local ClientFeatures: { [string]: string } = table.freeze({
 	train_cam = "used",
 	ticket_book = "opened",
 	ledger = "opened",
+	-- the Roblox menu (Leave lives there): every open is also an act, to tell a quit from a lost connection
+	roblox_menu = "opened",
 })
 
 -- Funnel name -> its step names, in order. `onboarding` goes through LogOnboardingFunnelStepEvent;

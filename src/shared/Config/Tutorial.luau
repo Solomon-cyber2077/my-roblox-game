@@ -254,9 +254,10 @@ return table.freeze({
 		},
 		{
 			id = "Leaks",
-			tier = 3,
+			-- first run (owner 12-09: drill leaks in; 1 of 58 newcomers patched one, newcomer audit 12-08)
+			tier = 1,
 			when = "Leak",
-			text = "A steam leak! Patch it with a part before it drains the hull.",
+			text = "A steam leak! Follow the red ! and patch it with a part before it drains the hull.",
 		},
 		{
 			id = "LastLightLeak",
