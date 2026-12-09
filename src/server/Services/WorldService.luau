@@ -20,7 +20,8 @@ local TreeCrowns = require(script.Parent.Parent.Builders.TreeCrowns)
 
 local WorldService = {}
 
-local GROUPS = { "Players", "Train", "Station", "Hollows", "Debris", "Pickups", "EdgeRail", "Passengers" }
+local GROUPS =
+	{ "Players", "Train", "Station", "Hollows", "Debris", "Pickups", "EdgeRail", "Passengers", "Residents" }
 
 local function setupCollisionGroups()
 	for _, name in GROUPS do
@@ -36,6 +37,8 @@ local function setupCollisionGroups()
 		-- pass through each other, and still bump into the crew
 		{ "Passengers", "Passengers" },
 		{ "Hollows", "Players" }, -- a Hollow can never stand on (or be blocked by) the crew
+		-- the residents (Mabel and the rest) never block the crew in a narrow car (owner's phone run, 12-08)
+		{ "Residents", "Players" },
 		{ "Hollows", "Train" },
 		{ "Debris", "Train" },
 		{ "Debris", "Station" },

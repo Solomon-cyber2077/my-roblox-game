@@ -41,7 +41,14 @@ local function wireTaps(chip: TextButton, prompt: ProximityPrompt, inputType: En
 	-- A touch that slides off as a camera drag is not a press (phone run, 12-06: a drag that began on
 	-- the workbench chip opened the Workshop). A quick prompt fires on a still release; a hold prompt
 	-- starts at once and lets go if the finger travels.
-	local SLIDE = 14 -- pixels a finger may wander and still be a tap
+	-- How far a finger may wander and still press, in screen pixels, scaled to the screen: a fixed 14 px
+	-- is a millimetre or two on a sharp phone, so a resting thumb ended holds over and over (owner's
+	-- phone run, 12-08: leaks and searches only took with two fingers). A hold allows twice a tap's.
+	local function slide(hold: boolean): number
+		local camera = workspace.CurrentCamera
+		local tall = if camera then math.min(camera.ViewportSize.X, camera.ViewportSize.Y) else 400
+		return math.max(14, tall * 0.035) * (if hold then 2 else 1)
+	end
 	local pressing: InputObject? = nil
 	local held = false
 	local function finish(input: InputObject, fire: boolean)
@@ -78,7 +85,7 @@ local function wireTaps(chip: TextButton, prompt: ProximityPrompt, inputType: En
 		end
 		local moved, ended
 		moved = input:GetPropertyChangedSignal("Position"):Connect(function()
-			if (input.Position - start).Magnitude > SLIDE then
+			if (input.Position - start).Magnitude > slide(held) then
 				moved:Disconnect()
 				ended:Disconnect()
 				finish(input, false)
@@ -219,6 +226,11 @@ local function build(
 	if steam then
 		chip.BackgroundColor3 = Theme.Color.steelLight
 		Ui.stroke(Theme.Color.brass, 2, 0.05).Parent = chip
+		-- the hull breach plate 20% smaller, centred where it was (owner's phone run, 12-08: "still too large")
+		chip.AnchorPoint = Vector2.new(0.5, 0.5)
+		chip.Position = UDim2.fromScale(0.5, 0.5)
+		local scale = chip:FindFirstChildOfClass("UIScale") or Ui.new("UIScale", { Scale = 1, Parent = chip })
+		scale.Scale *= 0.8
 	end
 	-- a warm leather plate in a blackened-brass rim, matching the other panels
 	Ui.new("ImageLabel", {

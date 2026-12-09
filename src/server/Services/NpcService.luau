@@ -441,6 +441,17 @@ function NpcService.Init()
 		if def.enabled and post then
 			local cframe = origin * CFrame.new(post.x, 0, post.z) * CFrame.Angles(0, math.rad(post.yaw), 0)
 			local figure = NpcFigure.build(def, cframe, folder)
+			-- walked through, never bumped into (WorldService: Residents and Players do not collide); the
+			-- rig loads later, so its parts are caught as they arrive
+			local function resident(part: Instance)
+				if part:IsA("BasePart") then
+					part.CollisionGroup = "Residents"
+				end
+			end
+			for _, part in figure.model:GetDescendants() do
+				resident(part)
+			end
+			figure.model.DescendantAdded:Connect(resident)
 			local prompt = Instance.new("ProximityPrompt")
 			prompt.ActionText = "Talk"
 			prompt.ObjectText = `{def.name}, {def.role}`
