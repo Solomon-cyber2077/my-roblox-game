@@ -14,6 +14,7 @@ local Difficulty = require(Shared.Config.Difficulty)
 local Tuning = require(Shared.Config.Tuning)
 local UpgradesConfig = require(Shared.Config.Upgrades)
 local CrewChest = require(Shared.Logic.CrewChest)
+local LeakAlert = require(Shared.Logic.LeakAlert)
 local Leaks = require(Shared.Logic.Leaks)
 local Ledger = require(Shared.Logic.Ledger)
 local Stoking = require(Shared.Logic.Stoking)
@@ -168,7 +169,9 @@ local function openBreach()
 	end)
 	breachPrompts[id] = { prompt = prompt, anchor = anchor }
 	publish(true)
-	-- no "Hull breach in the ...!" line: the client rings the hand bell for a new leak (LeakController)
+	-- the centre line, drawn 20% smaller than other alerts (owner, 12-08: "20% smaller"); the client rings
+	-- the hand bell for a new leak (LeakController)
+	notifyAll("Breach", `Hull breach in the {LeakAlert.car(name)}!`)
 end
 
 local function tick(dt: number)

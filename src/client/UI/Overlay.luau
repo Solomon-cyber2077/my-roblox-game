@@ -23,6 +23,7 @@ local FEED_KINDS: { [string]: Color3 } = {
 	Info = Theme.Color.textDim,
 	Warning = Theme.Color.caution,
 	Alarm = Theme.Color.alarm,
+	Breach = Theme.Color.alarm,
 	Elimination = Theme.Color.alarm,
 	Rescue = Theme.Color.sky,
 	Station = Theme.Color.brass,
@@ -481,7 +482,8 @@ local function hideTitle(seconds: number)
 	end)
 end
 
-function Overlay.alert(text: string, color: Color3?, seconds: number?)
+-- `size` scales the line (1 = full; the hull breach line is 0.8).
+function Overlay.alert(text: string, color: Color3?, seconds: number?, size: number?)
 	if title.Visible then
 		hideTitle(0.25) -- a newer centre line takes the stage
 	end
@@ -491,8 +493,9 @@ function Overlay.alert(text: string, color: Color3?, seconds: number?)
 	alertLabel.TextColor3 = color or Theme.Color.white
 	alertLabel.TextTransparency = 0
 	alertLabel.TextStrokeTransparency = 0.4
-	alertScale.Scale = 1.25
-	Ui.tween(alertScale, { Scale = 1 }, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
+	local s = size or 1
+	alertScale.Scale = 1.25 * s
+	Ui.tween(alertScale, { Scale = s }, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
 	task.delay(seconds or 2.4, function()
 		if token == alertToken then
 			Ui.tween(alertLabel, { TextTransparency = 1, TextStrokeTransparency = 1 }, TweenInfo.new(0.5))

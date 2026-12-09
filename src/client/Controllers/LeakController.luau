@@ -211,8 +211,7 @@ function LeakController.Start()
 		Safe.call("LeakController.step", step)
 	end)
 	-- the Last Light starts leaking: its notice (step hides it with markers off). Any new leak rings
-	-- the hand bell: the "Hull breach in the ...!" line in the feed is gone (owner, 12-08: too many
-	-- popups), the bell, the leak's steam and hiss, and the leak plate carry it
+	-- the hand bell (the "Hull breach in the ...!" centre line, now 20% smaller, plays none of its own)
 	local rung: { [string]: boolean } = {}
 	CollectionService:GetInstanceAddedSignal(TAG):Connect(function(anchor)
 		if anchor:GetAttribute("BreachAnchor") == A.CabAnchor then
