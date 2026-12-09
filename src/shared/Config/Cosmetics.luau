@@ -196,7 +196,7 @@ local Catalog: { CosmeticDef } = {
 		name = "Roundhouse Lamp",
 		category = "Lantern",
 		description = "A fitter's oil lamp from the engine shed: low tin body, forward spout, hooded chimney.",
-		brass = 270,
+		brass = 810,
 		look = {
 			form = "Roundhouse",
 			scale = 1.25, -- the low form read small in the hand beside the others
@@ -211,7 +211,7 @@ local Catalog: { CosmeticDef } = {
 		name = "Twin-Tube Lamp",
 		category = "Lantern",
 		description = "A pear-shaped globe between two air tubes, slate enamel over a broad oil tank.",
-		brass = 300,
+		brass = 900,
 		look = {
 			form = "TwinTube",
 			scale = 1.2,
@@ -236,7 +236,7 @@ local Catalog: { CosmeticDef } = {
 		name = "Conductor's Cap",
 		category = "Headwear",
 		description = "A navy wool cap with a brass badge.",
-		brass = 400,
+		brass = 1200,
 		look = { style = "Conductor", primary = { 34, 42, 66 }, secondary = { 201, 160, 82 } },
 	},
 	{
@@ -244,7 +244,7 @@ local Catalog: { CosmeticDef } = {
 		name = "Signalman's Cap",
 		category = "Headwear",
 		description = "A signalman's peaked cap.",
-		brass = 500, -- off the shelf with all Headwear (Hidden); its milestone pays Brass now
+		brass = 1500, -- off the shelf with all Headwear (Hidden); its milestone pays Brass now
 		look = {
 			style = "Conductor",
 			primary = { 140, 34, 30 },
@@ -270,7 +270,7 @@ local Catalog: { CosmeticDef } = {
 		name = "Stoker's Goggles",
 		category = "Headwear",
 		description = "Soot-proof brass goggles.",
-		brass = 750,
+		brass = 2250,
 		look = { style = "Goggles", primary = { 92, 64, 40 }, secondary = { 201, 160, 82 } },
 	},
 	{
@@ -278,7 +278,7 @@ local Catalog: { CosmeticDef } = {
 		name = "Miner's Lamp Cap",
 		category = "Headwear",
 		description = "A hard cap with a lamp on the front.",
-		brass = 900, -- off the shelf with all Headwear (Hidden); its milestone pays Brass now
+		brass = 2700, -- off the shelf with all Headwear (Hidden); its milestone pays Brass now
 		look = { style = "LampCap", primary = { 70, 66, 58 }, secondary = { 255, 230, 170 } },
 	},
 	{
@@ -286,7 +286,7 @@ local Catalog: { CosmeticDef } = {
 		name = "Stationmaster's Topper",
 		category = "Headwear",
 		description = "A tall silk hat. Hard to miss.",
-		brass = 1200, -- off the shelf with all Headwear (Hidden); its milestone pays Brass now
+		brass = 3600, -- off the shelf with all Headwear (Hidden); its milestone pays Brass now
 		look = { style = "TopHat", primary = { 26, 24, 26 }, secondary = { 132, 46, 52 } },
 	},
 

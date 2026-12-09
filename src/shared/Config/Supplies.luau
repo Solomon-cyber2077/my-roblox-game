@@ -17,7 +17,7 @@ local Items: { [string]: Supply } = {
 		id = "FirstAid",
 		name = "First Aid",
 		item = "Tonic",
-		brass = 8,
+		brass = 24,
 		description = "One Tonic in your pack: restores up to 50 health.",
 	},
 }
