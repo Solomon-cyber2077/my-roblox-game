@@ -189,7 +189,7 @@ function ShopService.Start()
 
 	-- Robux gifts: Roblox's transfer prompt for a Plus member to another player in this server. The
 	-- receiver hears who sent it once the sender's receipt lands.
-	local pendingGifts: { [string]: { to: number, amount: number } } = {}
+	local pendingGifts: { [string]: { from: number, to: number, amount: number } } = {}
 	NetService.Handle("GiftRobux", function(player, receiverId: string, index: number)
 		local amount = Cosmetics.GiftAmounts[index]
 		local userId = tonumber(receiverId)
@@ -204,17 +204,27 @@ function ShopService.Start()
 			return (MarketplaceService :: any):PromptRobuxTransferAsync(player, userId, amount)
 		end)
 		if ok and type(requestId) == "string" then
-			pendingGifts[requestId] = { to = userId, amount = amount }
+			pendingGifts[requestId] = { from = player.UserId, to = userId, amount = amount }
 		elseif not ok then
 			warn(`ShopService: gift prompt failed: {requestId}`)
 		end
 	end)
-	pcall(function()
+	Players.PlayerRemoving:Connect(function(leaving)
+		for id, gift in pendingGifts do
+			if gift.from == leaving.UserId then
+				pendingGifts[id] = nil
+			end
+		end
+	end)
+	local bound, bindError = pcall(function()
 		local service = MarketplaceService :: any
 		local processed = (Enum :: any).ReceiptDecision.Processed
 		service:BindReceiptHandler((Enum :: any).ReceiptType.RobuxTransferSender, function(receipt: any)
-			local gift = pendingGifts[receipt.TransferRequestId]
-			pendingGifts[receipt.TransferRequestId] = nil
+			local id = receipt.TransferRequestId
+			local gift = if type(id) == "string" then pendingGifts[id] else nil
+			if gift then
+				pendingGifts[id] = nil
+			end
 			local sender = Players:GetPlayerByUserId(receipt.PlayerId)
 			local receiver = gift and Players:GetPlayerByUserId(gift.to)
 			if gift and sender and receiver then
@@ -231,6 +241,9 @@ function ShopService.Start()
 			return processed
 		end)
 	end)
+	if not bound then
+		warn(`ShopService: gift receipts not bound: {bindError}`)
+	end
 
 	MarketplaceService.ProcessReceipt = processReceipt
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)

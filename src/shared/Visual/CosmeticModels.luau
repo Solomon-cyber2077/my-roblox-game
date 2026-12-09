@@ -41,10 +41,18 @@ local function scaled(model: Model, scale: number?): Model
 		return model
 	end
 	local pivot = handle.CFrame
+	handle.Size *= scale
 	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") then
+		if part:IsA("BasePart") and part ~= handle then
 			part.Size *= scale
-			part.CFrame = pivot * grow(pivot:ToObjectSpace(part.CFrame), scale)
+			-- a mesh Body already in place (its mesh was cached, so it came in without yielding) hangs
+			-- on its Weld to the Handle: grow the weld, never move the part itself
+			local weld = part:FindFirstChildOfClass("Weld")
+			if weld and weld.Part0 == handle then
+				weld.C0 = grow(weld.C0, scale)
+			else
+				part.CFrame = pivot * grow(pivot:ToObjectSpace(part.CFrame), scale)
+			end
 		end
 	end
 	-- the offline audit's stand-in Model has no ChildAdded; it never loads the mesh either
