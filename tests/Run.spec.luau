@@ -54,6 +54,14 @@ describe("RunRules", function()
 		end
 	end)
 
+	it("shortens only a first run's first junction", function()
+		expect(RunRules.duration("Junction", ctx({ firstJunction = true }))).toBe(
+			Tuning.Run.FirstJunctionSeconds
+		)
+		expect(RunRules.duration("Junction", ctx({ firstJunction = false }))).toBe(Tuning.Run.JunctionSeconds)
+		expect(RunRules.duration("Junction", ctx({}))).toBe(Tuning.Run.JunctionSeconds)
+	end)
+
 	it("splits the dwell so Last Call is always 15 seconds", function()
 		local c = ctx({ dwellSeconds = 80 })
 		expect(RunRules.duration("Dwell", c) + RunRules.duration("LastCall", c)).toBe(80)
