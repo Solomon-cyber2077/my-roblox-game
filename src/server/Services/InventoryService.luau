@@ -200,6 +200,12 @@ function InventoryService.Consume(player: Player, itemId: string): boolean
 	return true
 end
 
+local SPILL_QUIET = 8 -- seconds between one player's "bunker full" lines
+local spillToldAt: { [Player]: number } = {}
+game:GetService("Players").PlayerRemoving:Connect(function(player)
+	spillToldAt[player] = nil
+end)
+
 -- Moves cargo into the train, and relics too with `withRelics` (the strongbox). Called while aboard.
 function InventoryService.DepositCargo(player: Player, withRelics: boolean?)
 	local inv = InventoryService.Get(player)
@@ -214,8 +220,14 @@ function InventoryService.DepositCargo(player: Player, withRelics: boolean?)
 		Registry.TelemetryService.Act(player, "deposited", itemId)
 	end
 	NetService.Fire("Fx", player, "Deposit", receipt)
+	-- one line to the player who spilled it, in whole coal, at most every few seconds: every deposit into a
+	-- full bunker told the whole crew, with tenths, about 15 times over (owner's phone run, 12-08)
 	if receipt.coalWasted > 0 then
-		NetService.FireAll("Notify", "Warning", `Bunker full: {receipt.coalWasted} coal spilled.`)
+		local now = os.clock()
+		if now - (spillToldAt[player] or -math.huge) > SPILL_QUIET then
+			spillToldAt[player] = now
+			NetService.Fire("Notify", player, "Warning", "Bunker full: the extra coal spilled.")
+		end
 	end
 end
 
