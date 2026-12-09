@@ -82,10 +82,10 @@ describe("Line Mastery record", function()
 end)
 
 describe("First Brass purchase", function()
-	-- The report's check: a new Hand's first two Short Line Reliefs, run 1 a wipe at stop 4 (the
-	-- day's first run), run 2 a Short Line finish, buys the cheapest Brass item. Milestone Brass
-	-- counts: it is paid in the same summary.
-	it("buys the cheapest Brass item within two Short Line runs", function()
+	-- A new Hand's first Short Line Reliefs: run 1 a wipe at stop 4 (the day's first run), then Short
+	-- Line finishes, until the cheapest Brass item is bought. Milestone Brass counts: it is paid in the
+	-- same summary. Brass prices tripled (owner, 12-09: "inflate brass costs by 3x"): four runs, was two.
+	it("buys the cheapest Brass item within four Short Line runs", function()
 		local cheapest = math.huge
 		for _, def in Cosmetics.List do
 			if def.brass and not def.default then
@@ -124,9 +124,11 @@ describe("First Brass purchase", function()
 			end
 			return total
 		end
-		local after1 = run(3, 20, 5, 20, false, true)
-		local after2 = run(Tuning.Run.Routes.Short, 30, 10, 20, true, false)
-		print(`  [report] Brass after run 1 {after1}, after run 2 {after2}; cheapest Brass item {cheapest}`)
-		expect(after2 >= cheapest).toBe(true)
+		local after = { run(3, 20, 5, 20, false, true) }
+		while after[#after] < cheapest and #after < 10 do
+			table.insert(after, run(Tuning.Run.Routes.Short, 30, 10, 20, true, false))
+		end
+		print(`  [report] Brass after each run {table.concat(after, ", ")}; cheapest Brass item {cheapest}`)
+		expect(#after <= 4).toBe(true)
 	end)
 end)
