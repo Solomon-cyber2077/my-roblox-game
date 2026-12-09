@@ -40,6 +40,7 @@ export type PostGrab = { immunity: number, stagger: boolean }
 	  LastLightLeak  a steam leak opens in the Last Light car
 	  Junction    the vote for the next stop opens
 	  Full        your backpack is full
+	  Stoke       a cruise, while firing by hand is on (Config/Stoking)
 	  (Exhausted, the old stamina prompt's moment, was cut: the bar and the panting say it)
 ]]
 -- touch: the wording on a phone or tablet (the keys in `text` mean nothing there)
@@ -228,6 +229,12 @@ return table.freeze({
 			tier = 1,
 			when = "BackAboard",
 			text = "Everyone aboard? Ring the bell in the saloon to leave early.",
+		},
+		{
+			id = "Firebox",
+			tier = 1,
+			when = "Stoke",
+			text = "Long ride? Take the Workshop's front door to the footplate and stoke the fire.",
 		},
 		-- run 2: the skill check
 		{

@@ -308,6 +308,40 @@ function TrainService.Init()
 			TrainService.Stoke(player)
 		end)
 		stokePrompt = prompt
+		-- a door each way between the workshop and the footplate: the tender has no corridor, so without
+		-- it nobody could reach the firebox once the train has left a stop
+		local function footplateDoor(name: string, x: number, objectText: string, toX: number, faceX: number)
+			local anchor = Instance.new("Part")
+			anchor.Name = name
+			anchor.Size = Vector3.new(0.2, 2, 2)
+			anchor.CFrame = TrainService.Origin() * CFrame.new(x, 3.5, 0)
+			anchor.Anchored = true
+			anchor.CanCollide = false
+			anchor.CanQuery = false
+			anchor.CanTouch = false
+			anchor.Transparency = 1
+			anchor.Parent = built.model
+			local door = makePrompt(anchor, "Footplate", objectText, "Go through", StokingConfig.DoorHold)
+			door.Triggered:Connect(function(player)
+				local character = player.Character
+				local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+				-- never a way out of a Hollow's grab, and not for the dead
+				if
+					character == nil
+					or not isAboard(player)
+					or character:GetAttribute("GrabStyle") ~= nil
+					or humanoid == nil
+					or humanoid.Health <= 0
+				then
+					return
+				end
+				character:PivotTo(
+					TrainService.Origin() * CFrame.lookAt(Vector3.new(toX, 3, 0), Vector3.new(faceX, 3, 0))
+				)
+			end)
+		end
+		footplateDoor("FootplateDoor", 19.3, "Footplate", 57, 64)
+		footplateDoor("WorkshopDoor", 52.8, "Workshop", 16.5, 0)
 	end
 	TrainService.SetDoors(false)
 	publish(true)

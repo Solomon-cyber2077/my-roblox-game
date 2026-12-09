@@ -24,6 +24,7 @@ local Net = require(script.Parent.Parent.Net)
 local Difficulty = require(Shared.Config.Difficulty)
 local Tuning = require(Shared.Config.Tuning)
 local Tutorial = require(Shared.Logic.Tutorial)
+local Stoking = require(Shared.Logic.Stoking)
 local Safe = require(Shared.Util.Safe)
 
 local Registry = require(script.Parent.Parent.Registry)
@@ -159,6 +160,8 @@ local function happening(when: string, run: any): boolean
 		return character ~= nil and character:GetAttribute("GrabStyle") ~= nil
 	elseif when == "Cruise" then
 		return phase == "Cruise"
+	elseif when == "Stoke" then
+		return phase == "Cruise" and Stoking.on()
 	elseif when == "Leak" then
 		local train = Registry.StateController.Get({ "train" })
 		return train ~= nil and next(train.breaches or {}) ~= nil

@@ -30,6 +30,7 @@ return table.freeze({
 
 	Hold = 0.8, -- seconds held at the firebox for one shovelful
 	Reach = 7, -- studs from the fire-hole the prompt shows
+	DoorHold = 0.4, -- seconds held at the workshop's front door (or the cab's) to go through
 
 	-- the smothered fire's smoke at each graphics setting (Quality first, then made cheaper; never dropped,
 	-- since it tells the crew the fire is not ready): the puff out of the fire-hole, and the curl after it
