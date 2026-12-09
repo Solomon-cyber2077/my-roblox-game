@@ -24,6 +24,7 @@ local LeakAlert = require(Shared.Logic.LeakAlert)
 local Tuning = require(Shared.Config.Tuning)
 local Safe = require(Shared.Util.Safe)
 
+local Registry = require(script.Parent.Parent.Registry)
 local Session = require(script.Parent.Parent.Session)
 local BrokenThingMarkers = require(script.Parent.Parent.UI.BrokenThingMarkers)
 local Hud = require(script.Parent.Parent.UI.Hud)
@@ -209,10 +210,23 @@ function LeakController.Start()
 	RunService.RenderStepped:Connect(function()
 		Safe.call("LeakController.step", step)
 	end)
-	-- the Last Light starts leaking: its notice (step hides it with markers off)
+	-- the Last Light starts leaking: its notice (step hides it with markers off). Any new leak rings
+	-- the hand bell: the "Hull breach in the ...!" line in the feed is gone (owner, 12-08: too many
+	-- popups), the bell, the leak's steam and hiss, and the leak plate carry it
+	local rung: { [string]: boolean } = {}
 	CollectionService:GetInstanceAddedSignal(TAG):Connect(function(anchor)
 		if anchor:GetAttribute("BreachAnchor") == A.CabAnchor then
 			noticeAt = os.clock()
+		end
+		local id = anchor:GetAttribute("LeakId")
+		local fresh = type(id) ~= "string" or not rung[id]
+		if fresh and Session.isRunActive() and Session.isMember() then
+			if type(id) == "string" then
+				rung[id] = true
+			end
+			if Registry.AudioController then
+				Registry.AudioController.Play("HullBell")
+			end
 		end
 	end)
 	-- the last leak patched: gone this frame, not the next

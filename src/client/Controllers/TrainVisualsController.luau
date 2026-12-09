@@ -17,8 +17,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local MathX = require(ReplicatedStorage.Shared.Util.MathX)
@@ -33,8 +31,6 @@ local Stoking = require(ReplicatedStorage.Shared.Logic.Stoking)
 
 local Registry = require(script.Parent.Parent.Registry)
 local BrokenThingMarkers = require(script.Parent.Parent.UI.BrokenThingMarkers)
-local Theme = require(script.Parent.Parent.UI.Theme)
-local Ui = require(script.Parent.Parent.UI.Ui)
 
 type Spin = { part: BasePart, base: CFrame, radius: number, pivot: Vector3? }
 type Rod = { part: BasePart, base: CFrame, radius: number, phase: number }
@@ -430,127 +426,70 @@ end
 
 -- The smoke a smothered fire chokes out of the fire-hole, made once beside the flames (TrainInterior
 -- "FireFlame"): a dark puff on the smother, then a thinning curl until the fire comes back.
--- What a shovelful did, on a plate over the fire-hole for a moment. The sounds and the fire carry it
--- too, but a new crew could not tell a good shovel from a wasted one (owner, 12-08): green and the
--- ring's knock for coal saved, red and the hiss for a smothered fire.
-local STOKE_SIGNS = {
-	Good = { title = "GOOD SHOVEL", line = "Coal saved", color = Theme.Color.go },
-	Half = { title = "HALF A SHOVEL", line = "Still settling: half the saving", color = Theme.Color.amber },
-	Fed = { title = "FIRE FED", line = "No more coal to save this leg", color = Theme.Color.brassLight },
-	Smothered = {
-		title = "SMOTHERED",
-		line = "Too soon: let the roar settle",
-		color = Theme.Color.dangerText,
-	},
-	Damped = { title = "STILL SMOKING", line = "Wait for the smoke to clear", color = Theme.Color.textDim },
-}
-local SIGN_SECONDS = 2.4
-
-local signGui: BillboardGui? = nil
-local signGroup: CanvasGroup? = nil
-local signTitle: TextLabel? = nil
-local signLine: TextLabel? = nil
-local signRim: UIStroke? = nil
-local signShown = 0
-
-local function stokeSign(hole: BasePart, kind: string)
-	local look = STOKE_SIGNS[kind]
-	if look == nil then
-		return
+-- One shovelful's burst out of the open fire-hole doors, towards the fireman: the fire's own flames
+-- and sparks lick upward inside the hole and are lost against its glow, so a good shovel throws its
+-- own tongue of flame and shower of sparks out into the cab, and a smothered one a puff of dark smoke.
+local function stokeBurst(rig: Rig, name: string): ParticleEmitter?
+	local flames = rig.flames[1]
+	local holder = flames and flames.Parent
+	if holder == nil then
+		return nil
 	end
-	if signGui == nil or signGui.Parent == nil then
-		local gui = Ui.new("BillboardGui", {
-			Name = "StokeSign",
-			AlwaysOnTop = true,
-			Size = UDim2.fromOffset(280, 70),
-			-- the Stoke prompt's own height, lifted a plate's height so the two never overlap
-			StudsOffset = Vector3.new(0, 2.6, 0),
-			SizeOffset = Vector2.new(0, 1.25),
-			MaxDistance = 28,
-			LightInfluence = 0,
-			ResetOnSpawn = false,
-			Parent = Players.LocalPlayer:WaitForChild("PlayerGui"),
-		})
-		local group = Ui.new("CanvasGroup", {
-			Size = UDim2.fromScale(1, 1),
-			BackgroundColor3 = Theme.Color.steel,
-			BackgroundTransparency = 0.06,
-			Parent = gui,
-		})
-		Ui.corner(3).Parent = group
-		if UserInputService.TouchEnabled then
-			Ui.new("UIScale", { Scale = 0.8, Parent = group })
-		end
-		Ui.new("ImageLabel", {
-			Name = "Plate",
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			Image = Theme.Image.cardLeather.id,
-			ScaleType = Enum.ScaleType.Slice,
-			SliceCenter = Theme.Image.cardLeather.slice,
-			SliceScale = 0.2,
-			ZIndex = 0,
-			Parent = group,
-		})
-		local title = Ui.text({
-			Text = "",
-			Font = Theme.Font.display,
-			TextSize = 28,
-			XAlign = Enum.TextXAlignment.Center,
-			Position = UDim2.fromOffset(8, 6),
-			Size = UDim2.new(1, -16, 0, 32),
-		})
-		title.Parent = group
-		local line = Ui.text({
-			Text = "",
-			Font = Theme.Font.body,
-			TextSize = 16,
-			Color = Theme.Color.bone,
-			XAlign = Enum.TextXAlignment.Center,
-			Position = UDim2.fromOffset(8, 40),
-			Size = UDim2.new(1, -16, 0, 20),
-		})
-		line.Parent = group
-		-- a rim in the result's own colour, so green or red reads before the words do
-		local rim = Ui.new("Frame", {
-			Name = "Rim",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.new(1, -4, 1, -4),
-			BackgroundTransparency = 1,
-			Parent = group,
-		})
-		Ui.corner(3).Parent = rim
-		local stroke = Ui.stroke(Theme.Color.brass, 2, 0)
-		stroke.Parent = rim
-		signRim = stroke
-		signGui, signGroup, signTitle, signLine = gui, group, title, line
+	local existing = holder:FindFirstChild(name)
+	if existing and existing:IsA("ParticleEmitter") then
+		return existing
 	end
-	local gui = signGui :: BillboardGui
-	local group = signGroup :: CanvasGroup
-	gui.Adornee = hole
-	gui.Enabled = true
-	(signTitle :: TextLabel).Text = look.title;
-	(signTitle :: TextLabel).TextColor3 = look.color;
-	(signLine :: TextLabel).Text = look.line
-	if signRim then
-		signRim.Color = look.color
+	local burst = Instance.new("ParticleEmitter")
+	burst.Name = name
+	burst.Rate = 0
+	burst.EmissionDirection = Enum.NormalId.Left
+	burst.Rotation = NumberRange.new(0, 360)
+	if name == "StokeFlame" then
+		-- deeper and less additive than the fire's own, or it vanishes against the glowing hole
+		burst.Texture = "rbxasset://textures/particles/fire_main.dds"
+		burst.Color = ColorSequence.new(Color3.fromRGB(255, 150, 50), Color3.fromRGB(190, 40, 14))
+		burst.LightEmission = 0.3
+		burst.Lifetime = NumberRange.new(0.4, 0.7)
+		burst.Speed = NumberRange.new(5, 8)
+		burst.SpreadAngle = Vector2.new(25, 18)
+		burst.Acceleration = Vector3.new(0, 9, 0)
+		burst.Drag = 3
+		burst.Size =
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 0.3) })
+		burst.Transparency =
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
+	elseif name == "StokeSparks" then
+		burst.Texture = "rbxasset://textures/particles/fire_sparks_main.dds"
+		burst.Color = ColorSequence.new(Color3.fromRGB(255, 170, 70))
+		burst.LightEmission = 1
+		burst.Lifetime = NumberRange.new(0.8, 1.4)
+		burst.Speed = NumberRange.new(3, 7)
+		burst.SpreadAngle = Vector2.new(45, 35)
+		burst.Acceleration = Vector3.new(0, -4, 0)
+		burst.Drag = 1
+		burst.Size =
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.26), NumberSequenceKeypoint.new(1, 0) })
+	else
+		burst.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		burst.Color = ColorSequence.new(Color3.fromRGB(30, 26, 24), Color3.fromRGB(70, 64, 60))
+		burst.LightEmission = 0
+		burst.LightInfluence = 0.5
+		burst.Lifetime = NumberRange.new(1.4, 2.4)
+		burst.Speed = NumberRange.new(3, 5)
+		burst.SpreadAngle = Vector2.new(20, 14)
+		burst.Acceleration = Vector3.new(0, 1.6, 0)
+		burst.Drag = 2.2
+		burst.RotSpeed = NumberRange.new(-30, 30)
+		burst.Size =
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 2.6) })
+		burst.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.15),
+			NumberSequenceKeypoint.new(0.5, 0.45),
+			NumberSequenceKeypoint.new(1, 1),
+		})
 	end
-	group.GroupTransparency = 0
-	signShown += 1
-	local shown = signShown
-	task.delay(SIGN_SECONDS, function()
-		if shown ~= signShown then
-			return
-		end
-		local fade = TweenService:Create(group, TweenInfo.new(0.5), { GroupTransparency = 1 })
-		fade.Completed:Once(function()
-			if shown == signShown then
-				gui.Enabled = false
-			end
-		end)
-		fade:Play()
-	end)
+	burst.Parent = holder
+	return burst
 end
 
 local function stokeSmoke(rig: Rig): ParticleEmitter?
@@ -612,8 +551,9 @@ local function stokeLook(rig: Rig): number
 			base = hole.Color
 			hole:SetAttribute("StokeBaseColor", base)
 		end
-		-- smothered coals glow a dull red under the fresh coal
-		hole.Color = (base :: Color3):Lerp(Color3.fromRGB(70, 18, 8), 0.75 * dim)
+		-- smothered coals choke to a dull red, nearly black, under the fresh coal: a failed shovel reads
+		-- from across the cab
+		hole.Color = (base :: Color3):Lerp(Color3.fromRGB(40, 10, 5), 0.9 * dim)
 		local roar = hole:FindFirstChild("FireboxRoar")
 		local cue = AudioConfig.FireboxRoar
 		if roar and roar:IsA("Sound") and cue then
@@ -632,7 +572,7 @@ local function track(model: Model, live: boolean)
 		-- firing by hand (Config/Stoking): every shovelful scrapes. A ready or settling fire takes the coal
 		-- (thrown in, the blade knocks the fire-hole ring, sparks; its glow is drawn each frame by
 		-- stokeLook); a roaring fire is smothered: a dead thud, a wet hiss and a puff of dark smoke; an
-		-- already smothered one only chokes out a little smoke. A plate over the fire-hole names the result
+		-- already smothered one only chokes out a little smoke. No sign or HUD: the fire is the read (owner, 12-08)
 		model:GetAttributeChangedSignal("StokeSeq"):Connect(function()
 			local hole = rig.firebox and rig.firebox.Parent
 			local at = if hole and hole:IsA("BasePart") then hole.Position else nil
@@ -642,23 +582,30 @@ local function track(model: Model, live: boolean)
 				audio.Play("StokeScrape", at)
 			end
 			task.delay(0.35, function()
-				if hole and hole:IsA("BasePart") then
-					local kind = if result == "Smothered" or result == "Damped"
-						then result
-						elseif model:GetAttribute("StokeSaved") ~= true then "Fed"
-						elseif result == "Clean" then "Good"
-						else "Half"
-					stokeSign(hole, kind)
-				end
 				if result == "Clean" or result == "Hot" then
 					if audio then
 						audio.Play("StokeCoal", at)
 						audio.Play("StokeDoor", at)
 					end
-					local burst = if result == "Clean" then 1 else 0.5
+					-- the fire is the read, sized by the coal it saved: a full shovelful throws a tongue of
+					-- flame, a shower of sparks and a flash of light out of the fire-hole, a settling fire
+					-- half of it, and one past the leg's limit (it saves nothing) only a flicker
+					local burst = if model:GetAttribute("StokeSaved") ~= true
+						then 0.2
+						elseif result == "Clean" then 1
+						else 0.5
 					for _, emitter in rig.flames do
 						emitter:Emit(math.round((if emitter.Name == "Sparks" then 18 else 8) * burst))
 					end
+					local flame = stokeBurst(rig, "StokeFlame")
+					if flame then
+						flame:Emit(math.max(math.round(16 * burst), 1))
+					end
+					local sparks = stokeBurst(rig, "StokeSparks")
+					if sparks then
+						sparks:Emit(math.round(30 * burst))
+					end
+					rig.flare = math.max(rig.flare, burst)
 				elseif result == "Smothered" then
 					if audio then
 						audio.Play("StokeCoal", at, 0.8, 0.82) -- lower: the coal lands dead
@@ -668,6 +615,10 @@ local function track(model: Model, live: boolean)
 					local smoke = stokeSmoke(rig)
 					if smoke then
 						smoke:Emit(smokeLevel().puff)
+					end
+					local puff = stokeBurst(rig, "StokePuff")
+					if puff then
+						puff:Emit(math.ceil(smokeLevel().puff * 0.5))
 					end
 				elseif result == "Damped" then
 					local smoke = stokeSmoke(rig)

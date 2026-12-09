@@ -13,7 +13,6 @@ local Shared = ReplicatedStorage.Shared
 local Difficulty = require(Shared.Config.Difficulty)
 local Tuning = require(Shared.Config.Tuning)
 local UpgradesConfig = require(Shared.Config.Upgrades)
-local LeakAlert = require(Shared.Logic.LeakAlert)
 local CrewChest = require(Shared.Logic.CrewChest)
 local Leaks = require(Shared.Logic.Leaks)
 local Ledger = require(Shared.Logic.Ledger)
@@ -169,7 +168,7 @@ local function openBreach()
 	end)
 	breachPrompts[id] = { prompt = prompt, anchor = anchor }
 	publish(true)
-	notifyAll("Alarm", `Hull breach in the {LeakAlert.car(name)}!`)
+	-- no "Hull breach in the ...!" line: the client rings the hand bell for a new leak (LeakController)
 end
 
 local function tick(dt: number)
@@ -554,7 +553,7 @@ end
 -- One shovelful on the fire (Logic/Stoking), only during a cruise and only from someone aboard. The fire
 -- is the crew's: read wrong it smothers or only scrapes and saves nothing. Clients draw the fire from the
 -- train model's FireAt (server time) / FireKind, and play each shovelful from StokeSeq / StokeResult
--- (TrainVisualsController); a plate over the fire-hole, no notice or HUD.
+-- (TrainVisualsController); no notice or HUD.
 function TrainService.Stoke(player: Player)
 	local current = leg
 	if
@@ -576,7 +575,7 @@ function TrainService.Stoke(player: Player)
 	built.model:SetAttribute("FireAt", fire.lastAt)
 	built.model:SetAttribute("FireKind", fire.kind)
 	built.model:SetAttribute("StokeResult", result)
-	-- the plate over the fire-hole says whether it saved coal (TrainVisualsController)
+	-- the fire's burst is sized by whether it saved coal (TrainVisualsController)
 	built.model:SetAttribute("StokeSaved", share > 0)
 	built.model:SetAttribute("StokeSeq", stokeSeq)
 	Registry.TelemetryService.Feature(player, "stoking", "used")
