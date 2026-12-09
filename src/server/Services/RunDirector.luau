@@ -355,6 +355,9 @@ Enter.Cruise = function()
 	stopParams.stop = state.nextStop
 	stopParams.level = level
 	stopParams.tutorial = state.tutorial
+	if state.tutorial == 1 and state.nextStop == 1 then
+		stopParams.dwell = math.min(stopParams.dwell, Tuning.Run.FirstStopMaxDwell)
+	end
 	local sightingArm = state.arms[ExperimentsConfig.E2.id]
 	stopParams.sighting = if sightingArm then sightingArm == "Sighting" else nil
 	state.sealed = Mystery.isSealed(ticket)

@@ -23,6 +23,9 @@ local Tuning = {
 		-- a first run's first junction (tutorial tier 1, leg 1): the route there is a fixed short leg and
 		-- new players waited ~60 s from boarding to the first stop (newcomer audit 12-08)
 		FirstJunctionSeconds = 6,
+		-- a first run's first stop stays open at most this long: 9 of 25 newcomers who stepped off quit
+		-- during that stop, a median 68 s in, while it ran ~2.5-3 min (newcomer audit 12-08)
+		FirstStopMaxDwell = 100,
 		CruiseBaseSeconds = 18,
 		CruiseSecondsPerKm = 6,
 		ArrivalSeconds = 10,
