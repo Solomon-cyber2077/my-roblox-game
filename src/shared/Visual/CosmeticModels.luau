@@ -50,6 +50,9 @@ local function scaled(model: Model, scale: number?): Model
 			local weld = part:FindFirstChildOfClass("Weld")
 			if weld and weld.Part0 == handle then
 				weld.C0 = grow(weld.C0, scale)
+				-- the part's own CFrame catches up only on the next physics step, and CosmeticService
+				-- welds the lantern to the hip from the CFrames it reads now: place it where the weld says
+				part.CFrame = pivot * weld.C0
 			else
 				part.CFrame = pivot * grow(pivot:ToObjectSpace(part.CFrame), scale)
 			end
