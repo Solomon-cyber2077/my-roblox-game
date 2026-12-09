@@ -27,11 +27,51 @@ local function finish(model: Model): Model
 	return model
 end
 
+-- Grows a remade lantern by `scale` about its Handle, for forms that read small beside the others.
+-- Only parts move; the light keeps its range (its reach is play, not looks). The parts are still loose
+-- here (CosmeticService welds them later). The mesh Body arrives later, welded by LanternForms at its
+-- unscaled size, so it is grown when it is added.
+local function grow(offset: CFrame, scale: number): CFrame
+	return CFrame.new(offset.Position * scale) * offset.Rotation
+end
+
+local function scaled(model: Model, scale: number?): Model
+	local handle = model.PrimaryPart
+	if scale == nil or scale == 1 or handle == nil then
+		return model
+	end
+	local pivot = handle.CFrame
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Size *= scale
+			part.CFrame = pivot * grow(pivot:ToObjectSpace(part.CFrame), scale)
+		end
+	end
+	-- the offline audit's stand-in Model has no ChildAdded; it never loads the mesh either
+	local hasSignal, added = pcall(function(): any
+		return model.ChildAdded
+	end)
+	if not hasSignal then
+		return model
+	end
+	added:Connect(function(child: Instance)
+		if child.Name ~= "Body" or not child:IsA("BasePart") then
+			return
+		end
+		child.Size *= scale
+		local weld = child:FindFirstChildOfClass("Weld")
+		if weld then
+			weld.C0 = grow(weld.C0, scale)
+		end
+	end)
+	return model
+end
+
 -- Lantern hanging at `frame` (handle at the top).
 function CosmeticModels.lantern(look: { [string]: any }, frame: CFrame): Model
 	-- a remade lantern (Tuning.LanternForms swaps these looks in, Config/Cosmetics) has a shape of its own
 	if LanternForms.has(look) then
-		return finish(LanternForms.build(look, frame))
+		return finish(scaled(LanternForms.build(look, frame), look.scale))
 	end
 	local model = Kit.model("Lantern")
 	local body = Kit.rgb(look.body)
