@@ -517,7 +517,7 @@ Enter.Dwell = function()
 	end
 	local village = state.village
 	if village and info.emergency then
-		village.partsAt = Registry.TrainService.Get().parts
+		village.partsAt = Registry.TrainService.PartsBroughtIn()
 		NetService.FireAll(
 			"Notify",
 			"Alarm",
@@ -579,7 +579,12 @@ Exit.Departure = function(nextPhase)
 			Registry.TrainService.SpendParts(village.needed)
 			Registry.TrainService.SetIntegrity(Difficulty.Breakdown.VillageRestore)
 		else
-			NetService.FireAll("Notify", "Alarm", "Not enough parts. The crew will have to patch her aboard.")
+			local hull = math.floor(Registry.TrainService.Get().integrity + 0.5)
+			NetService.FireAll(
+				"Notify",
+				"Alarm",
+				`Hull not repaired: {found} of {village.needed} parts brought aboard. She's still at {hull}%.`
+			)
 		end
 		Registry.BreakdownService.VillageDone(found, village.needed)
 	elseif nextPhase == "Junction" or state.lineEnd then
@@ -851,7 +856,9 @@ function RunDirector.VillageFound(): number
 	if village == nil or village.partsAt == nil then
 		return 0
 	end
-	return math.max(Registry.TrainService.Get().parts - village.partsAt, 0)
+	-- parts carried aboard since the halt (owner's phone run, 12-08: parts spent patching the hull here made
+	-- the village fail while the crew had brought enough)
+	return math.max(Registry.TrainService.PartsBroughtIn() - village.partsAt, 0)
 end
 
 -- Studio only (DevService `mystery`): the next ballot carries a mystery ticket; at a junction, now.

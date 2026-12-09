@@ -1281,8 +1281,21 @@ function Hud.mount(gui: ScreenGui)
 				end)
 				-- touch has no right click: press and hold the slot. A drop is only taken off the train at an
 				-- open stop, so elsewhere the press is met with the dull knock instead of nothing
-				button.TouchLongPress:Connect(function(_, pressState)
-					if pressState == Enum.UserInputState.Begin then
+				-- timed here per finger: the engine's TouchLongPress never fires while another finger is on the
+				-- move stick, so nobody could drop while running (owner's phone run, 12-08)
+				button.InputBegan:Connect(function(input: InputObject)
+					if input.UserInputType ~= Enum.UserInputType.Touch then
+						return
+					end
+					local start = input.Position
+					task.delay(0.5, function()
+						if
+							input.UserInputState == Enum.UserInputState.End
+							or input.UserInputState == Enum.UserInputState.Cancel
+							or (input.Position - start).Magnitude > 30
+						then
+							return
+						end
 						pressedLong = true
 						if
 							RunRules.isStationOpen(Session.phase() :: any)
@@ -1292,7 +1305,7 @@ function Hud.mount(gui: ScreenGui)
 						elseif Registry.AudioController then
 							Registry.AudioController.Play("Deny")
 						end
-					end
+					end)
 				end)
 				cursor += def.slots
 			end

@@ -440,6 +440,9 @@ return table.freeze({
 	-- (docs/visibility/gates_45_fix1.md; tests/LanternLuminance.spec)
 	LanternMinLuminance = table.freeze({ Glass = 0.5, Light = 0.3 }),
 	PaidItemsShown = PAID_ITEMS_SHOWN,
+	-- Robux items off sale (owner, 12-08: "drop the robux items, label the ones that need robux with
+	-- 'coming soon'"): still listed, darkened, COMING SOON in place of the buy button. Owned ones still equip.
+	PaidOnSale = false,
 	List = table.freeze(Shown),
 	All = table.freeze(Catalog),
 	ById = table.freeze(ById),

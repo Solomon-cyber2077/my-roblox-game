@@ -267,6 +267,9 @@ function Outfitter.mount(gui: ScreenGui)
 					end
 					else nil
 		end
+		if (def.robux or def.gamePass) and not Cosmetics.PaidOnSale then
+			return "COMING SOON", "Secondary", nil
+		end
 		if def.robux then
 			local productId = def.robux.productId
 			if productId then
@@ -391,6 +394,13 @@ function Outfitter.mount(gui: ScreenGui)
 			thumbCam.Parent = thumb
 			thumb.CurrentCamera = thumbCam
 			dress(thumb, thumbCam, def, 35, true)
+			-- a Robux item off sale reads unavailable at a glance: its thumbnail dimmed
+			local comingSoon = (def.robux ~= nil or def.gamePass ~= nil)
+				and not Cosmetics.PaidOnSale
+				and not canUse(profile.owned or {}, def.id)
+			if comingSoon then
+				thumb.ImageColor3 = Color3.fromRGB(105, 105, 105)
+			end
 			local label = Ui.new("Frame", {
 				Size = UDim2.new(1, 0, 0, 56),
 				Position = UDim2.new(0, 0, 1, -56),
@@ -455,6 +465,8 @@ function Outfitter.mount(gui: ScreenGui)
 				local value, goal =
 					Milestones.progress(profile.stats or {}, Rank.fromXp(profile.xp or 0), def.milestone)
 				tagText, tagColor = `RECORD {value}/{goal}`, Theme.Color.inkSoft
+			elseif (def.robux or def.gamePass) and not Cosmetics.PaidOnSale then
+				tagText, tagColor = "COMING SOON", Theme.Color.inkSoft
 			elseif def.robux or def.gamePass then
 				tagText, tagColor = "ROBUX", Theme.Color.ink
 			else
