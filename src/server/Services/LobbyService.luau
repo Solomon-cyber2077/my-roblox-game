@@ -51,6 +51,7 @@ local cardOutcome = "aborted"
 local aboardAgain: { [Player]: number } = {} -- chose AGAIN: waiting on the train for the next run (their seat)
 local lineVotes: { [Player]: string } = {} -- "Short" or "Long"
 local publishedLine = ""
+local touchedReady: { [Player]: boolean } = {} -- pressed START or CANCEL this visit: no auto-start
 
 local function publishReady()
 	local map: { [string]: boolean } = {}
@@ -102,6 +103,32 @@ local function publishAgain()
 		{ "lobby", "again" },
 		{ ready = readyCount, of = of, eligible = eligible, chose = chose }
 	)
+end
+
+-- First visit: a player who has never finished a tutorial run, is still idle in the hall and has not
+-- touched START or CANCEL is readied (Tuning.Lobby.FirstVisitAutoStart), as if they pressed START.
+local function autoStart(player: Player)
+	if player.Parent == nil or ready[player] or touchedReady[player] then
+		return
+	end
+	local phase = Registry.RunDirector.Phase()
+	if phase ~= "Lobby" and phase ~= "Countdown" then
+		return
+	end
+	if Registry.CrewService.IsMember(player) or Registry.CarService.IsAboard(player) then
+		return
+	end
+	if not Registry.DataService.IsLoaded(player) then
+		return
+	end
+	local profile = Registry.DataService.GetProfile(player)
+	if profile == nil or (profile.tutorialRuns or 0) > 0 then
+		return
+	end
+	ready[player] = true
+	publishReady()
+	publishAgain()
+	Registry.TelemetryService.Feature(player, "auto_start", "used")
 end
 
 local function prompt(part: BasePart, action: string, objectText: string, actionText: string)
@@ -217,6 +244,7 @@ end
 function LobbyService.Start()
 	NetService.Handle("SetReady", function(player, isReady: boolean)
 		ready[player] = isReady
+		touchedReady[player] = true
 		-- CANCEL while waiting aboard for AGAIN leaves the AGAIN group and goes back to the hall
 		local current = card
 		if not isReady and aboardAgain[player] and current then
@@ -299,6 +327,7 @@ function LobbyService.Start()
 		ready[player] = nil
 		lineVotes[player] = nil
 		aboardAgain[player] = nil
+		touchedReady[player] = nil
 		task.defer(publishLine)
 		task.defer(publishAgain) -- a leaving member drops out of the AGAIN count
 		local index = table.find(joinOrder, player)
@@ -310,6 +339,10 @@ function LobbyService.Start()
 	Players.PlayerAdded:Connect(function(player)
 		table.insert(joinOrder, player)
 		task.spawn(LobbyService.Spawn, player)
+		local after = Tuning.Lobby.FirstVisitAutoStart
+		if after then
+			task.delay(after, Safe.call, "LobbyService.autoStart", autoStart, player)
+		end
 	end)
 	for _, player in Players:GetPlayers() do
 		table.insert(joinOrder, player)

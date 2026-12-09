@@ -20,6 +20,9 @@ local Tuning = {
 		CountdownSeconds = 10,
 		BoardingSeconds = 4,
 		JunctionSeconds = 20,
+		-- a first run's first junction (tutorial tier 1, leg 1): the route there is a fixed short leg and
+		-- new players waited ~60 s from boarding to the first stop (newcomer audit 12-08)
+		FirstJunctionSeconds = 6,
 		CruiseBaseSeconds = 18,
 		CruiseSecondsPerKm = 6,
 		ArrivalSeconds = 10,
@@ -245,6 +248,10 @@ local Tuning = {
 		HitSlowSeconds = 0.6,
 		PositionTickHz = 10,
 		FallDepth = 40, -- below platform height, in studs
+		-- tutorial tiers 1..this put a fallen player back on solid ground (CrewService) instead of
+		-- killing them; nil: every fall kills. Newcomer audit 12-08: 6 of 58 first visits ended in a fall
+		FallRescueTutorialTiers = 3,
+		FallRescueDamage = 15, -- what the rescue costs (the void mist's rescue costs the same)
 		StragglerDepthMin = 0.6, -- share of the clear depth where stragglers spawn
 		StragglerDepthMax = 0.8,
 		ClutchBoardSeconds = 2, -- boarding this close to the chase deadline counts as a clutch
@@ -903,6 +910,11 @@ local Tuning = {
 	},
 	Lobby = {
 		SeatRetouchDelay = 1.5, -- seconds a lobby seat ignores touches after someone stands up
+		-- a player who has never finished a tutorial run and has not pressed START, CANCEL or boarded a car
+		-- this many seconds after joining is readied by the hall, once per visit (the countdown still shows
+		-- and CANCEL still works). nil: off. Newcomer audit 12-08: 24 of 58 left the hall unboarded,
+		-- 18 of them with no action, median 35 s
+		FirstVisitAutoStart = 15,
 	},
 	-- The landscape's density (Scenery/World.density) under Settings' Performance, the phone default:
 	-- trees, hedges, mid-distance buildings and crows built at this share. Quality follows the

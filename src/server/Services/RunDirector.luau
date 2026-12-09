@@ -153,6 +153,7 @@ local function context(): RunRules.Context
 		-- the Steam Whistle's hold rides on the grace; the phase covers both
 		chaseSeconds = if state.params then state.params.chaseWindow + state.params.whistleHold else 6,
 		holdCountdown = Registry.LobbyService.HoldCountdown(),
+		firstJunction = state.tutorial == 1 and state.nextStop == 1,
 	}
 end
 
