@@ -24,6 +24,7 @@
 local Kit = require(script.Parent.Kit)
 local LanternMeshes = require(script.Parent.Parent.Config.LanternMeshes)
 local Tuning = require(script.Parent.Parent.Config.Tuning)
+local Safe = require(script.Parent.Parent.Util.Safe)
 
 local LanternForms = {}
 
@@ -383,7 +384,7 @@ local function template(service: AssetService, form: string, id: number): MeshPa
 		return templates[form]
 	end
 	loading[form] = true
-	local ok, made = pcall(function(): any
+	local ok, made = Safe.retry(3, function(): any
 		return service:CreateMeshPartAsync(Content.fromAssetId(id))
 	end)
 	loading[form] = nil

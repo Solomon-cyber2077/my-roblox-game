@@ -21,6 +21,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Safe = require(ReplicatedStorage.Shared.Util.Safe)
 local Config = require(ReplicatedStorage.Shared.Config.TrainShell)
 local Kit = require(ReplicatedStorage.Shared.Visual.Kit)
 
@@ -71,7 +72,7 @@ local function loadTemplates(ids: { number }): boolean
 		if not templates[id] then
 			pending += 1
 			task.spawn(function()
-				local ok, part = pcall(function()
+				local ok, part = Safe.retry(3, function()
 					return AssetService:CreateMeshPartAsync(Content.fromAssetId(id), {
 						CollisionFidelity = Enum.CollisionFidelity.Box,
 						RenderFidelity = Enum.RenderFidelity.Automatic,
