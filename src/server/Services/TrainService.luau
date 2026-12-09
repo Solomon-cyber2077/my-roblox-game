@@ -322,6 +322,13 @@ function TrainService.Init()
 			anchor.Transparency = 1
 			anchor.Parent = built.model
 			local door = makePrompt(anchor, "Footplate", objectText, "Go through", StokingConfig.DoorHold)
+			-- its own keys and always shown, like the bell: on E with OnePerButton a leak's patch at the
+			-- workshop front hid the door, and at the cab the door would hide the firebox's Stoke
+			door.KeyboardKeyCode = Enum.KeyCode.F
+			door.GamepadKeyCode = Enum.KeyCode.ButtonL1
+			door.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+			-- on a phone the door's own chip is tapped (UI/Prompts), so the thumb's button stays on Stoke
+			door:SetAttribute("TapChip", true)
 			door.Triggered:Connect(function(player)
 				local character = player.Character
 				local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -341,7 +348,9 @@ function TrainService.Init()
 			end)
 		end
 		footplateDoor("FootplateDoor", 19.3, "Footplate", 57, 64)
-		footplateDoor("WorkshopDoor", 52.8, "Workshop", 16.5, 0)
+		-- two studs inside the cab: on the bulkhead itself the camera, pressed against it from the fire
+		-- side, never had it on screen
+		footplateDoor("WorkshopDoor", 54.8, "Workshop", 16.5, 0)
 	end
 	TrainService.SetDoors(false)
 	publish(true)
