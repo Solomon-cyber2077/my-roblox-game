@@ -113,6 +113,8 @@ local Vocab = table.freeze({
 		"ticket_book", -- the ticket book screen
 		"ledger", -- the ledger screen
 		"again", -- AGAIN on the run card
+		"fall_rescue", -- a tutorial-run fall put back on solid ground (CrewService)
+		"auto_start", -- a first visit readied by the hall after sitting idle (LobbyService)
 	}),
 	FeatureAction = list({
 		"opened",
