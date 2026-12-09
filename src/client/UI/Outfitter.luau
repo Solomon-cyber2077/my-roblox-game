@@ -90,7 +90,97 @@ function Outfitter.mount(gui: ScreenGui)
 	local read, subscribed = pcall(function(): any
 		return (Players.LocalPlayer :: any).HasRobloxSubscription
 	end)
-	if Cosmetics.PlusPromptShown and not (read and subscribed == true) then
+	if read and subscribed == true and Cosmetics.GiftsShown then
+		-- Plus members can send Robux instead: pick a player and an amount, Roblox's prompt does the rest
+		local panel = Ui.new("Frame", {
+			Name = "GiftPanel",
+			Size = UDim2.fromOffset(300, 300),
+			Position = UDim2.new(1, -16, 0, 0),
+			AnchorPoint = Vector2.new(1, 0),
+			BackgroundColor3 = Theme.Color.leather,
+			BorderSizePixel = 0,
+			Visible = false,
+			ZIndex = 40,
+			Parent = modal.body,
+		})
+		Ui.corner(2).Parent = panel
+		Ui.padding(10, 10, 10, 10).Parent = panel
+		Ui.list(Enum.FillDirection.Vertical, 6).Parent = panel
+		local chosen: Player? = nil
+		local function fill()
+			for _, child in panel:GetChildren() do
+				if child:IsA("GuiObject") then
+					child:Destroy()
+				end
+			end
+			local heading = Ui.text({
+				Text = if chosen then `Send Robux to {chosen.DisplayName}` else "Send Robux to",
+				Font = Theme.Font.display,
+				TextSize = 16,
+				Color = Theme.Color.brassLight,
+				LayoutOrder = 0,
+			})
+			heading.ZIndex = 41
+			heading.Parent = panel
+			local entries: { { label: string, pick: () -> () } } = {}
+			if chosen == nil then
+				for _, other in Players:GetPlayers() do
+					if other ~= Players.LocalPlayer then
+						table.insert(entries, {
+							label = other.DisplayName,
+							pick = function()
+								chosen = other
+								fill()
+							end,
+						})
+					end
+				end
+				if #entries == 0 then
+					local none =
+						Ui.text({ Text = "No one else is in this server.", TextSize = 14, LayoutOrder = 1 })
+					none.ZIndex = 41
+					none.Parent = panel
+				end
+			else
+				for index, amount in Cosmetics.GiftAmounts do
+					table.insert(entries, {
+						label = `{amount} Robux`,
+						pick = function()
+							local target = chosen :: Player
+							panel.Visible = false
+							chosen = nil
+							Net.Fire("GiftRobux", tostring(target.UserId), index)
+						end,
+					})
+				end
+			end
+			for order, entry in entries do
+				if order > 6 then
+					break
+				end
+				local row = Ui.button(entry.label, "Secondary", entry.pick, {
+					Size = UDim2.new(1, 0, 0, 30),
+					TextSize = 14,
+					LayoutOrder = order,
+				})
+				row.ZIndex = 41
+				row.Parent = panel
+			end
+		end
+		local gift = Ui.button("GIFT ROBUX", "Secondary", function()
+			chosen = nil
+			fill()
+			panel.Visible = not panel.Visible
+		end, {
+			Name = "GiftButton",
+			Size = UDim2.fromOffset(150, 34),
+			Position = UDim2.new(1, -360, 0, 9),
+			AnchorPoint = Vector2.new(1, 0),
+			TextSize = 15,
+		})
+		gift.ZIndex = 34
+		gift.Parent = modal.header
+	elseif Cosmetics.PlusPromptShown and not (read and subscribed == true) then
 		local plus = Ui.button("ROBLOX PLUS", "Secondary", function()
 			Net.Fire("PlusPrompt")
 		end, {
