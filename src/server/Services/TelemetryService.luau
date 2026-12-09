@@ -593,6 +593,23 @@ local function endRun(current: Run)
 	end
 end
 
+-- What the train carries away from a stop (Logic/Ledger stores), once the departure is over and late
+-- boarders have unloaded: once per run and stop, never for the Emergency Village.
+local function stopSupply(current: Run)
+	if
+		current.stop == nil
+		or current.cueStop == "village"
+		or not once(`supply|{current.id}|{current.stop}`)
+	then
+		return
+	end
+	local train = Registry.TrainService.Get()
+	local stop = Telemetry.stop(current.stop)
+	local crewSize = Telemetry.crewSize(current.crewSize)
+	crewEvent(current, "stop_supply", round(train.coal, 1), { stop, "coal", crewSize })
+	crewEvent(current, "stop_supply", train.parts, { stop, "parts", crewSize })
+end
+
 local function onPhase(phase: string, previous: string)
 	if phase == "Countdown" then
 		countdownAt = os.clock()
@@ -604,6 +621,9 @@ local function onPhase(phase: string, previous: string)
 	local current = run
 	if current == nil then
 		return
+	end
+	if previous == "Departure" then
+		stopSupply(current)
 	end
 	if phase == "Dwell" then
 		openStop(current)

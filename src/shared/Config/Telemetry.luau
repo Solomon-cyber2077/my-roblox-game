@@ -89,6 +89,7 @@ local Vocab = table.freeze({
 	-- warning and threat sounds a player's own client played at a stop (Controllers/HealthController):
 	-- the departure bell (the T-30 warning or a rung bell), the T-10 whistle, a stalking Hollow's breath
 	Cue = list({ "bell", "whistle", "breath" }),
+	Supply = list({ "coal", "parts" }), -- the train's shared stores (Logic/Ledger)
 	-- optional features a player can use or ignore (feature_use, feature_first, came_back): the
 	-- to-do ranking reads reach, repeat use and next-day return of users against non-users from these
 	Feature = list({
@@ -113,6 +114,7 @@ local Vocab = table.freeze({
 		"ticket_book", -- the ticket book screen
 		"ledger", -- the ledger screen
 		"again", -- AGAIN on the run card
+		"stoking", -- a shovelful on the firebox (Logic/Stoking)
 	}),
 	FeatureAction = list({
 		"opened",
@@ -183,6 +185,8 @@ local Events: { [string]: EventDef } = table.freeze({
 	stop_cues = event("Stop", "Cue", "Device"),
 	-- seconds from a player's last loot at a stop to their last boarding before it left
 	loot_to_board = event("Stop", "Device", "Experience"),
+	-- once per run and stop, as the train pulls away: value is the coal or parts it carries on
+	stop_supply = event("Stop", "Supply", "CrewSize"),
 	-- a player used an optional feature (TelemetryService.Feature, one per player, feature and action
 	-- every FeatureCooldown seconds)
 	feature_use = event("Feature", "FeatureAction", "Device"),

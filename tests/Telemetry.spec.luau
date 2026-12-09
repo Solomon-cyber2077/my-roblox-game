@@ -39,6 +39,7 @@ describe("Telemetry vocabulary", function()
 				"save_failed",
 				"stop_cues",
 				"loot_to_board",
+				"stop_supply",
 			}
 		do
 			expect(Config.Events[name] ~= nil).toBe(true)
