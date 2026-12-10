@@ -14,6 +14,7 @@ local Stations = require(Shared.Config.Stations)
 local LayoutGen = require(Shared.Logic.LayoutGen)
 local Tuning = require(ReplicatedStorage.Shared.Config.Tuning)
 local LootRoll = require(Shared.Logic.LootRoll)
+local PromptSight = require(Shared.Logic.PromptSight)
 local RunRules = require(Shared.Logic.RunRules)
 
 local NetService = require(script.Parent.NetService)
@@ -42,25 +43,11 @@ local function inReach(player: Player, prompt: ProximityPrompt): boolean
 	if (root.Position - parent.Position).Magnitude > prompt.MaxActivationDistance + Loot.PromptReachSlack then
 		return false
 	end
-	-- and nothing solid between their head and the thing (the prompt's own model doesn't count)
-	local body = character :: Model -- set: root was found in it
-	local head = body:FindFirstChild("Head") :: BasePart?
-	local from = if head then head.Position else root.Position + Vector3.new(0, 1.5, 0)
-	-- the whole container or pickup: the model it is the PrimaryPart of, else its nearest model
-	local own: Instance = parent:FindFirstAncestorOfClass("Model") or parent
-	local up = parent.Parent
-	while up and up ~= workspace do
-		if up:IsA("Model") and up.PrimaryPart == parent then
-			own = up
-			break
-		end
-		up = up.Parent
-	end
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { body, own }
-	params.RespectCanCollide = true
-	return workspace:Raycast(from, parent.Position - from, params) == nil
+	-- and nothing solid between their head and the thing: the same rule the client shows the prompt by
+	-- (Logic/PromptSight), so a search the player saw finish is never turned down here. Other players
+	-- in the way no longer void it (they did: only the searcher's own body was skipped).
+	local from = PromptSight.eye(character :: Model)
+	return from ~= nil and PromptSight.clear(from, prompt)
 end
 
 local function canInteractAnywhere(player: Player): boolean
@@ -90,8 +77,11 @@ local function makePrompt(
 	prompt.ObjectText = objectText
 	prompt.HoldDuration = hold
 	prompt.MaxActivationDistance = 8
-	-- no searching or picking up through a wall (owner, 11-10: found as an exploit)
-	prompt.RequiresLineOfSight = true
+	-- no searching or picking up through a wall (owner, 11-10: found as an exploit): checked from the
+	-- head by Logic/PromptSight on both sides (client: UI/PromptSightGate), not the engine's camera test
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("Reach", prompt.MaxActivationDistance)
+	prompt:AddTag(PromptSight.TAG)
 	prompt.Style = Enum.ProximityPromptStyle.Custom
 	prompt:SetAttribute("Action", kind)
 	prompt.Parent = parent
@@ -118,6 +108,7 @@ local function spawnPickup(itemId: string, position: Vector3, floorY: number?): 
 	local piece = StationBuilder.pickup(itemId, built.model, base, ground)
 	local body = piece.PrimaryPart :: BasePart
 	local prompt = makePrompt(body, "Pickup", Items[itemId].name, "Pick up", PICKUP_HOLD, slab.id)
+	prompt:SetAttribute("Item", itemId)
 	prompt.Triggered:Connect(function(player)
 		if not canInteract(player, prompt) or piece.Parent == nil then
 			return
@@ -214,6 +205,7 @@ function LootService.Activate(built: StationBuilder.Built, plan: LayoutGen.Plan)
 		local body = handle.model.PrimaryPart :: BasePart
 		local itemId = handle.item
 		local prompt = makePrompt(body, "Pickup", Items[itemId].name, "Pick up", PICKUP_HOLD, handle.slab)
+		prompt:SetAttribute("Item", itemId)
 		prompt.Triggered:Connect(function(player)
 			if not canInteract(player, prompt) or handle.model.Parent == nil then
 				return

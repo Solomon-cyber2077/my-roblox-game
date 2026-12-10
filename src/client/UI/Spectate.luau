@@ -70,7 +70,13 @@ local function refreshTarget()
 	Registry.CameraController.SetSpectateTarget(target)
 end
 
+-- NEXT TRAIN gives up this run's place, so it waits a few seconds first and a second press calls it
+-- off (owner's run, 12-09: "it doesn't let you cancel once you click")
+local LEAVE_WAIT = 5
+local leaving = 0 -- bumps on every press and reset, so an old countdown stops
+
 local function resetNextTrain()
+	leaving += 1
 	nextTrain.Text = "NEXT TRAIN"
 	nextTrain:SetAttribute("Disabled", false)
 end
@@ -83,6 +89,41 @@ function Spectate.nextTrainFailed()
 		if nextTrainRetryAt == retryAt then
 			resetNextTrain()
 		end
+	end)
+end
+
+local function pressNextTrain()
+	if nextTrain.Text ~= "NEXT TRAIN" then
+		if nextTrain:GetAttribute("Disabled") ~= true then
+			resetNextTrain() -- pressed again during the countdown: stay and keep watching
+		end
+		return
+	end
+	if os.clock() < nextTrainRetryAt then
+		return
+	end
+	leaving += 1
+	local mine = leaving
+	task.spawn(function()
+		for left = LEAVE_WAIT, 1, -1 do
+			if leaving ~= mine then
+				return
+			end
+			nextTrain.Text = `LEAVING {left} · CANCEL`
+			task.wait(1)
+		end
+		if leaving ~= mine then
+			return
+		end
+		nextTrainRetryAt = os.clock() + nextTrainCooldown
+		nextTrain.Text = "BOARDING..."
+		nextTrain:SetAttribute("Disabled", true)
+		Net.Fire("NextTrain")
+		task.delay(16, function()
+			if leaving == mine then
+				resetNextTrain()
+			end
+		end)
 	end)
 end
 
@@ -172,16 +213,7 @@ function Spectate.mount(gui: ScreenGui)
 		arrow.Parent = bar
 		table.insert(arrows, arrow)
 	end
-	nextTrain = Ui.button("NEXT TRAIN", "Primary", function()
-		local pressedAt = os.clock()
-		if pressedAt < nextTrainRetryAt then
-			return
-		end
-		nextTrainRetryAt = pressedAt + nextTrainCooldown
-		nextTrain.Text = "BOARDING..."
-		nextTrain:SetAttribute("Disabled", true)
-		Net.Fire("NextTrain")
-	end, {
+	nextTrain = Ui.button("NEXT TRAIN", "Primary", pressNextTrain, {
 		Name = "NextTrain",
 		Size = UDim2.fromOffset(200, 44),
 		Position = UDim2.new(0.5, 0, 0, -10),

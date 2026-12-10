@@ -181,6 +181,25 @@ describe("RunLog", function()
 			"1 PART · 1 DOWN"
 		)
 		expect(RunLog.haulText(RunLog.entry(ballot()))).toBe("")
+		-- the relics themselves, when the counters carry them: only those since the last stop
+		local named = RunLog.haul(
+			{ coal = 0, parts = 0, relics = 1, downs = 0, relicIds = { "PocketWatch" } },
+			{
+				coal = 0,
+				parts = 0,
+				relics = 3,
+				downs = 0,
+				relicIds = { "PocketWatch", "SignalLamp", "TicketPunch" },
+			}
+		)
+		expect(named.relicIds).toEqual({ "SignalLamp", "TicketPunch" })
+		expect(RunLog.haul(start, finish).relicIds).toBe(nil)
+		-- and the valuables the same way
+		local worth = RunLog.haul(
+			{ coal = 0, parts = 0, relics = 0, downs = 0, valuableIds = { "Sovereign" } },
+			{ coal = 0, parts = 0, relics = 0, downs = 0, valuableIds = { "Sovereign", "SilverWatch" } }
+		)
+		expect(worth.valuableIds).toEqual({ "SilverWatch" })
 		local log = RunLog.append(RunLog.append(nil, e), quiet)
 		expect(wireSafe(log)).toBe(true)
 		local t = RunLog.totals(log)

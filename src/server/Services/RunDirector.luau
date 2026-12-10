@@ -165,6 +165,8 @@ local function counters(): Types.StopHaul
 		parts = if stats then stats.partsDelivered else 0,
 		relics = if stats then stats.relics else 0,
 		downs = Registry.CrewService.Downs(),
+		relicIds = if stats and stats.relicIds then table.clone(stats.relicIds) else nil,
+		valuableIds = if stats and stats.valuableIds then table.clone(stats.valuableIds) else nil,
 	}
 end
 

@@ -147,6 +147,7 @@ type Hollow = {
 	stunnedUntil: number,
 	reelUntil: number,
 	wanderUntil: number,
+	prowlGoal: Vector3?, -- the patrol leg it is walking, followed every think (prowl)
 	home: Vector3, -- where it spawned: a Surge's patrol widens out from here
 	lastPosition: Vector3,
 	stuckSince: number,
@@ -1361,20 +1362,38 @@ local function surgePatrolPoint(hollow: Hollow, clock: number): Vector3?
 	return StationService.ToWorld(x, 3 + StationService.Ground(x, z), z)
 end
 
+-- A patrol leg is walked to its end: the leg's path is followed on every think. It was set once per
+-- leg, while the path was still being worked out, so the Hollow walked straight at the point (into a
+-- wall) or only to the path's first bend and stood there till the next leg: the Stalker "being idle"
+-- (owner's runs, 12-08 and 12-09).
 local function prowl(hollow: Hollow, clock: number)
 	if clock >= hollow.wanderUntil then
 		local surge = clock < alertUntil
 		local point = if surge then surgePatrolPoint(hollow, clock) else wanderPoint()
 		local hold = rng:NextNumber(3, 6)
 		if point then
-			moveToward(hollow, spaced(hollow, point), false)
-			if surge then
-				-- walk the whole leg before turning, so the patrol actually widens
-				local speed = math.max(1, hollow.humanoid.WalkSpeed)
-				hold = math.clamp((point - hollow.root.Position).Magnitude / speed, 3, 14)
-			end
+			hollow.prowlGoal = spaced(hollow, point)
+			hollow.path = nil -- a fresh path to the new leg, not the old chase's
+			hollow.pathAt = 0
+			-- walk the whole leg before turning (a surge's patrol widens; a wander doesn't stop short)
+			local speed = math.max(1, hollow.humanoid.WalkSpeed)
+			hold = math.clamp((point - hollow.root.Position).Magnitude / speed, 3, if surge then 14 else 12)
+		else
+			hollow.prowlGoal = nil
+			hold = 1 -- no point found: try again soon rather than stand
 		end
 		hollow.wanderUntil = clock + hold
+	end
+	local goal = hollow.prowlGoal
+	if goal then
+		local position = hollow.root.Position
+		if Vector3.new(goal.X - position.X, 0, goal.Z - position.Z).Magnitude < 3 then
+			hollow.prowlGoal = nil
+			-- arrived: a short look round, then the next leg
+			hollow.wanderUntil = math.min(hollow.wanderUntil, clock + rng:NextNumber(0.8, 2))
+		else
+			moveToward(hollow, goal, false)
+		end
 	end
 end
 
@@ -2144,8 +2163,11 @@ local function think(hollow: Hollow)
 		prowl(hollow, clock)
 	end
 
-	-- stuck on a corner (or wedged against another Hollow): sidestep
-	if (position - hollow.lastPosition).Magnitude < 0.4 and hollow.state == "Hunt" then
+	-- stuck on a corner (or wedged against another Hollow): sidestep, hunting or walking a patrol leg
+	if
+		(position - hollow.lastPosition).Magnitude < 0.4
+		and (hollow.state == "Hunt" or (hollow.state == "Prowl" and hollow.prowlGoal ~= nil))
+	then
 		if clock - hollow.stuckSince > 1.2 then
 			local side = hollow.root.CFrame.RightVector * (if rng:NextNumber() > 0.5 then 8 else -8)
 			hollow.humanoid:MoveTo(position + side)
@@ -2278,6 +2300,7 @@ local function add(at: CFrame, kind: string, state: string, emerge: string?): Ho
 		stunnedUntil = 0,
 		reelUntil = 0,
 		wanderUntil = 0,
+		prowlGoal = nil,
 		home = at.Position,
 		lastPosition = at.Position,
 		stuckSince = os.clock(),
@@ -2642,7 +2665,7 @@ function HollowService.Start()
 	StationService.Cleared:Connect(HollowService.Clear)
 	-- One press for skill check `id`, made at server time `pressedAt` on the victim's screen:
 	-- judged at that instant, trusted within the ping tolerance of its arrival (judgePress).
-	NetService.Handle("SkillCheck", function(player, id: number, pressedAt: number)
+	NetService.Handle("SkillCheck", function(player, id: number, pressedAt: number, frame: number?)
 		local hollow = holderOf(player)
 		if hollow == nil or params == nil then
 			return
@@ -2663,7 +2686,13 @@ function HollowService.Start()
 		end)
 		judgeCheck(
 			hollow,
-			SkillCheck.judgePress(hold.check :: SkillCheck.Check, pressedAt, now, SkillCheck.tolerance(ping))
+			SkillCheck.judgePress(
+				hold.check :: SkillCheck.Check,
+				pressedAt,
+				now,
+				SkillCheck.tolerance(ping),
+				frame
+			)
 		)
 	end)
 	-- A rescuer's press for one beat, made at server time `pressedAt` on their screen (Logic/Rescue).

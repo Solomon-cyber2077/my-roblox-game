@@ -21,6 +21,7 @@ export type Receipt = {
 	parts: number,
 	relicBrass: number,
 	relics: number,
+	relicIds: { string }, -- the relics themselves, in the order they went in
 }
 
 export type Derived = {
@@ -98,7 +99,8 @@ function Ledger.refitLegCost(cost: number, burned: number, levels: number): numb
 end
 
 function Ledger.deposit(train: Train, cargo: { string }): (Train, Receipt)
-	local receipt: Receipt = { coal = 0, coalWasted = 0, parts = 0, relicBrass = 0, relics = 0 }
+	local receipt: Receipt =
+		{ coal = 0, coalWasted = 0, parts = 0, relicBrass = 0, relics = 0, relicIds = {} }
 	local nextTrain = copy(train)
 	for _, id in cargo do
 		local def = Items[id]
@@ -118,6 +120,7 @@ function Ledger.deposit(train: Train, cargo: { string }): (Train, Receipt)
 			if def.brass then
 				receipt.relicBrass += def.brass
 				receipt.relics += 1
+				table.insert(receipt.relicIds, id)
 			end
 		end
 	end

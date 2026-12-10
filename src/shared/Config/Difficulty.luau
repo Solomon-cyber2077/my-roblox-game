@@ -189,6 +189,11 @@ return table.freeze({
 		-- based reach swung with every phone Wi-Fi spike, so the same perfect tap landed Good one time and
 		-- Miss the next (owner's phone run, 12-04: "skill check fluctuates in accuracy")
 		PressReach = 0.45,
+		-- a slow frame (under 30 fps) hides where the marker was between two drawn frames: a press made while
+		-- one picture stayed up is judged over that frame's span, up to this (owner's runs, 12-08 and 12-09:
+		-- frame drops made the skill check miss). A smooth frame gets nothing extra.
+		FrameSpanFrom = 1 / 30,
+		FrameSpanMax = 0.15,
 		MinPressGap = 0.12, -- presses closer together than this are ignored
 		FinishByStop = table.freeze({ 12, 11.5, 11, 10.5, 10, 9.5, 9 }), -- the grab clock by stop
 		FinishMargin = 1, -- the clock always exceeds the time the minimum checks need by this

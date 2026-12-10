@@ -95,7 +95,8 @@ local Remotes: { [string]: RemoteDef } = {
 	NextTrain = { direction = "ToServer", args = {}, rate = 1, burst = 1 },
 	-- one press for a skill check while a Hollow holds you, with the server time the client saw
 	-- when the key went down; the server judges (within a latency tolerance) and rate-limits it
-	SkillCheck = { direction = "ToServer", args = { "check", "time" }, rate = 10, burst = 10 },
+	-- the third: the press's frame length on the client (Logic/SkillCheck.frameSpan)
+	SkillCheck = { direction = "ToServer", args = { "check", "time", "reading" }, rate = 10, burst = 10 },
 	-- the crew chest in the stores car: stow a backpack slot's consumable, or take one by item id
 	ChestStow = { direction = "ToServer", args = { "slot" }, rate = 6, burst = 6 },
 	ChestTake = { direction = "ToServer", args = { "id" }, rate = 6, burst = 6 },

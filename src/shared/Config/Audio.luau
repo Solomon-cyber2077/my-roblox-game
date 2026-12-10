@@ -976,6 +976,10 @@ local Cues: { [string]: Cue } = {
 		mix = "Feedback",
 		gap = 0.25,
 	},
+	-- laying a hand on something out at a stop (UI/Prompts): a search, a pickup, a patch or a tap on its tag
+	-- starts with a gloved grab, not the menus' typewriter key (owner, 12-09). Pro Sound Effects (Roblox's
+	-- library): "Scrapbook, Leather Bound, Grabs and Handling", its first grab. Owner passed it (12-09: "passes")
+	FieldTouch = { id = 9118834343, volume = 2.5, maxSeconds = 0.3, mix = "Feedback", gap = 0.15 },
 	-- a window opening and closing (UI/Modal): card handled ("Paper Movement Cu Handling 14")
 	ModalOpen = {
 		id = 9125722939,

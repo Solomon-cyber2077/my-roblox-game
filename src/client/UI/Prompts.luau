@@ -14,6 +14,7 @@ local TweenService = game:GetService("TweenService")
 local Registry = require(script.Parent.Parent.Registry)
 local Theme = require(script.Parent.Theme)
 local Session = require(script.Parent.Parent.Session)
+local PromptSightGate = require(script.Parent.PromptSightGate)
 local TouchButtons = require(script.Parent.TouchButtons)
 local Ui = require(script.Parent.Ui)
 
@@ -102,7 +103,24 @@ end
 -- choose between what you actually want when there's a bunch of items around you"): a small tag
 -- over each item, the key and the item's name only, shown at once with no grow-in, sitting low so
 -- the tags of items lying together don't stack.
-local SMALL: { [string]: boolean } = { Pickup = true, Haul = true }
+-- prompts of the Depot Hall's menus (they open a window, so they keep the menu click); every other is afield
+local LOBBY: { [string]: boolean } = { Workshop = true, Outfitter = true, Ledger = true, Chest = true }
+local function afield(prompt: ProximityPrompt): boolean
+	local kind = prompt:GetAttribute("Action")
+	return not (type(kind) == "string" and LOBBY[kind])
+end
+
+-- an afield tag doesn't sound the menus' typewriter key (AudioController keys every button): the
+-- FieldTouch grab plays when the prompt is pressed, by key, click or tap alike
+local function quiet(chip: GuiButton, prompt: ProximityPrompt)
+	if afield(prompt) then
+		chip:SetAttribute("Keyed", true)
+	end
+end
+
+local SMALL: { [string]: boolean } = { Pickup = true, Haul = true, Stoke = true }
+-- coal and scrap lying on the ground get a tag 15% larger (owner, 12-09): the ones picked up most, on the run
+local LARGER: { [string]: boolean } = { CoalLump = true, CoalSack = true, Scrap = true }
 
 local function buildSmall(
 	gui: Instance,
@@ -110,11 +128,14 @@ local function buildSmall(
 	inputType: Enum.ProximityPromptInputType
 ): BillboardGui
 	local touch = inputType == Enum.ProximityPromptInputType.Touch
-	local label = if prompt:GetAttribute("Action") == "Pickup" then prompt.ObjectText else prompt.ActionText
+	local pickup = prompt:GetAttribute("Action") == "Pickup"
+	local label = if pickup then prompt.ObjectText else prompt.ActionText
+	local item = prompt:GetAttribute("Item")
+	local k = if pickup and type(item) == "string" and LARGER[item] then 1.15 else 1
 	local billboard = Ui.new("BillboardGui", {
 		Name = "Prompt",
 		AlwaysOnTop = true,
-		Size = UDim2.fromOffset(if touch then 150 else 170, if touch then 44 else 36),
+		Size = UDim2.fromOffset((if touch then 150 else 170) * k, (if touch then 44 else 36) * k),
 		StudsOffset = Vector3.new(0, 1.4, 0),
 		LightInfluence = 0,
 		ResetOnSpawn = false,
@@ -132,6 +153,7 @@ local function buildSmall(
 		Interactable = tappable(prompt, inputType),
 		Parent = billboard,
 	})
+	quiet(chip, prompt)
 	Ui.corner(3).Parent = chip
 	Ui.new("ImageLabel", {
 		Name = "Plate",
@@ -144,15 +166,15 @@ local function buildSmall(
 		ZIndex = 0,
 		Parent = chip,
 	})
-	local cap = if touch then 34 else 26
+	local cap = (if touch then 34 else 26) * k
 	local key = Ui.new("TextLabel", {
 		Size = UDim2.fromOffset(cap, cap),
-		Position = UDim2.new(0, 5, 0.5, 0),
+		Position = UDim2.new(0, 5 * k, 0.5, 0),
 		AnchorPoint = Vector2.new(0, 0.5),
 		BackgroundColor3 = Theme.Color.brass,
 		Text = if touch then "TAP" else glyph(prompt, inputType),
 		FontFace = Theme.Font.display,
-		TextSize = if touch then 12 else 16,
+		TextSize = math.round((if touch then 12 else 16) * k),
 		TextColor3 = Theme.Color.ink,
 		Parent = chip,
 	})
@@ -161,10 +183,10 @@ local function buildSmall(
 	local name = Ui.text({
 		Text = label,
 		Font = Theme.Font.display,
-		TextSize = 15,
+		TextSize = math.round(15 * k),
 		Color = Theme.Color.brassLight,
-		Position = UDim2.fromOffset(cap + 12, 0),
-		Size = UDim2.new(1, -(cap + 16), 1, 0),
+		Position = UDim2.fromOffset(cap + 12 * k, 0),
+		Size = UDim2.new(1, -(cap + 16 * k), 1, 0),
 	})
 	name.TextYAlignment = Enum.TextYAlignment.Center
 	name.TextTruncate = Enum.TextTruncate.AtEnd
@@ -204,6 +226,7 @@ local function build(
 		Interactable = tappable(prompt, inputType),
 		Parent = billboard,
 	})
+	quiet(chip, prompt)
 	Ui.corner(3).Parent = chip
 	if gui:GetAttribute("Compact") == true then
 		-- a phone: the prompt is drawn smaller, centred where it was
@@ -370,8 +393,18 @@ local used: { [ProximityPrompt]: boolean } = setmetatable({}, { __mode = "k" }) 
 
 function Prompts.mount(gui: ScreenGui)
 	local container = gui.Parent :: Instance
+	PromptSightGate.start()
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		used[prompt] = true
+		-- a one-press prompt: the grab on the press (a held one had it when the hold began)
+		if prompt.HoldDuration <= 0 and afield(prompt) and Registry.AudioController then
+			Registry.AudioController.Play("FieldTouch")
+		end
+	end)
+	ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt)
+		if prompt.HoldDuration > 0 and afield(prompt) and Registry.AudioController then
+			Registry.AudioController.Play("FieldTouch")
+		end
 	end)
 	ProximityPromptService.PromptShown:Connect(
 		function(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInputType)

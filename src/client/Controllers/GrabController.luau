@@ -154,8 +154,10 @@ local function press()
 	if UserInputService:GetLastInputType() == Enum.UserInputType.Touch then
 		at -= Difficulty.SkillCheck.TouchLead
 	end
-	Net.Fire("SkillCheck", current.id, at)
-	Struggle.result(SkillCheck.judge(current, at, 0))
+	-- a slow frame: the marker skipped from one picture to the next, so the press counts over that span
+	local span = SkillCheck.frameSpan(FrameTime.last())
+	Net.Fire("SkillCheck", current.id, at, FrameTime.last())
+	Struggle.result(SkillCheck.judge(current, at + span, span))
 	struggle = math.min(struggle + 0.3, 1)
 	Struggle.punch()
 	Registry.CameraController.Shake(0.12)
