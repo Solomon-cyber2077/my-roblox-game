@@ -207,7 +207,8 @@ local Cues: { [string]: Cue } = {
 	TrainRun = { id = 9120247081, volume = 1.74, loop = true, mix = "Ambience" },
 	Wind = { id = 9113286969, volume = 7.95, loop = true, mix = "Outdoor" },
 	StationEerie = { id = 9125440141, volume = 10, loop = true, mix = "Outdoor" },
-	DepotHall = { id = 9114872503, volume = 3.29, loop = true, mix = "Ambience" },
+	-- the hall's bed: our own dark industrial room loop (owner passed 12-10), replaces the stock ambience
+	DepotHall = { id = 98791894764749, volume = 1.41, loop = true, mix = "Ambience" },
 	-- people waiting in the hall, under the hall's own bed and the piano (owner 11-07, life pass): a large,
 	-- reverberant crowd with footsteps and a far door (Pro Sound Effects, asset 9112823809)
 	HallMurmur = { id = 9112823809, volume = 0.55, loop = true, mix = "Ambience" },

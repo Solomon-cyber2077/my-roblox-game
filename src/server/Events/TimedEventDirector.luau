@@ -57,11 +57,15 @@ local Handlers: { [string]: (def: TimedEvents.Def) -> () -> () } = {
 		end
 	end,
 	Breakdown = function(def)
-		for _ = 1, def.breaks or 2 do
-			Registry.TrainService.OpenBreach()
+		Registry.TrainService.StrainBegin(def.relief :: any)
+		return function()
+			-- not bled in time: the leaks burst once moving and stay for the crew to patch
+			if not Registry.TrainService.StrainEnd() then
+				for _ = 1, def.breaks or 2 do
+					Registry.TrainService.OpenBreach()
+				end
+			end
 		end
-		-- the leaks stay for the crew to patch: nothing to undo
-		return function() end
 	end,
 }
 

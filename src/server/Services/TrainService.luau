@@ -18,6 +18,7 @@ local CrewChest = require(Shared.Logic.CrewChest)
 local Leaks = require(Shared.Logic.Leaks)
 local Ledger = require(Shared.Logic.Ledger)
 local RunRules = require(Shared.Logic.RunRules)
+local SkillCheck = require(Shared.Logic.SkillCheck)
 local Signal = require(Shared.Util.Signal)
 local Types = require(Shared.Types)
 
@@ -49,6 +50,8 @@ type Leg = {
 }
 local leg: Leg? = nil
 local breachSeq = 0
+local lastBreachCar: string? = nil -- the car the last breach opened in (openBreach)
+local strainPress: (Player, number, number) -> () -- boiler strain presses (defined with StrainBegin)
 local breachPrompts: { [string]: { prompt: ProximityPrompt, anchor: BasePart } } = {}
 local pendingBursts = 0 -- leaks asked for while standing (a timed Breakdown): they burst once moving
 local LEAK_TAG = "Leak" -- every open leak's anchor carries it: the HUD and markers count these
@@ -133,9 +136,18 @@ local function patchBreach(player: Player, id: string)
 end
 
 local function openBreach()
+	-- never the car of the last breach, nor a car already leaking: one car breached twice in a row,
+	-- the second right as the first was patched (owner, 12-10: "This should NEVER happen")
+	local leaking: { [string]: boolean } = {}
+	for _, anchor in built.breachAnchors do
+		if anchor:GetAttribute("Breach") == true then
+			leaking[LeakAlert.car(anchor:GetAttribute("BreachAnchor") :: string)] = true
+		end
+	end
 	local free: { BasePart } = {}
 	for _, anchor in built.breachAnchors do
-		if anchor:GetAttribute("Breach") ~= true then
+		local car = LeakAlert.car(anchor:GetAttribute("BreachAnchor") :: string)
+		if anchor:GetAttribute("Breach") ~= true and car ~= lastBreachCar and not leaking[car] then
 			table.insert(free, anchor)
 		end
 	end
@@ -143,6 +155,7 @@ local function openBreach()
 		return
 	end
 	local anchor = free[rng:NextInteger(1, #free)]
+	lastBreachCar = LeakAlert.car(anchor:GetAttribute("BreachAnchor") :: string)
 	breachSeq += 1
 	local id = `B{breachSeq}`
 	local name = anchor:GetAttribute("BreachAnchor") :: string
@@ -300,6 +313,9 @@ function TrainService.Start()
 	NetService.Handle("BuyUpgrade", function(player, upgradeId: string)
 		TrainService.BuyUpgrade(player, upgradeId)
 	end, isAboard)
+	NetService.Handle("BoilerPress", function(player, id: number, pressedAt: number)
+		strainPress(player, id, pressedAt)
+	end, isAboard)
 	NetService.Handle("ChestStow", function(player, slot: number)
 		TrainService.ChestStow(player, slot)
 	end, isAboard)
@@ -443,6 +459,165 @@ function TrainService.OpenBreach(): boolean
 	return Ledger.breachCount(train) > before
 end
 
+--[[
+	Boiler strain (Config/TimedEvents Breakdown): during a stop the boiler in the Last Light builds
+	pressure. One crew member at a time bleeds it at the firebox with a ring check (UI/BoilerGauge):
+	a needle sweeps once round a dial, press while it is over the zone. Relief.Hits hits ease it;
+	a miss costs one back. Not eased by the event's end: Breaks steam leaks burst once moving.
+	The server picks each check and judges each press (Logic/SkillCheck.pressTime/tolerance).
+]]
+type Strain = {
+	need: number,
+	done: number,
+	relief: { [string]: number },
+	prompt: ProximityPrompt?,
+	player: Player?,
+	check: { id: number, startsAt: number, sweep: number, zoneStart: number, zoneWidth: number }?,
+	eased: boolean,
+}
+local strain: Strain? = nil
+local strainSeq = 0
+
+local function strainCheck(s: Strain, delay: number)
+	local player = s.player
+	if player == nil or s.eased or strain ~= s then
+		return
+	end
+	strainSeq += 1
+	local r = s.relief
+	local check = {
+		id = strainSeq,
+		startsAt = Workspace:GetServerTimeNow() + delay,
+		sweep = r.Sweep,
+		zoneStart = rng:NextNumber(r.ZoneFrom, r.ZoneTo),
+		zoneWidth = r.Zone,
+	}
+	s.check = check
+	NetService.Fire("Fx", player, "BoilerCheck", { check = check, done = s.done, need = s.need })
+	-- no press within one turn of the dial counts as a miss
+	task.delay(delay + check.sweep + 0.4, function()
+		if strain == s and s.check == check and not s.eased then
+			-- the one at the valve left, died, was grabbed or walked off: it is free for anyone again
+			local fireHole = built.model:FindFirstChild("Firebox", true) :: BasePart?
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local gone = player.Parent == nil
+				or not Registry.CrewService.IsAlive(player)
+				or Registry.HollowService.IsHeld(player)
+				or root == nil
+				or (fireHole ~= nil and (root.Position - fireHole.Position).Magnitude > r.Reach + 4)
+			if gone then
+				s.player, s.check = nil, nil
+				if s.prompt then
+					s.prompt.Enabled = true
+				end
+				if player.Parent then
+					NetService.Fire(
+						"Fx",
+						player,
+						"BoilerResult",
+						{ result = "Left", done = s.done, need = s.need }
+					)
+				end
+				return
+			end
+			s.done = math.max(s.done - 1, 0)
+			NetService.Fire("Fx", player, "BoilerResult", { result = "Miss", done = s.done, need = s.need })
+			strainCheck(s, r.AfterMiss)
+		end
+	end)
+end
+
+function TrainService.StrainBegin(relief: { [string]: number })
+	TrainService.StrainEnd()
+	local s: Strain = { need = relief.Hits, done = 0, relief = relief, eased = false }
+	strain = s
+	built.model:SetAttribute("BoilerStrain", true)
+	local fireHole = built.model:FindFirstChild("Firebox", true)
+	if fireHole and fireHole:IsA("BasePart") then
+		local prompt = makePrompt(fireHole, "Strain", "Boiler", "Bleed pressure", 0)
+		prompt.MaxActivationDistance = relief.Reach
+		prompt.Triggered:Connect(function(player)
+			local current = s.player
+			local busy = current ~= nil
+				and current.Parent ~= nil
+				and Registry.CrewService.IsAlive(current)
+				and not Registry.HollowService.IsHeld(current)
+			if strain ~= s or s.eased or (busy and current ~= player) or not isAboard(player) then
+				return
+			end
+			s.player = player
+			prompt.Enabled = false -- one at the valve at a time
+			strainCheck(s, 0.5)
+		end)
+		s.prompt = prompt
+	end
+end
+
+strainPress = function(player: Player, id: number, pressedAt: number)
+	local s = strain
+	local check = s and s.check
+	if s == nil or check == nil or s.player ~= player or check.id ~= id or s.eased then
+		return
+	end
+	local fireHole = built.model:FindFirstChild("Firebox", true) :: BasePart?
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if fireHole and root and (root.Position - fireHole.Position).Magnitude > s.relief.Reach + 4 then
+		-- walked off the valve: it is free for anyone again
+		s.player, s.check = nil, nil
+		if s.prompt then
+			s.prompt.Enabled = true
+		end
+		NetService.Fire("Fx", player, "BoilerResult", { result = "Left", done = s.done, need = s.need })
+		return
+	end
+	local now = Workspace:GetServerTimeNow()
+	local at = SkillCheck.pressTime(pressedAt, now, SkillCheck.tolerance(player:GetNetworkPing())) or now
+	local angle = (at - check.startsAt) / check.sweep * 360
+	local hit = angle >= check.zoneStart and angle <= check.zoneStart + check.zoneWidth
+	s.check = nil
+	if hit then
+		s.done += 1
+	else
+		s.done = math.max(s.done - 1, 0)
+	end
+	if s.done >= s.need then
+		s.eased = true
+		built.model:SetAttribute("BoilerStrain", nil)
+		if s.prompt then
+			s.prompt:Destroy()
+			s.prompt = nil
+		end
+		NetService.Fire("Fx", player, "BoilerResult", { result = "Eased", done = s.done, need = s.need })
+		notifyAll("Info", `{player.DisplayName} bled the boiler. Pressure holding.`)
+		Registry.TelemetryService.Act(player, "fixed", "boiler strain")
+		return
+	end
+	NetService.Fire(
+		"Fx",
+		player,
+		"BoilerResult",
+		{ result = if hit then "Good" else "Miss", done = s.done, need = s.need }
+	)
+	strainCheck(s, if hit then s.relief.AfterHit else s.relief.AfterMiss)
+end
+
+-- Ends the strain; true if the crew eased it in time.
+function TrainService.StrainEnd(): boolean
+	local s = strain
+	strain = nil
+	if s == nil then
+		return true
+	end
+	if s.prompt then
+		s.prompt:Destroy()
+	end
+	if s.player and not s.eased then
+		NetService.Fire("Fx", s.player, "BoilerResult", { result = "Over", done = s.done, need = s.need })
+	end
+	built.model:SetAttribute("BoilerStrain", nil)
+	return s.eased
+end
+
 -- A trip of `km` and `seconds` toward a stop of difficulty `d` whose Long Line level is `stop`
 -- (Logic/Routes.level; stop 1 is level 1 on both lines): plans its leaks (none on a first run's
 -- first cruise: `tutorialTier`).
@@ -525,6 +700,10 @@ function TrainService.BuyUpgrade(player: Player, upgradeId: string)
 	end
 	local level = Ledger.level(train, upgradeId)
 	publish(true)
+	if upgradeId == "PorterSatchels" then
+		-- the extra slot is live for every crew member the moment it is fitted
+		Registry.InventoryService.RefreshCapacity()
+	end
 	local def = UpgradesConfig.List[upgradeId]
 	notifyAll(
 		"Upgrade",

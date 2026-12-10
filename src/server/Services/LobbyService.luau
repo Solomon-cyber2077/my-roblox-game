@@ -231,7 +231,8 @@ function LobbyService.Init()
 		spot.CFrame = b.booth.CFrame * CFrame.new(0, 1.2, -0.4)
 		spot.Parent = b.board.Parent
 		local offered = Supplies.Items[Supplies.Offered]
-		prompt(spot, "Supplies", "Supplies", `Pack {offered.name} ({offered.brass} Brass) / Unpack`)
+		-- short action text; each player's own client swaps it to "Unpack" once they have packed (UI/Lobby)
+		prompt(spot, "Supplies", `Supplies · {offered.brass} Brass`, `Pack {offered.name}`)
 		local packPrompt = spot:FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt
 		packPrompt.Triggered:Connect(function(player)
 			Registry.ShopService.ToggleSupply(player)

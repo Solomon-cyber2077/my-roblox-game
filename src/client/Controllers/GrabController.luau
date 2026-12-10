@@ -457,6 +457,16 @@ local function unlock()
 					end)
 				end
 				holder = nil
+				-- every escape faces the view toward the train: freed players were left looking away
+				-- from it (owner, 12-10). The camera sits behind you on the far side from the train.
+				local train = Workspace:FindFirstChild("Train")
+				if train and train:IsA("Model") then
+					local toTrain = (train:GetPivot().Position - root.Position) * Vector3.new(1, 0, 1)
+					if toTrain.Magnitude > 0.1 then
+						eye = root.Position - toTrain.Unit * 9 + Vector3.yAxis * 3.5
+						look = root.Position + Vector3.yAxis * 1.5 + toTrain.Unit * 6
+					end
+				end
 				camera.CFrame = CFrame.lookAt(eye, look)
 				camera.Focus = CFrame.new(look)
 			end
