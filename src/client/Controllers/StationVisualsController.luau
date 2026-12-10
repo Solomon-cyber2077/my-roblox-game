@@ -180,32 +180,43 @@ local function addLamp(d: Instance): Lamp?
 	return lamp
 end
 
-local function findLamps(model: Model)
+-- Descendants handled per frame when a stop arrives: a stop is ~30,000 instances, and walking them all
+-- in one frame was a hitch on phones as each stop opened.
+local SCAN_SLICE = 3000
+
+local function hookSlab(descendant: Instance)
+	if descendant:IsA("BasePart") and descendant.Name == "Top" and descendant:GetAttribute("SlabId") then
+		descendant:GetAttributeChangedSignal("CollapseAt"):Connect(function()
+			startTelegraph(descendant)
+		end)
+		descendant:GetAttributeChangedSignal("Collapsed"):Connect(function()
+			local entry = telegraphs[descendant]
+			if entry and Registry.AudioController then
+				Registry.AudioController.Play("Collapse", descendant.Position)
+			end
+			clearTelegraph(descendant)
+		end)
+	elseif descendant:IsA("Model") and descendant:GetAttribute("ContainerKind") then
+		local container = descendant
+		container:GetAttributeChangedSignal("Searched"):Connect(function()
+			for _, part in container:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.Color = part.Color:Lerp(Color3.new(0, 0, 0), 0.45)
+				end
+			end
+		end)
+	end
+end
+
+-- One pass over the stop, a slice a frame: lights, lamps, slabs and containers.
+local function scanStation(model: Model)
 	table.clear(stationLights)
 	table.clear(counted)
 	table.clear(dimmed)
-	for _, d in model:GetDescendants() do
-		addLight(d)
-	end
 	table.clear(lamps)
 	table.clear(lampOf)
 	failing = nil
 	guttering = false
-	local yard: { Lamp } = {}
-	for _, d in model:GetDescendants() do
-		local lamp = addLamp(d)
-		if lamp and lamp.glass.Name == "YardLamp" then
-			table.insert(yard, lamp)
-		end
-	end
-	local pool = if #yard > 0 then yard else lamps
-	if #pool > 0 then
-		local h = 0
-		for i = 1, #model.Name do
-			h = (h * 31 + string.byte(model.Name, i)) % 9973
-		end
-		failing = pool[h % #pool + 1]
-	end
 	if lateAdded then
 		lateAdded:Disconnect()
 	end
@@ -221,6 +232,29 @@ local function findLamps(model: Model)
 			guttering = false
 		end
 	end)
+	local yard: { Lamp } = {}
+	for i, d in model:GetDescendants() do
+		addLight(d)
+		local lamp = addLamp(d)
+		if lamp and lamp.glass.Name == "YardLamp" then
+			table.insert(yard, lamp)
+		end
+		hookSlab(d)
+		if i % SCAN_SLICE == 0 then
+			task.wait()
+			if station ~= model then
+				return
+			end
+		end
+	end
+	local pool = if #yard > 0 then yard else lamps
+	if #pool > 0 then
+		local h = 0
+		for i = 1, #model.Name do
+			h = (h * 31 + string.byte(model.Name, i)) % 9973
+		end
+		failing = pool[h % #pool + 1]
+	end
 end
 
 local function budgetLights(now: number)
@@ -294,31 +328,8 @@ end
 
 local function watchStation(model: Model)
 	station = model
-	findLamps(model)
 	StationSnow.dress(model, string.sub(model.Name, 9), model)
-	for _, descendant in model:GetDescendants() do
-		if descendant:IsA("BasePart") and descendant.Name == "Top" and descendant:GetAttribute("SlabId") then
-			descendant:GetAttributeChangedSignal("CollapseAt"):Connect(function()
-				startTelegraph(descendant)
-			end)
-			descendant:GetAttributeChangedSignal("Collapsed"):Connect(function()
-				local entry = telegraphs[descendant]
-				if entry and Registry.AudioController then
-					Registry.AudioController.Play("Collapse", descendant.Position)
-				end
-				clearTelegraph(descendant)
-			end)
-		elseif descendant:IsA("Model") and descendant:GetAttribute("ContainerKind") then
-			local container = descendant
-			container:GetAttributeChangedSignal("Searched"):Connect(function()
-				for _, part in container:GetDescendants() do
-					if part:IsA("BasePart") then
-						part.Color = part.Color:Lerp(Color3.new(0, 0, 0), 0.45)
-					end
-				end
-			end)
-		end
-	end
+	scanStation(model)
 end
 
 local function onChild(child: Instance)
