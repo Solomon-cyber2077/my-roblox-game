@@ -229,6 +229,15 @@ local Funnels: { [string]: { string } } = table.freeze({
 	grab = list({ "first_grab", "first_escape" }),
 	pry = list({ "first_pry" }),
 	replay = list({ "first_run_ended", "second_run_started" }),
+	tutorial = list({
+		"welcome_shown",
+		"ride_along",
+		"leak_sealed",
+		"stepped_off",
+		"grabbed",
+		"bell_rung",
+		"finished",
+	}),
 })
 
 -- Brass through LogEconomyEvent: transaction types (Enum.AnalyticsEconomyTransactionType names) and SKUs.

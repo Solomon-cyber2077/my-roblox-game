@@ -114,6 +114,23 @@ describe("Telemetry.check", function()
 		expect((Telemetry.checkFunnel("replay", 2, "second_run_started"))).toBe(true)
 		expect((Telemetry.checkFunnel("nope", 1, "joined"))).toBe(false)
 	end)
+
+	it("checks each tutorial funnel step in order and keeps skipping outside the funnel", function()
+		local steps = {
+			"welcome_shown",
+			"ride_along",
+			"leak_sealed",
+			"stepped_off",
+			"grabbed",
+			"bell_rung",
+			"finished",
+		}
+		for step, name in steps do
+			expect((Telemetry.checkFunnel("tutorial", step, name))).toBe(true)
+		end
+		expect((Telemetry.checkFunnel("tutorial", 2, "tutorial_skipped"))).toBe(false)
+		expect((Telemetry.checkFunnel("tutorial", 8, "finished"))).toBe(false)
+	end)
 end)
 
 describe("Telemetry buckets", function()

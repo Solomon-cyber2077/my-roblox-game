@@ -304,6 +304,19 @@ local function milestone(player: Player, funnel: string, step: number)
 	TelemetryService.Funnel(player, funnel, sessionId, step, Config.Funnels[funnel][step], nil)
 end
 
+function TelemetryService.TutorialStep(player: Player, name: string)
+	local step = table.find(Config.Funnels.tutorial, name)
+	if step == nil then
+		return
+	end
+	keep(player, "tutorial_step", 1, { name, TelemetryService.Device(player) })
+	milestone(player, "tutorial", step)
+end
+
+function TelemetryService.TutorialSkipped(player: Player)
+	keep(player, "tutorial_skipped", 1, { "welcome", TelemetryService.Device(player) })
+end
+
 -- A team test account (Tuning.Telemetry.TeamUserIds) or any Studio session.
 local function isTeam(player: Player): boolean
 	return RunService:IsStudio() or table.find(T.TeamUserIds, player.UserId) ~= nil
