@@ -888,7 +888,13 @@ local Tuning = {
 		TeamUserIds = table.freeze({ 11744048795 }),
 		ShutdownWaitSeconds = 20, -- BindToClose waits this long for the last flushes
 		DumpMaxKeys = 200, -- Dev `telemetry dump` reads at most this many keys
-		PollSeconds = 1, -- crew status checks (off the train, late joiners)
+		PollSeconds = 1, -- crew status checks (off the train, late joiners); also the movement sample
+		-- movement and dead time in the session recorder (Logic/Trail, TelemetryService trail/still/lull/input)
+		TrailWindowSeconds = 10, -- one trail record and one client input summary per window
+		StillStuds = 1, -- moving less than this between samples counts as standing still
+		StillSeconds = 5, -- a stand-still at least this long gets its own record
+		StillPromptStuds = 12, -- the nearest prompt a still player could have used, within this range
+		LullSeconds = 10, -- a gap this long with no action (ended by an action, a beat or leaving) is kept
 		StudioPrint = true, -- Studio diagnostic output: one line per call
 		TabletShortSide = 600, -- touch-only screens this many pixels or more on the short side are tablets
 		DeviceWaitSeconds = 5, -- the first device report waits at most this long (a phone can read 1x1 for over 2 s)

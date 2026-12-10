@@ -166,6 +166,7 @@ local function openBreach()
 	-- the centre line, drawn 20% smaller than other alerts (owner, 12-08: "20% smaller"); the client rings
 	-- the hand bell for a new leak (LeakController)
 	notifyAll("Breach", `Hull breach in the {LeakAlert.car(name)}!`)
+	Registry.TelemetryService.Beat("leak")
 end
 
 local function tick(dt: number)

@@ -55,6 +55,14 @@ local Remotes: { [string]: RemoteDef } = {
 	FeatureSeen = { direction = "ToServer", args = { "id" }, rate = 1, burst = 6 },
 	-- a step on the way onto a train (telemetry only; Config/Telemetry BoardSteps)
 	BoardStep = { direction = "ToServer", args = { "id" }, rate = 1, burst = 6 },
+	-- this client's input over the last window: camera degrees turned, jumps, taps/clicks, keys, seconds
+	-- the window was out of focus (telemetry only; Controllers/InputController)
+	InputSummary = {
+		direction = "ToServer",
+		args = { "reading", "reading", "reading", "reading", "reading" },
+		rate = 1 / 8,
+		burst = 2,
+	},
 	SetReady = { direction = "ToServer", args = { "boolean" }, rate = 4, burst = 4 },
 	-- the run card: true AGAIN (ready the same crew), false DEPOT (stay unready); Logic/Again
 	Again = { direction = "ToServer", args = { "boolean" }, rate = 4, burst = 4 },

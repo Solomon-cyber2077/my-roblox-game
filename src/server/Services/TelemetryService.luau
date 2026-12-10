@@ -29,6 +29,7 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config.Telemetry)
@@ -37,6 +38,7 @@ local Experiments = require(Shared.Logic.Experiments)
 local Retry = require(Shared.Logic.Retry)
 local Telemetry = require(Shared.Logic.Telemetry)
 local TelemetrySink = require(Shared.Logic.TelemetrySink)
+local Trail = require(Shared.Logic.Trail)
 local Safe = require(Shared.Util.Safe)
 local Types = require(Shared.Types)
 
@@ -74,6 +76,10 @@ type Visitor = {
 	lastGrab: { kind: string, at: number, escaped: boolean }?,
 	steps: { [string]: boolean }, -- once-per-session BoardSteps already kept
 	acts: number, -- act records kept this session (capped at ACT_CAP)
+	trail: Trail.State, -- movement and dead time (Logic/Trail)
+	trailRows: number, -- trail, still, lull and input records kept this session (capped at TRAIL_CAP)
+	stillSpot: { string }?, -- where the current stand-still began: spot and nearest prompt
+	inputAt: number?, -- last input summary taken
 }
 
 type Participant = {
@@ -594,6 +600,7 @@ local function endRun(current: Run)
 end
 
 local function onPhase(phase: string, previous: string)
+	TelemetryService.Beat(string.lower(phase))
 	if phase == "Countdown" then
 		countdownAt = os.clock()
 		return
@@ -685,6 +692,183 @@ end
 -- Every action a player takes, kept in the session recorder only (no analytics event, so no field
 -- limits): act {verb, what, where}. Verbs: picked, dropped, used, deposited, opened, interacted (any
 -- prompt), clicked (any UI remote), upgraded, fixed, completed. `where` is stopN, or the phase.
+local function whereNow(): string
+	local current = run
+	if current and current.stop then
+		return `stop{current.stop}`
+	end
+	local director = Registry.RunDirector
+	local phase = director and director.Phase()
+	return if type(phase) == "string" then string.lower(phase) else "unknown"
+end
+
+-- Movement and dead time (Logic/Trail), kept in the session recorder only:
+--   trail {where, spot, "still<s> x<x> z<z> on|off"}  value = studs moved in the last TrailWindowSeconds
+--   still {where, spot, nearest prompt}               value = seconds standing still (>= StillSeconds)
+--   lull  {where, what came before, "ended:<what>"}    value = seconds with no action (>= LullSeconds)
+--   input {where, "j<jumps> t<taps> k<keys>", "away<s>"} value = degrees the camera turned (client report)
+-- `spot` is the model under the player's feet (two levels below Workspace); the nearest prompt is the
+-- closest enabled ProximityPrompt within StillPromptStuds, or "-".
+local TRAIL_CAP = 1500 -- per server session, on top of ACT_CAP
+local spotParams = RaycastParams.new()
+spotParams.FilterType = Enum.RaycastFilterType.Exclude
+local nearParams = OverlapParams.new()
+nearParams.FilterType = Enum.RaycastFilterType.Exclude
+nearParams.MaxParts = 80
+
+local function keepTrail(player: Player, visitor: Visitor, name: string, value: number, fields: Fields)
+	if visitor.trailRows >= TRAIL_CAP then
+		return
+	end
+	visitor.trailRows += 1
+	keep(player, name, round(value, 1), fields)
+end
+
+local function characters(): { Instance }
+	local list: { Instance } = {}
+	for _, p in Players:GetPlayers() do
+		if p.Character then
+			table.insert(list, p.Character)
+		end
+	end
+	return list
+end
+
+local function spotOf(root: BasePart): string
+	spotParams.FilterDescendantsInstances = characters()
+	local hit = Workspace:Raycast(root.Position, Vector3.new(0, -8, 0), spotParams)
+	if hit == nil then
+		return "air"
+	end
+	local chain: { string } = {}
+	local node: Instance? = hit.Instance
+	while node and node ~= Workspace do
+		table.insert(chain, 1, node.Name)
+		node = node.Parent
+	end
+	return string.sub(table.concat(chain, "/", 1, math.min(#chain, 2)), 1, 40)
+end
+
+local function nearestPrompt(root: BasePart): string
+	nearParams.FilterDescendantsInstances = characters()
+	local best, bestDist = "-", math.huge
+	for _, part in Workspace:GetPartBoundsInRadius(root.Position, T.StillPromptStuds, nearParams) do
+		for _, child in part:GetDescendants() do
+			if child:IsA("ProximityPrompt") and child.Enabled then
+				local d = (part.Position - root.Position).Magnitude
+				if d < bestDist then
+					bestDist = d
+					best = `{child.ActionText}|{child.ObjectText}`
+				end
+			end
+		end
+	end
+	return string.sub(best, 1, 50)
+end
+
+local function rootOf(player: Player): BasePart?
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return if root and root:IsA("BasePart") then root else nil
+end
+
+local function aboardOf(player: Player): string
+	local crew = Registry.CrewService
+	return if crew and crew.IsAboard(player) then "on" else "off"
+end
+
+-- One sample per player: called every PollSeconds.
+local function trailTick(player: Player, visitor: Visitor, now: number)
+	local root = rootOf(player)
+	local pos = root and root.Position
+	local ended = Trail.step(
+		visitor.trail,
+		pos and pos.X,
+		pos and pos.Y,
+		pos and pos.Z,
+		now,
+		T.StillStuds,
+		T.StillSeconds
+	)
+	if ended then
+		local where = visitor.stillSpot or { "-", "-" }
+		keepTrail(player, visitor, "still", ended, { whereNow(), where[1], where[2] })
+		visitor.stillSpot = nil
+	elseif root and visitor.stillSpot == nil and Trail.stillFor(visitor.trail, now) >= T.StillSeconds then
+		visitor.stillSpot = { spotOf(root), nearestPrompt(root) }
+	end
+	local distance, still = Trail.window(visitor.trail, now, T.TrailWindowSeconds)
+	if distance and still then
+		local at = if pos then `x{math.round(pos.X)} z{math.round(pos.Z)}` else "nochar"
+		keepTrail(player, visitor, "trail", distance, {
+			whereNow(),
+			if root then spotOf(root) else "-",
+			`still{math.round(still)} {at} {aboardOf(player)}`,
+		})
+	end
+end
+
+-- The player is leaving: close the open window, stand-still and lull.
+local function trailLeave(player: Player, visitor: Visitor)
+	local now = os.clock()
+	local root = rootOf(player)
+	local ended = Trail.endStill(visitor.trail, now, T.StillSeconds)
+	if ended then
+		local where = visitor.stillSpot or { "-", "-" }
+		keepTrail(player, visitor, "still", ended, { whereNow(), where[1], where[2] })
+	end
+	local distance, still = Trail.window(visitor.trail, now, T.TrailWindowSeconds, true)
+	if distance and still then
+		keepTrail(player, visitor, "trail", distance, {
+			whereNow(),
+			if root then spotOf(root) else "-",
+			`still{math.round(still)} left {aboardOf(player)}`,
+		})
+	end
+	local gap, since = Trail.mark(visitor.trail, now, "left", T.LullSeconds)
+	if gap then
+		keepTrail(player, visitor, "lull", gap, { whereNow(), since or "-", "ended:left" })
+	end
+end
+
+-- A game beat everyone can see (a phase change, a leak): ends every player's lull.
+function TelemetryService.Beat(name: string)
+	local now = os.clock()
+	for player, visitor in visitors do
+		if not visitor.left then
+			local gap, since = Trail.mark(visitor.trail, now, name, T.LullSeconds)
+			if gap then
+				keepTrail(player, visitor, "lull", gap, { whereNow(), since or "-", `ended:{name}` })
+			end
+		end
+	end
+end
+
+-- The client's input summary (Controllers/InputController), at most one per TrailWindowSeconds.
+function TelemetryService.InputSummary(
+	player: Player,
+	turn: number,
+	jumps: number,
+	taps: number,
+	keys: number,
+	away: number
+)
+	local visitor = visitors[player]
+	local now = os.clock()
+	if visitor == nil or (visitor.inputAt and now - visitor.inputAt < T.TrailWindowSeconds * 0.8) then
+		return
+	end
+	visitor.inputAt = now
+	local function n(v: number, max: number): number
+		return math.clamp(math.floor(v), 0, max)
+	end
+	keepTrail(player, visitor, "input", math.clamp(turn, 0, 36000), {
+		whereNow(),
+		`j{n(jumps, 999)} t{n(taps, 9999)} k{n(keys, 9999)}`,
+		`away{n(away, 600)}`,
+	})
+end
+
 local ACT_CAP = 2500 -- per server session; leaves half of SinkMaxRecords for every other record
 local QUIET_REMOTES: { [string]: boolean } = {
 	-- telemetry, and remotes fired many times a second by minigames
@@ -693,6 +877,7 @@ local QUIET_REMOTES: { [string]: boolean } = {
 	StopCues = true,
 	FeatureSeen = true,
 	BoardStep = true,
+	InputSummary = true,
 	SkillCheck = true,
 	Rescue = true,
 	Grasp = true,
@@ -707,22 +892,16 @@ local function short(v: any): string
 	return "-"
 end
 
-local function whereNow(): string
-	local current = run
-	if current and current.stop then
-		return `stop{current.stop}`
-	end
-	local director = Registry.RunDirector
-	local phase = director and director.Phase()
-	return if type(phase) == "string" then string.lower(phase) else "unknown"
-end
-
 function TelemetryService.Act(player: Player, verb: string, what: any, where: string?)
 	local visitor = visitors[player]
 	if visitor == nil or visitor.acts >= ACT_CAP then
 		return
 	end
 	visitor.acts += 1
+	local gap, since = Trail.mark(visitor.trail, os.clock(), verb, T.LullSeconds)
+	if gap then
+		keepTrail(player, visitor, "lull", gap, { whereNow(), since or "-", `ended:{verb}` })
+	end
 	keep(player, "act", 1, { verb, short(what), where or whereNow() })
 end
 
@@ -1257,6 +1436,8 @@ local function onPlayerAdded(player: Player)
 		lastGrab = nil,
 		steps = {},
 		acts = 0,
+		trail = Trail.new(os.clock()),
+		trailRows = 0,
 	}
 	visitors[player] = visitor
 	-- server arrival, before any wait on the profile or device: value is the UTC start (os.time),
@@ -1346,6 +1527,7 @@ local function onPlayerRemoving(player: Player)
 			{ visitor.lastOutcome, visitor.device, experience }
 		)
 	end
+	trailLeave(player, visitor)
 	-- after CrewService's own PlayerRemoving hook has had its turn, keep the records and let go
 	visitor.left = true
 	task.defer(function()
@@ -1381,9 +1563,13 @@ local function poll()
 			end
 		end
 	end
+	local now = os.clock()
 	for player, visitor in visitors do
 		if next(visitor.timings) ~= nil then
 			sendTimings(player)
+		end
+		if not visitor.left and connected(player) then
+			trailTick(player, visitor, now)
 		end
 	end
 end
@@ -1443,6 +1629,9 @@ function TelemetryService.Start()
 				if first == nil then remote else `{remote}|{short(first)}`
 			)
 		end
+	end)
+	Registry.NetService.Handle("InputSummary", function(player, turn, jumps, taps, keys, away)
+		TelemetryService.InputSummary(player, turn, jumps, taps, keys, away)
 	end)
 	Registry.NetService.Handle("StopCues", function(player, bells, whistles, breaths)
 		TelemetryService.StopCues(player, bells, whistles, breaths)

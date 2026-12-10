@@ -49,6 +49,7 @@ local ORDER = {
 	"LobbyIdleController",
 	"CrewClothingController",
 	"HealthController",
+	"InputController",
 }
 
 local controllers: { { name: string, module: any } } = {}
