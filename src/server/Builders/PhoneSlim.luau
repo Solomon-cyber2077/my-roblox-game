@@ -7,8 +7,8 @@
 	Hollow's sight is hidden: the hidden parts still collide and still stop a ray, only their drawing goes.
 
 	  WallStone  its two courses of stones give way to one plain stone body under the copes
-	  EdgeMark   the ember cracks at the lip, and every other tile's stake, are Quality only (the rope
-	             runs on from stake to stake)
+	  EdgeMark   the ember cracks at the lip are Quality only (every stake stays: the rope never hangs
+	             in the air)
 	  GasPost    the ladder bar is Quality only (the shaft, lantern and its cap stay)
 	  FencePicket  two pickets in three are Quality only: the fence still reads as pickets on rails
 	  FenceIron  every other railing is Quality only (the posts and rails stay)
@@ -65,19 +65,11 @@ local function wall(model: Model)
 	body.Parent = model
 end
 
-local STAKE_HEIGHT = 3.4 -- StationDressing EdgeMark's stakes
-local TILE = 12
-
 local function edge(model: Model)
 	for _, d in model:GetChildren() do
 		if d:IsA("BasePart") then
 			if d.Name == "EmberCrack" then
 				hide(d)
-			elseif math.abs(d.Size.Y - STAKE_HEIGHT) < 0.01 then
-				local at = d.CFrame.Position
-				if math.floor((at.X + at.Z) / TILE + 0.5) % 2 == 1 then
-					hide(d)
-				end
 			end
 		end
 	end
