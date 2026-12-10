@@ -50,11 +50,16 @@ local function keep(h: Handle, object: Instance)
 	table.insert(h.objects, object)
 end
 
--- Dressing on a block that a close-up mesh replaces (Builders/HollowBuilder tags it DetailFallback) goes with
--- that block: drawn only under Performance (Controllers/DetailController), never over the mesh.
+-- Dressing on a block that a close-up mesh replaces goes with that block. A block tagged DetailFallback is
+-- drawn only under Performance (Controllers/DetailController), so its dressing is too. A block the builder
+-- hid outright (Transparency 1: the mesh has its own lighter Performance version) is never drawn, so its
+-- dressing never is either; LocalTransparencyModifier keeps it hidden while the stains, sockets and strips
+-- below keep writing their own Transparency every frame.
 local function fallback(parent: BasePart, p: BasePart)
 	if parent:HasTag("DetailFallback") then
 		p:AddTag("DetailFallback")
+	elseif parent.Transparency >= 1 then
+		p.LocalTransparencyModifier = 1
 	end
 end
 
