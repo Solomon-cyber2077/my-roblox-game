@@ -31,7 +31,9 @@ local Milestones: { Milestone } = {
 		description = "Depart your first station alive.",
 		stat = "stationsDeparted",
 		goal = 1,
-		reward = { brass = 50 },
+		-- enough with the stop's pay for the cheapest lamp (Config/Cosmetics lantern_roundhouse), so a
+		-- first run cashed out at stop 1 leaves with something to buy
+		reward = { brass = 270 },
 	},
 	{
 		id = "LineRunner",

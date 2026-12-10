@@ -29,4 +29,13 @@ describe("CashOut", function()
 		expect(CashOut.check(offer, 3, true, 10)).toBe(nil)
 		expect(offer.taken["2"]).toBe(true)
 	end)
+
+	it("offers a first run's cash-out after its own stop, only on a line that runs past it", function()
+		local first = Tuning.Run.FirstRunCashOutStop :: number
+		expect(CashOut.firstRunOffered(10, first)).toBe(true)
+		expect(CashOut.firstRunOffered(5, first)).toBe(true)
+		expect(CashOut.firstRunOffered(10, first + 1)).toBe(false)
+		expect(CashOut.firstRunOffered(first, first)).toBe(false)
+		expect(CashOut.firstRunOffered(10, STOP)).toBe(false) -- stop five keeps its own offer
+	end)
 end)

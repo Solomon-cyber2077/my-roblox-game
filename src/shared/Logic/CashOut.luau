@@ -5,6 +5,7 @@
 
 	  offered(stopCount, departed)       true when the stop that just departed is Tuning.Run.CashOutStop
 	                                     and the line runs on past it (a Short Line ends there anyway)
+	  firstRunOffered(stopCount, departed) the same for Tuning.Run.FirstRunCashOutStop (first runs only)
 	  open(stop, userIds, endsAt)        the offer, made to each living crew member aboard as it departs
 	  check(offer, userId, aboard, now)  nil when this player may cash out now, else why not
 	  take(offer, userId)                records the choice
@@ -30,6 +31,13 @@ local CashOut = {}
 function CashOut.offered(stopCount: number, departed: number): boolean
 	local stop = Tuning.Run.CashOutStop
 	return departed == stop and stopCount > stop
+end
+
+-- The first-run cash-out (Tuning.Run.FirstRunCashOutStop): true when that stop just departed on a
+-- line that runs past it. Only players on their first run are offered it (RunDirector decides who).
+function CashOut.firstRunOffered(stopCount: number, departed: number): boolean
+	local stop = Tuning.Run.FirstRunCashOutStop
+	return stop ~= nil and departed == stop and stopCount > stop and stop ~= Tuning.Run.CashOutStop
 end
 
 function CashOut.open(stop: number, userIds: { number }, endsAt: number): Offer

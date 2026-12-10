@@ -838,11 +838,12 @@ function CrewService.CashOut(player: Player): (boolean, string?)
 	members[player] = nil
 	cashedOut[player.UserId] = true
 	unpublish(player)
-	print(`[Crew] {player.Name} cashed out at stop {Tuning.Run.CashOutStop}`)
+	local stop = Registry.RunDirector.CashOutStop()
+	print(`[Crew] {player.Name} cashed out at stop {stop}`)
 	NetService.FireAll(
 		"Notify",
 		"Station",
-		`{player.DisplayName} cashed out at stop {Tuning.Run.CashOutStop} and stayed behind.`
+		`{player.DisplayName} cashed out at stop {stop} and stayed behind.`
 	)
 	spawnGeneration[player] = (spawnGeneration[player] or 0) + 1
 	task.spawn(Registry.LobbyService.Spawn, player)

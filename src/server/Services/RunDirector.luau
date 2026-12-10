@@ -54,6 +54,7 @@ type RunState = {
 	stationsCleared: number,
 	runTier: number,
 	cashOut: Types.CashOutOffer?, -- the stop-five cash-out while the junction after it runs
+	cashOutStop: number?, -- the stop of the last cash-out taken this run (first-run ones are stop 1)
 	cashedOut: { [string]: string }, -- user id -> display name of everyone who cashed out this run
 	lastArchetype: string?,
 	chosen: Types.RouteOption?,
@@ -201,6 +202,8 @@ local function cleanupRun()
 	state.village = nil
 	state.cashOut = nil
 	StateService.Set({ "run", "cashOut" }, nil)
+	state.cashOutStop = nil
+	StateService.Set({ "run", "cashOutStop" }, nil)
 	state.cashedOut = {}
 	StateService.Set({ "run", "cashedOut" }, nil)
 	StateService.Set({ "run", "station" }, nil)
@@ -314,17 +317,22 @@ Enter.Junction = function()
 	openBallot()
 	-- the stop-five cash-out: offered to each living crew member aboard as the stop departed
 	local departed = state.nextStop - 1
-	if CashOut.offered(state.stopCount, departed) then
+	local firstRun = CashOut.firstRunOffered(state.stopCount, departed)
+	if firstRun or CashOut.offered(state.stopCount, departed) then
 		local ids: { number } = {}
 		for _, player in Registry.CrewService.AlivePlayers() do
-			if Registry.CrewService.IsAboard(player) then
+			local profile = if firstRun then Registry.DataService.GetProfile(player) else nil
+			local eligible = not firstRun or (profile ~= nil and (profile.stats.runs or 0) == 0)
+			if eligible and Registry.CrewService.IsAboard(player) then
 				table.insert(ids, player.UserId)
 				Registry.TelemetryService.Feature(player, "cashout", "offered")
 			end
 		end
 		local seconds = RunRules.duration("Junction", context()) or Tuning.Run.JunctionSeconds
-		state.cashOut = CashOut.open(departed, ids, now() + seconds)
-		StateService.Set({ "run", "cashOut" }, state.cashOut)
+		if #ids > 0 then
+			state.cashOut = CashOut.open(departed, ids, now() + seconds)
+			StateService.Set({ "run", "cashOut" }, state.cashOut)
+		end
 	end
 end
 
@@ -919,13 +927,20 @@ function RunDirector.RunId(): string
 	return state.runId
 end
 
+-- The stop the open (or last taken) cash-out belongs to: Tuning.Run.CashOutStop unless a first-run one.
+function RunDirector.CashOutStop(): number
+	return if state.cashOut then state.cashOut.stop else (state.cashOutStop or Tuning.Run.CashOutStop)
+end
+
 -- The stop-five cash-out: nil when `player` may take it now (and it is recorded), else why not.
 function RunDirector.ClaimCashOut(player: Player, aboard: boolean): string?
 	local offer = state.cashOut
 	local why = CashOut.check(offer, player.UserId, aboard, now())
 	if why == nil and offer then
 		CashOut.take(offer, player.UserId)
+		state.cashOutStop = offer.stop
 		StateService.Set({ "run", "cashOut" }, offer)
+		StateService.Set({ "run", "cashOutStop" }, offer.stop)
 		-- kept to the run's end: the run ticket tells them apart from the crew who were lost
 		state.cashedOut[tostring(player.UserId)] = player.DisplayName
 		StateService.Set({ "run", "cashedOut" }, table.clone(state.cashedOut))

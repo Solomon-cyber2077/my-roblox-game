@@ -36,6 +36,10 @@ local Tuning = {
 		-- after this stop departs, on a line that runs past it, each living crew member aboard may cash
 		-- out through the junction (Logic/CashOut; launch hardening step 4)
 		CashOutStop = 5,
+		-- a player's first run also offers the cash-out after this stop, to that player alone: the 12-09
+		-- audit had 87% of newcomers end their first visit before any payout (sessions ~4 min, runs
+		-- 20-50 min). nil: off
+		FirstRunCashOutStop = 1,
 		RunEndSeconds = 12,
 		JoinInProgressMaxStation = 6,
 		RouteOptionCount = 2,
@@ -807,6 +811,15 @@ local Tuning = {
 		TonicHeal = 50,
 	},
 
+	-- Roblox badges for first-session steps (Config/Telemetry Funnels step names -> badge id), awarded
+	-- once by Services/TelemetryService. 0: off until the badge is made on the Creator Hub.
+	Badges = table.freeze({
+		first_board = 0, -- "All Aboard": boarded a train
+		survived_stop1 = 0, -- "Back Aboard": survived the first stop
+		first_escape = 0, -- "Slipped the Grip": broke free of a Hollow
+		reached_stop3 = 0, -- "Third Platform": reached stop 3
+	} :: { [string]: number }),
+
 	Economy = {
 		BrassPerStation = 6,
 		BrassPerTenCoal = 2,
@@ -924,6 +937,10 @@ local Tuning = {
 		-- and CANCEL still works). nil: off. Newcomer audit 12-08: 24 of 58 left the hall unboarded,
 		-- 18 of them with no action, median 35 s
 		FirstVisitAutoStart = 15,
+		-- ...or this many seconds after their loading screen lifts, whichever comes first. The 12-09
+		-- audit: 99 of 200 newcomers left the hall unboarded, 55 with no action, 79 within a minute;
+		-- the 15 s above counts from the join, loading included, so a phone could stand idle well past it
+		FirstVisitPlayableStart = 3,
 	},
 	-- The landscape's density (Scenery/World.density) under Settings' Performance, the phone default:
 	-- trees, hedges, mid-distance buildings and crows built at this share. Quality follows the

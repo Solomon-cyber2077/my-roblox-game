@@ -118,3 +118,7 @@ end
 RunService.RenderStepped:Wait()
 RunService.RenderStepped:Wait()
 player:SetAttribute("ClientPlayable", true)
+-- tells the server the cover is off: the recorder times the load, the hall can ready a newcomer
+Safe.call("ClientPlayable", function()
+	require(script.Net).Fire("BoardStep", "playable")
+end)

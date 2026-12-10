@@ -246,6 +246,13 @@ function RunTicket.build(data: RunTicketModel.Data, z: number, _strike: boolean?
 		nextLine.Size = UDim2.new(1, -2 * PAD, 0, 20)
 		fit(nextLine, 15, 11)
 	end
+	if data.returnLine then
+		local returnLine = label(ticket, data.returnLine, Theme.Font.type, 13, INK, z + 3)
+		returnLine.Name = "ReturnLine"
+		returnLine.Position = UDim2.fromOffset(PAD, H - RunTicket.FOOT - 46)
+		returnLine.Size = UDim2.new(1, -2 * PAD, 0, 18)
+		fit(returnLine, 13, 10)
+	end
 
 	-- no diagonal stamp on the ticket (owner 11-29); play() is kept for hosts that call it
 	local function play() end

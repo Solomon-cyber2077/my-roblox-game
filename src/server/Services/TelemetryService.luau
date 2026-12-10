@@ -23,6 +23,7 @@
 ]]
 
 local AnalyticsService = game:GetService("AnalyticsService")
+local BadgeService = game:GetService("BadgeService")
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -226,6 +227,15 @@ function TelemetryService.Funnel(
 	end
 	keep(player, `{funnel}/{name}`, step, fields)
 	diagnose(player, "funnel", `{funnel}/{name}`, step, fields)
+	-- a first-session step with a Roblox badge (Tuning.Badges): shown on the player's profile
+	local badgeId = Tuning.Badges[name]
+	if badgeId and badgeId > 0 and player.UserId > 0 then
+		task.spawn(Safe.call, "Telemetry.badge", function()
+			if not BadgeService:UserHasBadgeAsync(player.UserId, badgeId) then
+				BadgeService:AwardBadge(player.UserId, badgeId)
+			end
+		end)
+	end
 	Safe.call("Telemetry.Funnel", function()
 		if funnel == "onboarding" then
 			AnalyticsService:LogOnboardingFunnelStepEvent(player, step, name, custom(fields))
@@ -1168,7 +1178,7 @@ function TelemetryService.CashedOut(player: Player)
 		player,
 		"player_cashed_out",
 		round(minutesIn, 2),
-		playerFields(participant, tostring(Tuning.Run.CashOutStop))
+		playerFields(participant, tostring(Registry.RunDirector.CashOutStop()))
 	)
 	setOutcome(player, "cashed_out")
 	sendProgress(current, participant)
@@ -1611,6 +1621,9 @@ function TelemetryService.Start()
 		end
 		visitor.steps[step] = true
 		keep(player, "board_step", 1, { step, TelemetryService.Device(player) })
+		if step == "playable" then
+			Safe.call("TelemetryService.playable", Registry.LobbyService.Playable, player)
+		end
 	end)
 	-- every prompt anyone triggers (search, pick up, force, repair, talk, ring, board...): one hook
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, player: Player)

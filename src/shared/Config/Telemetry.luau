@@ -201,6 +201,7 @@ local Events: { [string]: EventDef } = table.freeze({
 local BoardSteps: { [string]: boolean } = table.freeze({
 	door_seen = true, -- a car's Board prompt came into range
 	start_pressed = true, -- START (ready) pressed in the hall
+	playable = true, -- the loading screen lifted: the player can move (its time against the join row)
 	card_seen = false, -- the run card showed
 	again_tap = false, -- AGAIN tapped and sent
 	again_tap_early = false, -- AGAIN tapped before the card settled (ignored)

@@ -347,6 +347,14 @@ function LobbyService.Start()
 			task.delay(after, Safe.call, "LobbyService.autoStart", autoStart, player)
 		end
 	end
+	-- the client's loading screen lifted (Services/TelemetryService BoardStep "playable"): a newcomer
+	-- is readied soon after, not on the join clock alone
+	function LobbyService.Playable(player: Player)
+		local after = Tuning.Lobby.FirstVisitPlayableStart
+		if after and after > 0 then
+			task.delay(after, Safe.call, "LobbyService.autoStart", autoStart, player)
+		end
+	end
 	Players.PlayerAdded:Connect(function(player)
 		table.insert(joinOrder, player)
 		task.spawn(LobbyService.Spawn, player)
