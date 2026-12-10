@@ -357,7 +357,13 @@ function LobbyService.Start()
 	end
 	Players.PlayerAdded:Connect(function(player)
 		table.insert(joinOrder, player)
-		task.spawn(LobbyService.Spawn, player)
+		-- a brand-new player rides the tutorial at once (TutorialService.TryIntro); everyone else the hall
+		task.spawn(function()
+			local ok, intro = pcall(Registry.TutorialService.TryIntro, player)
+			if not (ok and intro) and player.Parent then
+				LobbyService.Spawn(player)
+			end
+		end)
 		scheduleAutoStart(player)
 	end)
 	for _, player in Players:GetPlayers() do

@@ -40,6 +40,10 @@ local Tuning = {
 		-- audit had 87% of newcomers end their first visit before any payout (sessions ~4 min, runs
 		-- 20-50 min). nil: off
 		FirstRunCashOutStop = 1,
+		-- the first visit's tutorial ride (owner, 12-10): a brand-new player alone in the hall is put
+		-- straight on the train for a one-stop scripted run, offered once ever (profile.seenHints
+		-- IntroOffered); SKIP before the stop returns them to the hall. Enabled false: the hall as before
+		Intro = table.freeze({ Enabled = true, Stops = 1 }),
 		RunEndSeconds = 12,
 		JoinInProgressMaxStation = 6,
 		RouteOptionCount = 2,

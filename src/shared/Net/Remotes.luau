@@ -55,6 +55,8 @@ local Remotes: { [string]: RemoteDef } = {
 	FeatureSeen = { direction = "ToServer", args = { "id" }, rate = 1, burst = 6 },
 	-- a step on the way onto a train (telemetry only; Config/Telemetry BoardSteps)
 	BoardStep = { direction = "ToServer", args = { "id" }, rate = 1, burst = 6 },
+	-- the tutorial ride's welcome card: true RIDE ALONG, false SKIP (Services/TutorialService)
+	TutorialChoice = { direction = "ToServer", args = { "boolean" }, rate = 2, burst = 2 },
 	-- this client's input over the last window: camera degrees turned, jumps, taps/clicks, keys, seconds
 	-- the window was out of focus (telemetry only; Controllers/InputController)
 	InputSummary = {

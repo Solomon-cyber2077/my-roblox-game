@@ -37,5 +37,6 @@ describe("CashOut", function()
 		expect(CashOut.firstRunOffered(10, first + 1)).toBe(false)
 		expect(CashOut.firstRunOffered(first, first)).toBe(false)
 		expect(CashOut.firstRunOffered(10, STOP)).toBe(false) -- stop five keeps its own offer
+		expect(CashOut.firstRunOffered(1, 1)).toBe(false) -- the one-stop tutorial ride ends there
 	end)
 end)

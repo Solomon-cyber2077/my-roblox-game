@@ -247,6 +247,7 @@ local function step(dt: number)
 	for _, prompt in T.Prompts do
 		if
 			(if anyRunOnly then prompt.anyRun == true else prompt.tier <= tier)
+			and (if run.intro == true then not prompt.skipIntro else not prompt.intro)
 			and not prompt.inline
 			and not seen[prompt.id]
 			and not hintSeen(prompt.id)

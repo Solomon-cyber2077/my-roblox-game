@@ -26,8 +26,11 @@ local RunRules = require(Shared.Logic.RunRules)
 local Tutorial = require(Shared.Logic.Tutorial)
 local Safe = require(Shared.Util.Safe)
 
+local Tuning = require(Shared.Config.Tuning)
+
 local DataService = require(script.Parent.DataService)
 local NetService = require(script.Parent.NetService)
+local StateService = require(script.Parent.StateService)
 local Registry = require(script.Parent.Parent.Registry)
 
 local TutorialService = {}
@@ -195,6 +198,47 @@ function TutorialService.Once(player: Player, id: string): boolean
 	return true
 end
 
+-- A tutorial-ride step for the step funnel (Services/TelemetryService TutorialStep, when present).
+function TutorialService.Step(player: Player, name: string)
+	local telemetry = Registry.TelemetryService
+	if telemetry and telemetry.TutorialStep then
+		Safe.call("TutorialService.Step", telemetry.TutorialStep, player, name)
+	end
+end
+
+-- The first visit's tutorial ride (Tuning.Run.Intro): a brand-new player (no run ever, never offered
+-- it) joining a hall with no run under way is put straight on the train for a one-stop scripted run,
+-- with the welcome card (private tutorial.welcome) offering RIDE ALONG or SKIP. False: spawn in the
+-- hall as before (a returning player, a run already going, the profile slow or unloaded).
+function TutorialService.TryIntro(player: Player): boolean
+	if not Tuning.Run.Intro.Enabled then
+		return false
+	end
+	local profile = DataService.WaitForProfile(player, 8)
+	if profile == nil or player.Parent == nil or not DataService.IsLoaded(player) then
+		return false
+	end
+	if
+		TutorialService.Runs(player) > 0
+		or (profile.stats.runs or 0) > 0
+		or profile.seenHints.IntroOffered
+	then
+		return false
+	end
+	if Registry.RunDirector.Phase() ~= "Lobby" or Registry.LobbyService.ReadyCount() > 0 then
+		return false
+	end
+	DataService.Update(player, function(p)
+		p.seenHints.IntroOffered = true
+	end)
+	if not Registry.RunDirector.LaunchIntro(player) then
+		return false
+	end
+	StateService.SetPrivate(player, { "tutorial", "welcome" }, true)
+	TutorialService.Step(player, "welcome_shown")
+	return true
+end
+
 function TutorialService.Init() end
 
 function TutorialService.Start()
@@ -208,8 +252,28 @@ function TutorialService.Start()
 			TutorialService.Once(player, id)
 		end
 	end)
+	-- the welcome card's answer: true RIDE ALONG, false SKIP (back to the hall, before the stop only)
+	NetService.Handle("TutorialChoice", function(player, ride: boolean)
+		if StateService.GetPrivate(player, { "tutorial", "welcome" }) ~= true then
+			return
+		end
+		StateService.SetPrivate(player, { "tutorial", "welcome" }, nil)
+		if ride then
+			TutorialService.Step(player, "ride_along")
+		elseif Registry.RunDirector.CancelIntro() then
+			local telemetry = Registry.TelemetryService
+			if telemetry and telemetry.TutorialSkipped then
+				Safe.call("TutorialService.skipped", telemetry.TutorialSkipped, player)
+			end
+		end
+	end)
 	Registry.RunDirector.PhaseChanged:Connect(function(phase: string, previous: string)
 		if phase == "RunEnd" then
+			if Registry.RunDirector.IsIntro() then
+				for _, player in Registry.CrewService.AlivePlayers() do
+					TutorialService.Step(player, "finished")
+				end
+			end
 			Safe.call("TutorialService.countRun", countRun)
 		elseif phase == "Boarding" or (phase == "Lobby" and previous ~= "RunEnd") then
 			table.clear(steppedOff)
@@ -223,6 +287,9 @@ function TutorialService.Start()
 				for _, player in Registry.CrewService.MemberPlayers() do
 					local status = Registry.CrewService.Status(player)
 					if status == "Afield" or status == "Straggler" then
+						if not steppedOff[player] and Registry.RunDirector.IsIntro() then
+							TutorialService.Step(player, "stepped_off")
+						end
 						steppedOff[player] = true
 					elseif steppedOff[player] == nil then
 						steppedOff[player] = false

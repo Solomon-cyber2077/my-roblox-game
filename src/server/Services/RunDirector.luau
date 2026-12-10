@@ -55,6 +55,7 @@ type RunState = {
 	runTier: number,
 	cashOut: Types.CashOutOffer?, -- the stop-five cash-out while the junction after it runs
 	cashOutStop: number?, -- the stop of the last cash-out taken this run (first-run ones are stop 1)
+	intro: boolean, -- the first visit's one-stop tutorial ride (Tuning.Run.Intro)
 	cashedOut: { [string]: string }, -- user id -> display name of everyone who cashed out this run
 	lastArchetype: string?,
 	chosen: Types.RouteOption?,
@@ -95,6 +96,7 @@ local state: RunState = {
 	stationsCleared = 0,
 	runTier = 1,
 	cashOut = nil,
+	intro = false,
 	cashedOut = {},
 	lastArchetype = nil,
 	chosen = nil,
@@ -204,6 +206,8 @@ local function cleanupRun()
 	StateService.Set({ "run", "cashOut" }, nil)
 	state.cashOutStop = nil
 	StateService.Set({ "run", "cashOutStop" }, nil)
+	state.intro = false
+	StateService.Set({ "run", "intro" }, nil)
 	state.cashedOut = {}
 	StateService.Set({ "run", "cashedOut" }, nil)
 	StateService.Set({ "run", "station" }, nil)
@@ -234,6 +238,9 @@ local function chooseRoute(crew: { Player })
 	local forced = state.forcedArms[e1.id] ~= nil
 	state.route = Routes.decide(#newHands > 0 or forced, state.arms[e1.id], short, long)
 	state.stopCount = Routes.length(state.route)
+	if state.intro then
+		state.route, state.stopCount = "Short", Tuning.Run.Intro.Stops
+	end
 	StateService.Set({ "run", "stopCount" }, state.stopCount)
 	exposeArm(e1, newHands)
 end
@@ -290,6 +297,11 @@ local function openBallot()
 	-- a first run's first leg is short (Design step 10: its cruise within 25 s)
 	local firstLegKm = if state.tutorial == 1 then Tuning.Run.FirstLegKm else nil
 	local options = RouteGen.options(state.seed, leg, stops, state.lastArchetype, firstLegKm)
+	if state.intro then
+		-- the tutorial ride's route is set: one ticket, no sealed mystery
+		options = { options[1] }
+		state.forceMystery = false
+	end
 	local forced = state.forceArchetype
 	if forced and leg <= stops then
 		for _, option in options do
@@ -298,7 +310,8 @@ local function openBallot()
 	end
 	state.forceArchetype = nil
 	local roll = Rng.new(Rng.derive(state.seed, "mystery", leg)):next()
-	local offered = state.forceMystery and leg <= stops or Mystery.offers(state.mystery, leg, stops, roll)
+	local offered = not state.intro
+		and (state.forceMystery and leg <= stops or Mystery.offers(state.mystery, leg, stops, roll))
 	local sealed: { [number]: Types.RouteOption } = {}
 	local real = if offered
 		then Mystery.pick(rng:NextInteger(1, 2147483646), leg, stops, state.lastArchetype, options)
@@ -384,7 +397,8 @@ Enter.Cruise = function()
 		state.ahead = { seed = seed, archetype = option.archetype, lootMul = ahead.lootMul, plan = plan }
 		Registry.StationService.Prepare(plan, arch.name, seed)
 	end
-	Registry.TrainService.BeginLeg(option.distanceKm, state.cruiseSeconds, level, d, state.tutorial)
+	local scripted = state.intro and state.nextStop == 1 -- the tutorial ride: one leak, in the newcomer's car
+	Registry.TrainService.BeginLeg(option.distanceKm, state.cruiseSeconds, level, d, state.tutorial, scripted)
 	local coalCost = Ledger.legCoalCost(train, option.distanceKm)
 	local destination: Types.Destination = if state.sealed
 		then Mystery.sealed(option.distanceKm, coalCost, option.archetype)
@@ -890,6 +904,38 @@ function RunDirector.Launch(crew: { Player }): boolean
 	end
 	Registry.LobbyService.SetCrew(crew)
 	transition("Boarding", nil)
+	return true
+end
+
+-- The first visit's tutorial ride (Tuning.Run.Intro) for one new player: a solo run of
+-- Intro.Stops stops, started at once in this server. False when a run is already under way.
+function RunDirector.LaunchIntro(player: Player): boolean
+	if state.phase ~= "Lobby" then
+		return false
+	end
+	state.intro = true
+	StateService.Set({ "run", "intro" }, true)
+	if not RunDirector.Launch({ player }) then
+		state.intro = false
+		StateService.Set({ "run", "intro" }, nil)
+		return false
+	end
+	return true
+end
+
+function RunDirector.IsIntro(): boolean
+	return state.intro
+end
+
+-- SKIP on the tutorial ride, before its stop: the run is called off and the crew walk into the hall.
+function RunDirector.CancelIntro(): boolean
+	if not state.intro or not RunRules.isRunPhase(state.phase) or state.phase == "Dwell" then
+		return false
+	end
+	if state.phase ~= "Boarding" and state.phase ~= "Junction" and state.phase ~= "Cruise" then
+		return false
+	end
+	transition("Lobby", nil)
 	return true
 end
 
