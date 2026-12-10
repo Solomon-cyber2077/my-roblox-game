@@ -722,6 +722,7 @@ local function keepTrail(player: Player, visitor: Visitor, name: string, value: 
 	end
 	visitor.trailRows += 1
 	keep(player, name, round(value, 1), fields)
+	diagnose(player, "trail", name, round(value, 1), fields)
 end
 
 local function characters(): { Instance }
