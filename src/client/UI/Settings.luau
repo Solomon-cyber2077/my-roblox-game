@@ -45,7 +45,7 @@ function SettingsUi.mount(gui: ScreenGui)
 			title = "GRAPHICS",
 			values = { "Quality", "Performance" },
 			toggle = false,
-			note = "Choose your preferred graphics mode.",
+			note = "Performance is for phones: it draws less so the game runs smoothly. On a computer, pick Quality.",
 		},
 		{
 			key = "BrokenThingMarkers",

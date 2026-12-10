@@ -48,6 +48,9 @@ local seed = tonumber(process.args[2]) or 424242
 local ALLCOLLIDE = process.env.ALLCOLLIDE == "1"
 -- COVER=1 also writes the remake's sight-only cover boxes (Tuning.SightCover), drawn see-through red
 local COVER = process.env.COVER == "1"
+-- PERF=1: the Performance build, as a phone draws it (no Detail parts; their DetailFallback stand-ins
+-- instead); otherwise Quality (the fallbacks left out)
+local PERF = process.env.PERF == "1"
 local CFrame = roblox.CFrame
 
 -- early, mid and late: three grade families (cold cyan, olive-grey, damp green-grey)
@@ -185,7 +188,14 @@ local function export(model: any, prefix: string): ({ any }, { any }, { [string]
 	end
 	for _, d in model:GetDescendants() do
 		local sightBox = COVER and d:IsA("BasePart") and d:HasTag(Tuning.SightCover.Group)
-		if d:IsA("BasePart") and (d.Transparency < 0.99 or (ALLCOLLIDE and d.CanCollide) or sightBox) then
+		local drawn = if d:IsA("BasePart")
+			then (if PERF then not d:HasTag("Detail") else not d:HasTag("DetailFallback"))
+			else true
+		if
+			drawn
+			and d:IsA("BasePart")
+			and (d.Transparency < 0.99 or (ALLCOLLIDE and d.CanCollide) or sightBox)
+		then
 			local p, r = frame(d.CFrame)
 			local c = if sightBox then { 220, 30, 30 } else rgb(d.Color)
 			local g = group(d)

@@ -402,12 +402,13 @@ function TreeVariety.build(parent: Instance, frame: CFrame, variant: number, rng
 					* CFrame.new(0, len * 0.65, 0)
 					* Kit.angles(0, rng:NextNumber(-70, 70), 0)
 					* Kit.angles(0, 0, rng:NextNumber(18, 38))
+				-- the forks are Quality only: a phone's tree keeps its trunk and limbs (Builders/PhoneSlim)
 				block(
 					parent,
 					Vector3.new(thick * 0.6, fl, thick * 0.6),
 					fork * CFrame.new(0, fl / 2, 0),
 					bark
-				)
+				):AddTag("Detail")
 				if not dead and dd.rng:NextNumber() < 0.5 then
 					table.insert(ends, { cf = fork * CFrame.new(0, fl, 0), sub = 0 })
 				end
