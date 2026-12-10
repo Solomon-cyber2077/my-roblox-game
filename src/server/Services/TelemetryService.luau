@@ -1216,6 +1216,16 @@ function TelemetryService.Transferring(players: { Player }, to: string, matchId:
 	end
 end
 
+function TelemetryService.TransferFailed(
+	player: Player,
+	to: string,
+	matchId: string?,
+	trace: string,
+	reason: string
+)
+	keep(player, "transfer_failed", 1, { to, matchId or "none", trace, reason })
+end
+
 -- A short opaque token for one teleport (no user id in it).
 function TelemetryService.NewTrace(): string
 	return string.sub(string.lower((string.gsub(HttpService:GenerateGUID(false), "-", ""))), 1, 10)

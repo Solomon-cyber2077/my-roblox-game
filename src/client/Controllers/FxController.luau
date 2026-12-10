@@ -320,6 +320,8 @@ local function onFx(kind: string, data: { [string]: any }?)
 	elseif kind == "Rescued" then
 		Overlay.blink(0.4)
 		Spectate.hide()
+	elseif kind == "NextTrainFailed" then
+		Spectate.nextTrainFailed()
 	elseif kind == "Flare" then
 		flare(d.position)
 	elseif kind == "Clutch" then

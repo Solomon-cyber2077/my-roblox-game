@@ -238,6 +238,10 @@ local function step(dt: number)
 	if offSince == nil and (status == "Afield" or status == "Straggler") then
 		offSince = os.clock()
 	end
+	local firstStopOff = tier == 1
+		and stop == 1
+		and Session.phase() == "Dwell"
+		and (status == "Afield" or status == "Straggler")
 	local grabbed = happening("Grabbed", run) and Tutorial.inline("SkillCheck", tier) ~= nil
 	Struggle.coach(if grabbed then textOf("SkillCheck") else "")
 	for _, prompt in T.Prompts do
@@ -251,12 +255,18 @@ local function step(dt: number)
 			seen[prompt.id] = true
 			if prompt.id == "Move" and movedAndSprinted then
 				markSeen(prompt.id) -- they already know (clutter list E1)
+			elseif prompt.id == "Loot" and firstStopOff then
+				table.insert(queue, 1, prompt.id)
 			else
 				table.insert(queue, prompt.id)
 			end
 		end
 	end
 	local shown = slotShown()
+	if shown and firstStopOff and queue[1] == "Loot" then
+		showing = nil
+		restUntil = 0
+	end
 	local current = showing
 	if current then
 		if shown then

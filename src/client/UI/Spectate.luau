@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local DeathCause = require(ReplicatedStorage.Shared.Logic.DeathCause)
+local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Registry = require(script.Parent.Parent.Registry)
 local Session = require(script.Parent.Parent.Session)
 local Theme = require(script.Parent.Theme)
@@ -29,6 +30,8 @@ local bar: ImageLabel
 local barLabel: TextLabel
 local arrows: { TextButton } = {}
 local nextTrain: TextButton
+local nextTrainCooldown = 1 / Remotes.List.NextTrain.rate
+local nextTrainRetryAt = 0
 local targetIndex = 1
 
 local function aliveOthers(): { Player }
@@ -70,6 +73,17 @@ end
 local function resetNextTrain()
 	nextTrain.Text = "NEXT TRAIN"
 	nextTrain:SetAttribute("Disabled", false)
+end
+
+function Spectate.nextTrainFailed()
+	-- A request can fail before the server's rate limit allows the next press.
+	local retryAt = os.clock() + nextTrainCooldown
+	nextTrainRetryAt = retryAt
+	task.delay(nextTrainCooldown, function()
+		if nextTrainRetryAt == retryAt then
+			resetNextTrain()
+		end
+	end)
 end
 
 local function cycle(step: number)
@@ -159,10 +173,14 @@ function Spectate.mount(gui: ScreenGui)
 		table.insert(arrows, arrow)
 	end
 	nextTrain = Ui.button("NEXT TRAIN", "Primary", function()
+		local pressedAt = os.clock()
+		if pressedAt < nextTrainRetryAt then
+			return
+		end
+		nextTrainRetryAt = pressedAt + nextTrainCooldown
 		nextTrain.Text = "BOARDING..."
 		nextTrain:SetAttribute("Disabled", true)
 		Net.Fire("NextTrain")
-		task.delay(16, resetNextTrain)
 	end, {
 		Name = "NextTrain",
 		Size = UDim2.fromOffset(200, 44),

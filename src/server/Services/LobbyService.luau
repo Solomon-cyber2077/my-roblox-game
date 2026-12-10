@@ -108,7 +108,11 @@ end
 -- First visit: a player who has never finished a tutorial run, is still idle in the hall and has not
 -- touched START or CANCEL is readied (Tuning.Lobby.FirstVisitAutoStart), as if they pressed START.
 local function autoStart(player: Player)
-	if player.Parent == nil or ready[player] or touchedReady[player] then
+	if player.Parent == nil then
+		return
+	end
+	StateService.SetPrivate(player, { "lobby", "autoStartAt" }, nil)
+	if ready[player] or touchedReady[player] then
 		return
 	end
 	local phase = Registry.RunDirector.Phase()
@@ -243,6 +247,7 @@ function LobbyService.Start()
 	NetService.Handle("SetReady", function(player, isReady: boolean)
 		ready[player] = isReady
 		touchedReady[player] = true
+		StateService.SetPrivate(player, { "lobby", "autoStartAt" }, nil)
 		-- CANCEL while waiting aboard for AGAIN leaves the AGAIN group and goes back to the hall
 		local current = card
 		if not isReady and aboardAgain[player] and current then
@@ -336,7 +341,8 @@ function LobbyService.Start()
 	end)
 	local function scheduleAutoStart(player: Player)
 		local after = Tuning.Lobby.FirstVisitAutoStart
-		if after then
+		if after > 0 then
+			StateService.SetPrivate(player, { "lobby", "autoStartAt" }, Workspace:GetServerTimeNow() + after)
 			task.delay(after, Safe.call, "LobbyService.autoStart", autoStart, player)
 		end
 	end

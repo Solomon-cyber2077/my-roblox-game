@@ -1597,8 +1597,15 @@ function Hud.mount(gui: ScreenGui)
 		end
 		-- two lines over the watch: where you are, then what the stop is doing beside the hour (red in last call); the
 		-- minutes are on the ring and the last ten seconds in the aperture
+		local warn = Registry.DepartureClock.Level()
+		local ticking = warn == "warning" or warn == "escalated"
+		local crewStatus = Session.status()
+		local firstStopRecall = run.tutorial == 1
+			and stop == 1
+			and ticking
+			and (crewStatus == "Afield" or crewStatus == "Straggler")
 		plateTitle.Text = title
-		plateStatus = if phase ~= "Cruise" then status else ""
+		plateStatus = if firstStopRecall then "RETURN TO TRAIN" elseif phase ~= "Cruise" then status else ""
 		plateTitle.TextColor3 = if statusColor == Theme.Color.oxblood
 			then Theme.Color.signal
 			else Theme.Color.bone
@@ -1607,11 +1614,9 @@ function Hud.mount(gui: ScreenGui)
 		if hurry or (phase == "Dwell" and timerValue < 30) then
 			wake(watchFade, 0.5)
 		end
-		updateWatch(now, left, lastCall, Session.status() == "Aboard")
+		updateWatch(now, left, lastCall, crewStatus == "Aboard")
 
 		-- Departure warning (Controllers/DepartureClock): ticking from T-30, shaking from T-10
-		local warn = Registry.DepartureClock.Level()
-		local ticking = warn == "warning" or warn == "escalated"
 		local remaining = Registry.DepartureClock.Remaining() or 0
 		tickHand.Visible = ticking
 		if ticking then
