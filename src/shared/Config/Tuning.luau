@@ -620,9 +620,10 @@ local Tuning = {
 			Performance = { specks = 8, fog = 4, blur = 0, sway = 0.85 },
 		},
 	},
-	-- what players read for each kind (the code keeps its ids): the Brute is "the Stoker" (owner 2026-11-18;
-	-- name check in IP-REGISTER)
-	HollowNames = { Stalker = "Stalker", Crawler = "Crawler", Brute = "Stoker" } :: { [string]: string },
+	-- what players read for each kind (the code keeps its ids, so Stoker* names in code mean this Hollow):
+	-- the Brute is "the Ashman" (owner 2026-11-26, "just Ashman"; it was "the Stoker" from 2026-11-18, a name
+	-- now worn by the resident Joseph Dutch)
+	HollowNames = { Stalker = "Stalker", Crawler = "Crawler", Brute = "Ashman" } :: { [string]: string },
 	-- The Brute's close-up remake (Config/BruteMeshes, tools/brute). Off: the block build, as today. On, it draws the
 	-- meshes once their ids are bound; the Brute itself stays benched above until its rule is built.
 	BruteRemake = {
@@ -910,6 +911,9 @@ local Tuning = {
 		LowCoalFraction = 0.25, -- coal below this share of the bunker: LowSupplies
 		ItemOffset = 3, -- studs from the container the errand item is left beside
 		ScanSeconds = 1, -- how often the crew's backpacks are checked for errand items
+		-- Ahead errands (Logic/NpcAhead: a resident asks each cruise for a haul from the stop ahead).
+		-- Off: no Ahead errand starts, whatever the resident's own switch says.
+		AheadErrands = false,
 	},
 	Lobby = {
 		SeatRetouchDelay = 1.5, -- seconds a lobby seat ignores touches after someone stands up

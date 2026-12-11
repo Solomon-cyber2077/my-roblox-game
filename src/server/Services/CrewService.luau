@@ -470,6 +470,7 @@ function CrewService.RecordDeposit(player: Player, receipt: Ledger.Receipt)
 	member.tally.partsDelivered += receipt.parts
 	member.tally.relicBrass += receipt.relicBrass
 	member.tally.relicsBanked += receipt.relics
+	Safe.call("NpcService.RecordHaul", Registry.NpcService.RecordHaul, receipt)
 	StateService.Update({ "stats" }, function(stats)
 		local s = stats or { coalDelivered = 0, partsDelivered = 0, relics = 0, stationsCleared = 0 }
 		s.coalDelivered += receipt.coal

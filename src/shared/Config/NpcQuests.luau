@@ -10,12 +10,20 @@
 	           beside one of the station's containers. Whoever carries it to the NPC
 	           and talks to them completes the errand.
 	  Survive  completes when the train leaves the route's last stop; everyone aboard counts.
+	  Ahead    each cruise asks for a haul from the stop chosen at the junction (Logic/NpcAhead):
+	           `wants[kind]` of that stop's strongest kind, banked from that stop, then handed in
+	           by talking to the NPC. `count` hand-ins in one run finish it; a quest with no
+	           `count` is a resident's standing errand (Config/Npcs `standing`), never finished.
+
+	Text: an empty string is a line slot the owner has not written yet. A resident whose lines or
+	errand text still has an empty slot never starts (Logic/NpcQuest.live), whatever `enabled` says.
+	Ahead text may use {station} (the stop ahead), {haul} (`haul[kind]`), {want} and {brought}.
 
 	Errands pay story, not Brass (docs/FINAL-DESIGN.md Design step 8): each stage tells its `story` line to
 	the Hand who finishes it, and the chain's last stage gives the resident's cosmetic (Config/Npcs).
 ]]
 
-export type QuestKind = "Find" | "Survive"
+export type QuestKind = "Find" | "Survive" | "Ahead"
 
 export type QuestDef = {
 	id: string,
@@ -26,8 +34,17 @@ export type QuestDef = {
 	stops: { number }?, -- Find: first and last stop the item can turn up at
 	story: string, -- told to the Hand whose stage this was, when it is done
 	brief: string, -- the tracker line while the errand is open
-	carried: string?, -- the tracker line once the crew has the item
+	carried: string?, -- the tracker line once the crew has the item (Ahead: once the want is met)
+	wants: { [string]: number }?, -- Ahead: how much of each kind a leg asks for
+	count: number?, -- Ahead: hand-ins in one run that finish it; nil for a standing errand
+	idle: string?, -- Ahead: the tracker line with no ask open (handed in, or a sealed stop)
+	haul: { [string]: string }?, -- Ahead: the word for each kind, for {haul}
 }
+
+-- Dutch's errand text is the owner's to write (the owner has a fill-in sheet).
+-- Every "" below is an unwritten slot; Dutch stays off until all of them are filled.
+local DUTCH_WANTS = table.freeze({ coal = 6, parts = 3, relic = 1 })
+local DUTCH_HAUL = table.freeze({ coal = "", parts = "", relic = "" })
 
 local Quests: { [string]: QuestDef } = {
 	MabelLuggage = {
@@ -60,11 +77,67 @@ local Quests: { [string]: QuestDef } = {
 		story = 'Mabel signs the manifest as the last stop falls behind. "Every name that went out... and these, here. These came back."',
 		brief = "Get Mabel and her final manifest through the last stop on the line.",
 	},
+	DutchAheadOne = {
+		id = "DutchAheadOne",
+		npc = "Dutch",
+		title = "",
+		kind = "Ahead",
+		wants = DUTCH_WANTS,
+		count = 1,
+		story = "",
+		brief = "",
+		carried = "",
+		idle = "",
+		haul = DUTCH_HAUL,
+	},
+	DutchAheadTwo = {
+		id = "DutchAheadTwo",
+		npc = "Dutch",
+		title = "",
+		kind = "Ahead",
+		wants = DUTCH_WANTS,
+		count = 2,
+		story = "",
+		brief = "",
+		carried = "",
+		idle = "",
+		haul = DUTCH_HAUL,
+	},
+	DutchAheadThree = {
+		id = "DutchAheadThree",
+		npc = "Dutch",
+		title = "",
+		kind = "Ahead",
+		wants = DUTCH_WANTS,
+		count = 3,
+		story = "",
+		brief = "",
+		carried = "",
+		idle = "",
+		haul = DUTCH_HAUL,
+	},
+	-- after the chain: the same ask every cruise, said thanks for with `story`, never finished
+	DutchStanding = {
+		id = "DutchStanding",
+		npc = "Dutch",
+		title = "",
+		kind = "Ahead",
+		wants = DUTCH_WANTS,
+		story = "",
+		brief = "",
+		carried = "",
+		idle = "",
+		haul = DUTCH_HAUL,
+	},
 }
 
 for id, def in Quests do
 	assert(def.id == id, `quest {id} has mismatched id {def.id}`)
 	assert(def.kind ~= "Find" or (def.item and def.stops), `Find quest {id} needs an item and stops`)
+	assert(
+		def.kind ~= "Ahead" or (def.wants and def.haul and def.idle),
+		`Ahead quest {id} needs wants, haul and idle`
+	)
 	table.freeze(def)
 end
 

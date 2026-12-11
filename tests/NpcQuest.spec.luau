@@ -76,8 +76,11 @@ describe("NpcQuest", function()
 	it("pays errands in story, never Brass (design step 8)", function()
 		for _, quest in Quests do
 			expect((quest :: any).brass).toBe(nil)
-			expect(#quest.story > 0).toBe(true)
 			expect(Npcs.List[quest.npc]).toBeTruthy()
+			-- an unwritten resident's story is an owner slot (""), and keeps it off (NpcQuest.live)
+			if NpcQuest.linesReady(Npcs.List[quest.npc]) then
+				expect(#quest.story > 0).toBe(true)
+			end
 		end
 	end)
 

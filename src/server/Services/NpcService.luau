@@ -8,6 +8,9 @@
 	          through DataService.Update; never blocks on a DataStore
 	  run     one errand per NPC, shared by the crew (Logic/NpcQuest has the co-op rules)
 	  lines   Config/NpcDialogue, picked by Logic/NpcDialogue
+	  ahead   Ahead errands (Logic/NpcAhead): each Cruise asks for the chosen stop's haul, each
+	          Dwell opens the count, every deposit (CrewService.RecordDeposit) adds to it
+	Only live residents (Logic/NpcQuest.live: enabled and every owner line written) are built.
 	The tracker is the private `quests` list (Types.QuestEntry); lines reach the speaker
 	through the Dialogue remote. Errand Brass is paid on the run summary (TakeErrands).
 ]]
@@ -21,6 +24,7 @@ local Shared = ReplicatedStorage.Shared
 local Npcs = require(Shared.Config.Npcs)
 local Quests = require(Shared.Config.NpcQuests)
 local Tuning = require(Shared.Config.Tuning)
+local NpcAhead = require(Shared.Logic.NpcAhead)
 local NpcDialogue = require(Shared.Logic.NpcDialogue)
 local NpcQuest = require(Shared.Logic.NpcQuest)
 local NpcSave = require(Shared.Logic.NpcSave)
@@ -140,7 +144,7 @@ local function startRun()
 	table.clear(startStages)
 	local crew = Registry.CrewService.MemberPlayers()
 	for _, npcId in Npcs.Order do
-		if Npcs.List[npcId].enabled then
+		if NpcQuest.live(Npcs.List[npcId]) then
 			local stages: { number } = {}
 			for _, player in crew do
 				local profile = DataService.WaitForProfile(player, 10)
@@ -151,7 +155,7 @@ local function startRun()
 					startStages[player][npcId] = stage
 				end
 			end
-			local rq = NpcQuest.start(npcId, stages)
+			local rq = NpcQuest.start(npcId, stages, { ahead = T.AheadErrands })
 			if rq then
 				runQuests[npcId] = rq
 			end
@@ -200,6 +204,46 @@ local function hideItems()
 	end
 end
 
+-- A new cruise: each Ahead errand asks for the stop the crew chose, and its per-leg lines can be
+-- said again. The Emergency Village's return to the line is the same leg, so it is skipped.
+local function turnAhead()
+	local destination = StateService.Get({ "run", "destination" }) :: Types.Destination?
+	local stop = Registry.RunDirector.NextStop()
+	if destination == nil then
+		return
+	end
+	local kind = NpcAhead.kindFor(destination.archetype, destination.sealed or destination.mystery)
+	local changed = false
+	for npcId, rq in runQuests do
+		if rq.ahead and rq.ahead.leg ~= stop and NpcQuest.turn(rq, kind, destination.name, stop) then
+			changed = true
+			for _, line in Npcs.List[npcId].lines do
+				if line.topic == "Ahead" or line.topic == "Handed" then
+					for _, said in heard do
+						said[line.id] = nil
+					end
+				end
+			end
+		end
+	end
+	if changed then
+		publishAll()
+	end
+end
+
+-- Docked at the stop an ask is for: from now on what the crew banks counts toward it.
+local function openAhead()
+	if Registry.RunDirector.IsVillageStop() then
+		return
+	end
+	local stop = Registry.RunDirector.NextStop()
+	for _, rq in runQuests do
+		if rq.ahead and rq.status == "Active" then
+			NpcAhead.open(rq.ahead, stop)
+		end
+	end
+end
+
 local function endRun()
 	for npcId, rq in runQuests do
 		if rq.status ~= "Done" then
@@ -220,8 +264,11 @@ end
 local function onPhase(nextPhase: string)
 	if nextPhase == "Boarding" then
 		task.spawn(Safe.call, "NpcService.startRun", startRun)
+	elseif nextPhase == "Cruise" then
+		Safe.call("NpcService.turnAhead", turnAhead)
 	elseif nextPhase == "Dwell" then
 		Safe.call("NpcService.hideItems", hideItems)
+		Safe.call("NpcService.openAhead", openAhead)
 	elseif nextPhase == "RunEnd" then
 		-- the last stop departed: errands that ride the whole line are done
 		if StateService.Get({ "run", "outcome" }) == "Victory" then
@@ -302,6 +349,17 @@ local function talk(player: Player, npcId: string)
 		if item and NpcQuest.canDeliver(rq, Registry.InventoryService.Has(player, item)) then
 			Registry.InventoryService.Consume(player, item)
 			complete(rq)
+		elseif NpcQuest.canHand(rq) then
+			local vars = NpcQuest.vars(rq)
+			if NpcQuest.hand(rq) then
+				complete(rq)
+			else
+				if rq.standing then
+					-- the standing errand's thanks, to the whole crew
+					notifyCrew(NpcDialogue.fill(Quests[rq.quest].story, vars))
+				end
+				publishAll()
+			end
 		end
 	end
 
@@ -321,6 +379,8 @@ local function talk(player: Player, npcId: string)
 		seen = entry.seen,
 		heardThisRun = heardNow,
 		talks = counts[npcId] or 0,
+		ask = if rq and rq.ahead then rq.ahead.ask else nil,
+		handed = if rq and rq.ahead then rq.ahead.handed else nil,
 	})
 	if line == nil then
 		return
@@ -342,7 +402,8 @@ local function talk(player: Player, npcId: string)
 			end
 		end)
 	end
-	NetService.Fire("Dialogue", player, { npc = npcId, name = def.name, role = def.role, text = line.text })
+	local text = NpcDialogue.fill(line.text, if rq then NpcQuest.vars(rq) else nil)
+	NetService.Fire("Dialogue", player, { npc = npcId, name = def.name, role = def.role, text = text })
 end
 
 -- A resident with a `walk` strolls her spots (Logic/ResidentWalk) once her R6 rig is dressed. The
@@ -438,7 +499,7 @@ function NpcService.Init()
 	for _, npcId in Npcs.Order do
 		local def = Npcs.List[npcId]
 		local post = def.post
-		if def.enabled and post then
+		if NpcQuest.live(def) and post then
 			local cframe = origin * CFrame.new(post.x, 0, post.z) * CFrame.Angles(0, math.rad(post.yaw), 0)
 			local figure = NpcFigure.build(def, cframe, folder)
 			-- walked through, never bumped into (WorldService: Residents and Players do not collide); the
@@ -488,6 +549,22 @@ function NpcService.Start()
 			Safe.call("NpcService.scan", scan)
 		end
 	end)
+end
+
+-- A deposit receipt (CrewService.RecordDeposit): adds to every open Ahead ask.
+function NpcService.RecordHaul(receipt: NpcAhead.Receipt)
+	local changed = false
+	for _, rq in runQuests do
+		local leg = rq.ahead
+		if leg and leg.open and rq.status == "Active" then
+			NpcAhead.record(leg, receipt, NpcQuest.want(rq))
+			rq.found = leg.found
+			changed = true
+		end
+	end
+	if changed then
+		publishAll()
+	end
 end
 
 -- Studio developer console (DevService `npcreset`): wipes a player's story with one NPC, or

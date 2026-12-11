@@ -772,7 +772,9 @@ local function seize(hollow: Hollow, target: Player, through: { def: Grabs.Def, 
 	-- the crew can tear at it to pull them free
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Pull free"
-	prompt.ObjectText = if def.pin then `{target.DisplayName} (pinned by the Stoker)` else target.DisplayName
+	prompt.ObjectText = if def.pin
+		then `{target.DisplayName} (pinned by the {Tuning.HollowNames.Brute})`
+		else target.DisplayName
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = 11
 	prompt.RequiresLineOfSight = false
@@ -874,7 +876,7 @@ local function pinHold(hollow: Hollow, final: boolean?)
 	hollow.model:SetAttribute("GrabStyle", def.id)
 	hollow.model:SetAttribute("GrabAt", serverNow())
 	if hold.prompt then
-		hold.prompt.ObjectText = `{hold.victim.DisplayName} (pinned by the Stoker)`
+		hold.prompt.ObjectText = `{hold.victim.DisplayName} (pinned by the {Tuning.HollowNames.Brute})`
 	end
 	NetService.Fire("Fx", hold.victim, "Veins", { at = serverNow() })
 	if not final then

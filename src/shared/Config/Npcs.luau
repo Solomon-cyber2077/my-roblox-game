@@ -47,6 +47,9 @@ export type NpcDef = {
 	enabled: boolean,
 	post: { x: number, z: number, yaw: number }?,
 	chain: { string },
+	-- an errand (Config/NpcQuests) run once the whole crew has finished the chain, so the resident
+	-- still has something to ask on every cruise; it never advances anyone's stage
+	standing: string?,
 	cosmetic: string?,
 	look: Look?,
 	-- The resident's Blender figure (Builders/NpcFigure): one mesh and its texture, uploaded under
@@ -119,24 +122,28 @@ local List: { [string]: NpcDef } = {
 			},
 		},
 		cosmetic = "hat_clerk",
-		-- the company's navy in a fitted bodice and plain skirt, a clerk's eyeshade, her punch
+		-- the company's crimson jacket with a gold sash over a navy skirt, a company cap, her punch
 		look = {
 			skin = { 234, 196, 168 },
 			hair = { 128, 112, 104 },
 			hairStyle = "Bun",
 			cut = "Bodice",
-			coat = { 40, 50, 78 },
+			coat = { 112, 30, 36 },
 			trim = { 201, 160, 82 },
 			lower = { 40, 46, 70 },
 			skirt = "Plain",
-			hat = "Visor",
+			hat = "Peaked",
 			prop = "Punch",
 		},
 		mesh = { meshId = 117337144385821, textureId = 134575749709709 },
 		rig = {
-			shirt = 80372871723917,
+			-- no face decal: the R15 head's own face, as the hall's passengers wear (owner 11-27: "make Mabel
+			-- and Dutch look similar to the NPCs. So simple, easy to do, and it fits the theme"); her painted
+			-- face (108135520416338) only drew in a corner of that head
+			-- the company jacket in crimson with a gold sash, and a crimson company cap in place of the
+			-- eyeshade (owner 11-27, "Company colours")
+			shirt = 80217271736208,
 			pants = 103978285622458,
-			face = 108135520416338,
 			-- Studio's OBJ import turns these pieces round (front to back), hence yaw 180
 			pieces = {
 				{
@@ -158,13 +165,13 @@ local List: { [string]: NpcDef } = {
 					size = { 1.339, 1.117, 1.469 },
 				},
 				{
-					name = "Eyeshade",
+					name = "CompanyCap",
 					limb = "Head",
-					mesh = 126616344315663,
-					texture = 125078973870979,
-					offset = { 0, 0.195, -0.18 },
+					mesh = 123639014463686, -- the porter's cap (Config/Passengers), in her crimson
+					texture = 76781993708302,
+					offset = { 0, 0.329, -0.148 },
 					yaw = 180,
-					size = { 1.556, 0.38, 1.839 },
+					size = { 1.62, 0.702, 1.908 },
 				},
 				{
 					name = "TicketPunch",
@@ -180,13 +187,115 @@ local List: { [string]: NpcDef } = {
 		lines = require(Dialogue.Mabel) :: any,
 	},
 	-- Reserved for the next passes; built from this table once enabled.
+	-- Dutch keeps the guard's van stove and asks, each cruise, for a haul from the stop ahead
+	-- (Config/NpcQuests kind Ahead). Off until the owner has written every line and errand slot
+	-- (Logic/NpcQuest.live checks) and Tuning.Npc.AheadErrands is on. Named by the owner (11-26):
+	-- "Joseph Dutch or just Dutch", role kept as Stoker; clean-shaven ("avoid giving him a mustache or beard").
 	Dutch = {
 		id = "Dutch",
-		name = "Dutch Calloway",
+		name = "Joseph Dutch",
 		role = "Stoker",
 		enabled = false,
-		chain = {},
-		lines = {},
+		-- the guard's van (x -66.2 to -90), platform side, opposite the pot-bellied stove (-68.7, -4.1)
+		-- and turned to it; checked in Studio 11-26: nothing within half a stud of his body, off the
+		-- walkway from the end door (z -2.1..2.1), the platform wall solid behind him (its side door
+		-- starts past x -80.8), clear of the cat (-71, -3.2), the rug and the wing chair (-73)
+		post = { x = -70.0, z = 3.0, yaw = -11 },
+		chain = { "DutchAheadOne", "DutchAheadTwo", "DutchAheadThree" },
+		standing = "DutchStanding",
+		-- the owner-passed look (v3, 11-26; tools/crew-clothing/dutch_textures.py, dutch_r6.py): a collarless
+		-- work shirt open at the throat and greyed with sweat, leather braces, sleeves rolled over heavy
+		-- forearms, leather gauntlets, a scorched leather apron with a rag in its tie, a red
+		-- neckerchief, moleskin trousers, heavy boots, a flat cap, clean-shaven. `look` colours the body
+		-- under the sheets and is the kit figure if the rig fails.
+		look = {
+			skin = { 214, 170, 138 },
+			hair = { 58, 46, 38 },
+			cut = "Sack",
+			coat = { 64, 62, 60 },
+			trim = { 52, 36, 26 },
+			neck = { 140, 46, 38 },
+			lower = { 46, 43, 40 },
+			apron = { 120, 84, 52 },
+			hat = "Flat",
+			hatColor = { 44, 42, 40 },
+			prop = "Cloth",
+		},
+		-- uploaded 11-26 under the owner's account after the look pass; offsets and sizes from
+		-- assets/crew-clothing/dutch-r6/manifest.json; the FBX imports turn pieces round, hence yaw 180
+		-- (as Mabel's and the passengers')
+		rig = {
+			-- the head's own face, like the passengers and Mabel (owner 11-27); a charcoal work shirt, goggles
+			-- on his cap and leather gauntlets (owner 11-27, "Dark and sooty")
+			shirt = 96266296246779,
+			pants = 119381088866998,
+			pieces = {
+				{
+					name = "HairCrop",
+					limb = "Head",
+					mesh = 125199967253101,
+					texture = 79975991459232,
+					offset = { 0, 0.088, 0.027 },
+					yaw = 180,
+					size = { 1.201, 0.627, 1.179 },
+				},
+				{
+					name = "FlatCap",
+					limb = "Head",
+					mesh = 89436786258345,
+					texture = 82805831844806,
+					offset = { 0, 0.528, -0.14 },
+					yaw = 180,
+					size = { 1.389, 0.604, 1.634 },
+				},
+				{
+					name = "Goggles",
+					limb = "Head",
+					mesh = 106684670934419,
+					texture = 94250204379540,
+					offset = { 0, 0.712, 0.027 },
+					yaw = 180,
+					size = { 1.623, 0.325, 1.496 },
+				},
+				{
+					name = "Apron",
+					limb = "Torso",
+					mesh = 137846745989069,
+					texture = 94250204379540,
+					offset = { 0, -0.526, -0.057 },
+					yaw = 180,
+					size = { 2.129, 3.248, 1.324 },
+				},
+				{
+					name = "Neckerchief",
+					limb = "Torso",
+					mesh = 108449736570804,
+					texture = 92635275971844,
+					offset = { -0.041, 0.951, 0.02 },
+					yaw = 180,
+					size = { 1.122, 0.388, 0.92 },
+				},
+				{
+					name = "GauntletRight",
+					limb = "Right Arm",
+					mesh = 115643078890861,
+					texture = 94250204379540,
+					offset = { 0, -0.642, 0 },
+					yaw = 180,
+					size = { 1.28, 0.765, 1.28 },
+				},
+				{
+					name = "GauntletLeft",
+					limb = "Left Arm",
+					mesh = 115643078890861,
+					texture = 94250204379540,
+					offset = { 0, -0.642, 0 },
+					yaw = 180,
+					size = { 1.28, 0.765, 1.28 },
+				},
+			},
+		},
+		lines = require(Dialogue.Dutch) :: any,
 	},
 	Varga = { id = "Varga", name = "Dr. Ines Varga", role = "Medic", enabled = false, chain = {}, lines = {} },
 	Pip = { id = "Pip", name = "Pip", role = "Stowaway", enabled = false, chain = {}, lines = {} },

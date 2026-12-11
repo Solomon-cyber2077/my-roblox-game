@@ -11,10 +11,17 @@
 
 	Errand status: Offered (nobody has talked to the NPC yet) -> Active -> Done,
 	or Failed when the run ends first. A failed errand stays at the same stage.
+
+	A resident is live (builds, talks, runs errands) only when it is enabled AND every line and
+	errand text slot is written (an empty string is an owner slot not filled yet). Ahead errands
+	(Logic/NpcAhead) also need `opts.ahead` (Tuning.Npc.AheadErrands). Once the whole crew has
+	finished a chain, a resident's `standing` errand runs instead; it never moves anyone's stage.
 ]]
 
 local Npcs = require(script.Parent.Parent.Config.Npcs)
 local Quests = require(script.Parent.Parent.Config.NpcQuests)
+local NpcAhead = require(script.Parent.NpcAhead)
+local NpcDialogue = require(script.Parent.NpcDialogue)
 
 export type Status = "Offered" | "Active" | "Done" | "Failed"
 
@@ -23,8 +30,12 @@ export type RunQuest = {
 	quest: string,
 	stage: number,
 	status: Status,
-	found: boolean, -- Find: someone in the crew is carrying the item
+	found: boolean, -- Find: someone in the crew is carrying the item; Ahead: the leg's want is met
+	standing: boolean?, -- the resident's standing errand (after the chain)
+	ahead: NpcAhead.Leg?, -- Ahead: this leg's ask
 }
+
+export type StartOpts = { ahead: boolean? }
 
 export type Credit = { advance: boolean, story: string? }
 
@@ -53,17 +64,135 @@ function NpcQuest.runStage(stages: { number }, chainLength: number): number?
 	return lowest
 end
 
-function NpcQuest.start(npcId: string, stages: { number }): RunQuest?
-	local def = Npcs.List[npcId]
-	if def == nil or not def.enabled then
+local function filled(text: string?): boolean
+	return text == nil or text ~= ""
+end
+
+local function questReady(quest: Quests.QuestDef?): boolean
+	if quest == nil then
+		return false
+	end
+	if quest.title == "" or quest.story == "" or quest.brief == "" or not filled(quest.carried) then
+		return false
+	end
+	if quest.kind == "Ahead" then
+		if quest.carried == nil or not filled(quest.idle) then
+			return false
+		end
+		for _, kind in NpcAhead.KINDS do
+			local word = (quest.haul or {})[kind]
+			if word == nil or word == "" then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- Every line and every errand text the resident uses is written (no empty owner slot left).
+function NpcQuest.linesReady(def: Npcs.NpcDef): boolean
+	if #def.lines == 0 then
+		return false
+	end
+	for _, line in def.lines do
+		if line.text == "" then
+			return false
+		end
+	end
+	for _, id in def.chain do
+		if not questReady(Quests[id]) then
+			return false
+		end
+	end
+	return def.standing == nil or questReady(Quests[def.standing])
+end
+
+-- Whether the resident is built and talks: switched on and fully written.
+function NpcQuest.live(def: Npcs.NpcDef?): boolean
+	return def ~= nil and def.enabled and NpcQuest.linesReady(def)
+end
+
+local function make(def: Npcs.NpcDef, quest: Quests.QuestDef, stage: number, opts: StartOpts?): RunQuest?
+	if quest.kind == "Ahead" and not (opts and opts.ahead) then
+		return nil
+	end
+	local rq: RunQuest = { npc = def.id, quest = quest.id, stage = stage, status = "Offered", found = false }
+	if quest.kind == "Ahead" then
+		rq.ahead = NpcAhead.newLeg()
+	end
+	return rq
+end
+
+-- The run's errand for a resident from its definition (NpcQuest.start looks it up by id).
+function NpcQuest.startFor(def: Npcs.NpcDef?, stages: { number }, opts: StartOpts?): RunQuest?
+	if def == nil or not NpcQuest.live(def) then
 		return nil
 	end
 	local stage = NpcQuest.runStage(stages, #def.chain)
-	local quest = if stage then NpcQuest.questAt(npcId, stage) else nil
-	if stage == nil or quest == nil then
-		return nil
+	if stage == nil then
+		local standing = if def.standing and #stages > 0 then Quests[def.standing] else nil
+		local rq = if standing then make(def, standing, #def.chain + 1, opts) else nil
+		if rq then
+			rq.standing = true
+		end
+		return rq
 	end
-	return { npc = npcId, quest = quest.id, stage = stage, status = "Offered", found = false }
+	local id = def.chain[stage]
+	local quest = if id then Quests[id] else nil
+	return if quest then make(def, quest, stage, opts) else nil
+end
+
+function NpcQuest.start(npcId: string, stages: { number }, opts: StartOpts?): RunQuest?
+	return NpcQuest.startFor(Npcs.List[npcId], stages, opts)
+end
+
+-- A new cruise: an Ahead errand asks for the stop the crew chose. Returns whether it is Ahead.
+function NpcQuest.turn(rq: RunQuest, kind: string?, station: string?, stop: number): boolean
+	local leg = rq.ahead
+	if leg == nil or rq.status == "Done" or rq.status == "Failed" then
+		return false
+	end
+	NpcAhead.turn(leg, kind, station, stop)
+	rq.found = false
+	return true
+end
+
+-- Talking to the resident while the leg's want is met hands it in.
+function NpcQuest.canHand(rq: RunQuest): boolean
+	return rq.ahead ~= nil and rq.status == "Active" and NpcAhead.canHand(rq.ahead)
+end
+
+-- Hands the leg in; returns true when that finishes the errand (the caller completes it).
+function NpcQuest.hand(rq: RunQuest): boolean
+	if not NpcQuest.canHand(rq) then
+		return false
+	end
+	local leg = rq.ahead :: NpcAhead.Leg
+	local finished = NpcAhead.hand(leg, if rq.standing then nil else Quests[rq.quest].count)
+	rq.found = false
+	return finished
+end
+
+-- What the leg's ask wants, for the tracker and lines.
+function NpcQuest.want(rq: RunQuest): number
+	local leg = rq.ahead
+	local wants = Quests[rq.quest].wants
+	return if leg and wants and leg.ask then wants[leg.ask] or 0 else 0
+end
+
+-- Placeholders an Ahead errand's text may use.
+function NpcQuest.vars(rq: RunQuest): { [string]: string | number }
+	local leg = rq.ahead
+	if leg == nil then
+		return {}
+	end
+	local quest = Quests[rq.quest]
+	return {
+		station = leg.station or "",
+		haul = if leg.ask then (quest.haul or {})[leg.ask] or "" else "",
+		want = NpcQuest.want(rq),
+		brought = leg.brought,
+	}
 end
 
 -- Talking to the NPC while the errand is on offer takes it on.
@@ -111,6 +240,9 @@ end
 -- What finishing the errand gives one crew member, by their own saved stage: the Hand at this
 -- stage moves on and hears its story; anyone else simply lent a hand.
 function NpcQuest.credit(rq: RunQuest, playerStage: number): Credit
+	if rq.standing then
+		return { advance = false }
+	end
 	if playerStage == rq.stage then
 		return { advance = true, story = Quests[rq.quest].story }
 	end
@@ -127,7 +259,15 @@ function NpcQuest.trackerText(rq: RunQuest): string
 		return "Done. Paid at the last stop."
 	elseif rq.status == "Failed" then
 		return "The line ran out first."
-	elseif rq.found and quest.carried then
+	end
+	local leg = rq.ahead
+	if leg then
+		local vars = NpcQuest.vars(rq)
+		local open = leg.ask ~= nil and leg.ask ~= "sealed" and not leg.handed
+		local text = if not open then quest.idle elseif rq.found then quest.carried else quest.brief
+		return NpcDialogue.fill(text or quest.brief, vars)
+	end
+	if rq.found and quest.carried then
 		return quest.carried
 	end
 	return quest.brief
