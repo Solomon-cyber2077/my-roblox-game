@@ -115,6 +115,11 @@ local function autoStart(player: Player)
 	if ready[player] or touchedReady[player] then
 		return
 	end
+	if Registry.TutorialService.Deciding(player) then
+		-- the tutorial ride is still being decided: try again shortly
+		task.delay(1, Safe.call, "LobbyService.autoStart", autoStart, player)
+		return
+	end
 	local phase = Registry.RunDirector.Phase()
 	if phase ~= "Lobby" and phase ~= "Countdown" then
 		return
@@ -361,8 +366,7 @@ function LobbyService.Start()
 	local function arrive(player: Player)
 		table.insert(joinOrder, player)
 		task.spawn(function()
-			local ok, intro = pcall(Registry.TutorialService.TryIntro, player)
-			if not (ok and intro) and player.Parent then
+			if not Registry.TutorialService.TryIntro(player) and player.Parent then
 				LobbyService.Spawn(player)
 			end
 		end)

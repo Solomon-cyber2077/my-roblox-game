@@ -911,7 +911,7 @@ end
 -- The first visit's tutorial ride (Tuning.Run.Intro) for one new player: a solo run of
 -- Intro.Stops stops, started at once in this server. False when a run is already under way.
 function RunDirector.LaunchIntro(player: Player): boolean
-	if state.phase ~= "Lobby" then
+	if state.phase ~= "Lobby" and state.phase ~= "Countdown" then
 		return false
 	end
 	state.intro = true

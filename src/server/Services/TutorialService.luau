@@ -210,33 +210,75 @@ end
 -- it) joining a hall with no run under way is put straight on the train for a one-stop scripted run,
 -- with the welcome card (private tutorial.welcome) offering RIDE ALONG or SKIP. False: spawn in the
 -- hall as before (a returning player, a run already going, the profile slow or unloaded).
-function TutorialService.TryIntro(player: Player): boolean
+local deciding: { [Player]: boolean } = {}
+
+-- True while TryIntro has not yet decided for this player (LobbyService holds its auto-start).
+function TutorialService.Deciding(player: Player): boolean
+	return deciding[player] == true
+end
+
+-- Why the last TryIntro did not start the ride, kept on the profile (seenHints.IntroSkip_<reason>) for review.
+local function skipped(player: Player, reason: string): boolean
+	print(`[Tutorial] intro skipped for {player.UserId}: {reason}`)
+	if DataService.IsLoaded(player) then
+		DataService.Update(player, function(p)
+			p.seenHints[`IntroSkip_{reason}`] = true
+		end)
+	end
+	return false
+end
+
+local function tryIntro(player: Player): boolean
 	if not Tuning.Run.Intro.Enabled then
 		return false
 	end
-	local profile = DataService.WaitForProfile(player, 8)
-	if profile == nil or player.Parent == nil or not DataService.IsLoaded(player) then
+	local profile = DataService.WaitForProfile(player, 25)
+	if player.Parent == nil then
 		return false
 	end
-	if
-		TutorialService.Runs(player) > 0
-		or (profile.stats.runs or 0) > 0
-		or profile.seenHints.IntroOffered
-	then
+	if profile == nil or not DataService.IsLoaded(player) then
+		return skipped(player, if profile == nil then "no_profile" else "not_loaded")
+	end
+	if profile.seenHints.IntroOffered then
 		return false
 	end
-	if Registry.RunDirector.Phase() ~= "Lobby" or Registry.LobbyService.ReadyCount() > 0 then
+	if TutorialService.Runs(player) > 0 or (profile.stats.runs or 0) > 0 then
 		return false
+	end
+	local phase = Registry.RunDirector.Phase()
+	if phase ~= "Lobby" and phase ~= "Countdown" then
+		return skipped(player, `phase_{phase}`)
+	end
+	local others = 0
+	for _, other in Registry.LobbyService.ReadyPlayers() do
+		if other ~= player then
+			others += 1
+		end
+	end
+	if others > 0 then
+		return skipped(player, "others_ready")
 	end
 	DataService.Update(player, function(p)
 		p.seenHints.IntroOffered = true
 	end)
 	if not Registry.RunDirector.LaunchIntro(player) then
-		return false
+		return skipped(player, "launch_refused")
 	end
 	StateService.SetPrivate(player, { "tutorial", "welcome" }, true)
 	TutorialService.Step(player, "welcome_shown")
 	return true
+end
+
+function TutorialService.TryIntro(player: Player): boolean
+	deciding[player] = true
+	local ok, result = pcall(tryIntro, player)
+	deciding[player] = nil
+	if not ok then
+		warn(`[Tutorial] intro failed for {player.UserId}: {result}`)
+		skipped(player, "error")
+		return false
+	end
+	return result
 end
 
 -- Studio only (DevService `intro`): the tutorial ride with its welcome card, without the profile checks.
