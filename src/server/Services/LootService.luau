@@ -100,12 +100,7 @@ local function makePrompt(
 end
 
 -- floorY: the floor the pickup rests on, for a container on an upper floor; nil on the ground.
-local function spawnPickup(
-	itemId: string,
-	position: Vector3,
-	floorY: number?,
-	allowed: ((Player) -> boolean)?
-): boolean
+local function spawnPickup(itemId: string, position: Vector3, floorY: number?): boolean
 	local built = StationService.Built()
 	local plan = StationService.Plan()
 	if built == nil or plan == nil then
@@ -124,7 +119,10 @@ local function spawnPickup(
 	local body = piece.PrimaryPart :: BasePart
 	local prompt = makePrompt(body, "Pickup", Items[itemId].name, "Pick up", PICKUP_HOLD, slab.id)
 	prompt.Triggered:Connect(function(player)
-		if not canInteract(player, prompt) or piece.Parent == nil or (allowed and not allowed(player)) then
+		if not canInteract(player, prompt) or piece.Parent == nil then
+			return
+		end
+		if not Registry.WalkUpService.CanPickUp(player, itemId) then
 			return
 		end
 		local leftovers = Registry.InventoryService.Give(player, { itemId })
@@ -259,8 +257,8 @@ function LootService.DevSearchNearest(player: Player): boolean
 	return best.model:GetAttribute("Searched") == true
 end
 
-function LootService.DropAt(itemId: string, position: Vector3, allowed: ((Player) -> boolean)?): boolean
-	return spawnPickup(itemId, position, nil, allowed)
+function LootService.DropAt(itemId: string, position: Vector3): boolean
+	return spawnPickup(itemId, position, nil)
 end
 
 return LootService

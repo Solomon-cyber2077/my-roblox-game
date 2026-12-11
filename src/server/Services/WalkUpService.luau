@@ -61,12 +61,25 @@ end
 local function handOf(player: Player, e: Config.Errand): WalkUp.HandState?
 	local profile = DataService.GetProfile(player)
 	if
-		not profile or not WalkUp.eligible(profile.stats.nonTutorialRuns, Registry.RunDirector.TutorialTier())
+		not profile
+		or Registry.RunDirector.IsIntro()
+		or not WalkUp.eligible(profile.stats.nonTutorialRuns, Registry.RunDirector.TutorialTier())
 	then
 		return nil
 	end
 	local entry = progress(profile, e.npc)
 	return { done = entry.done[e.quest] == true, approached = entry.seen[Config.seenKey(e.id)] == true }
+end
+
+-- Check every world pickup, including watches dropped from a pack.
+function WalkUpService.CanPickUp(player: Player, itemId: string): boolean
+	for _, def in Config.List do
+		local quest = Quests[def.quest]
+		if quest and quest.item == itemId then
+			return errand == def and handOf(player, def) ~= nil
+		end
+	end
+	return true
 end
 
 local function phase(): string
@@ -313,17 +326,7 @@ local function hideItem()
 	local handle: StationBuilder.ContainerHandle = rng:pick(pool)
 	local angle = rng:range(0, math.pi * 2)
 	local offset = Vector3.new(math.cos(angle), 0, math.sin(angle)) * Tuning.Npc.ItemOffset
-	local e = errand
-	if e == nil then
-		return
-	end
-	Registry.LootService.DropAt(
-		Quests[q.quest].item :: string,
-		handle.promptPart.Position + offset,
-		function(player)
-			return handOf(player, e) ~= nil
-		end
-	)
+	Registry.LootService.DropAt(Quests[q.quest].item :: string, handle.promptPart.Position + offset)
 end
 
 -- Someone in the crew carrying the item changes the tracker line.
