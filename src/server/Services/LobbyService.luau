@@ -355,9 +355,11 @@ function LobbyService.Start()
 			task.delay(after, Safe.call, "LobbyService.autoStart", autoStart, player)
 		end
 	end
-	Players.PlayerAdded:Connect(function(player)
+	-- every arrival takes the same path, including players already in the server when this runs
+	-- (the first player of a fresh server can arrive before PlayerAdded is connected):
+	-- a brand-new player rides the tutorial at once (TutorialService.TryIntro); everyone else the hall
+	local function arrive(player: Player)
 		table.insert(joinOrder, player)
-		-- a brand-new player rides the tutorial at once (TutorialService.TryIntro); everyone else the hall
 		task.spawn(function()
 			local ok, intro = pcall(Registry.TutorialService.TryIntro, player)
 			if not (ok and intro) and player.Parent then
@@ -365,11 +367,10 @@ function LobbyService.Start()
 			end
 		end)
 		scheduleAutoStart(player)
-	end)
+	end
+	Players.PlayerAdded:Connect(arrive)
 	for _, player in Players:GetPlayers() do
-		table.insert(joinOrder, player)
-		task.spawn(LobbyService.Spawn, player)
-		scheduleAutoStart(player)
+		arrive(player)
 	end
 
 	-- profiles load, players join, leave and come home from runs: keep the host and cap current
