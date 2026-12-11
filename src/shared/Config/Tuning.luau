@@ -818,7 +818,7 @@ local Tuning = {
 	-- Roblox badges for first-session steps (Config/Telemetry Funnels step names -> badge id), awarded
 	-- once by Services/TelemetryService. 0: off until the badge is made on the Creator Hub.
 	Badges = table.freeze({
-		first_board = 0, -- "All Aboard": boarded a train
+		first_board = 3574196658012337, -- "All Aboard": boarded a train
 		survived_stop1 = 699845703193427, -- "Back Aboard": survived the first stop
 		first_escape = 4432699696244322, -- "Slipped the Grip": broke free of a Hollow
 		reached_stop3 = 1994560161369829, -- "Third Platform": reached stop 3
