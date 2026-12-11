@@ -129,6 +129,10 @@ Commands.skip = function()
 	Registry.RunDirector.ForceAdvance()
 end
 
+Commands.intro = function(player)
+	print("[Dev] intro", Registry.TutorialService.DevIntro(player))
+end
+
 Commands.warp = function(_, args)
 	Registry.RunDirector.DevWarp(tonumber(args[1]) or 10)
 end

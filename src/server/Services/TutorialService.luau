@@ -239,6 +239,16 @@ function TutorialService.TryIntro(player: Player): boolean
 	return true
 end
 
+-- Studio only (DevService `intro`): the tutorial ride with its welcome card, without the profile checks.
+function TutorialService.DevIntro(player: Player): boolean
+	if not Registry.RunDirector.LaunchIntro(player) then
+		return false
+	end
+	StateService.SetPrivate(player, { "tutorial", "welcome" }, true)
+	TutorialService.Step(player, "welcome_shown")
+	return true
+end
+
 function TutorialService.Init() end
 
 function TutorialService.Start()
