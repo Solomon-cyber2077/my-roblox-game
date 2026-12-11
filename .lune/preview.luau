@@ -295,6 +295,11 @@ local Sky = load(Client.Scenery.Sky)
 local Heavens = load(Client.Scenery.Heavens)
 local Biomes = load(Client.Scenery.Biomes)
 local Omens = load(Shared.Logic.Omens)
+-- --weather=<kind> draws a stop's weather (Config/Weather) at full strength: the air, the storm,
+-- and the falling snow or rain as points round the camera (the viewer's approximation)
+local Weather = load(Shared.Logic.Weather)
+local weatherKind = options.weather
+local weatherDef = if weatherKind then Weather.def(weatherKind) else nil
 local SkyExport = require("./lib/SkyExport")
 
 local hour = tonumber(options.hour) or 26
@@ -357,6 +362,9 @@ local function skyAt(now: number, still: boolean, dt: number?): ({ [string]: any
 	local dark = Sky.darkness(hour)
 	local omen = forcedOmen(now, still) or (if #forced > 0 then nil else Omens.at(seed, now, dark))
 	local storm = math.max(def.storm, Tuning.Sky.DryLightning * dark)
+	if weatherDef then
+		storm = math.max(storm, weatherDef.storm or 0)
+	end
 	local strike = Omens.omenStrike(omen, now) or Omens.strike(seed, now, storm)
 	local flash = Omens.flash(strike, now)
 	if still and options.flash then
@@ -403,6 +411,9 @@ local function skyAt(now: number, still: boolean, dt: number?): ({ [string]: any
 	if options.floor ~= "0" then
 		drawn = Sky.floor(drawn, Tuning.Visibility.Radius)
 	end
+	if weatherDef then
+		drawn = Sky.weather(drawn, weatherDef, 1)
+	end
 	local speed = if rideSeconds > 0 then Tuning.Motion.CruiseSpeed else 0
 	local wind = Sky.wind(speed, now)
 	Heavens.update(rig, drawn, {
@@ -445,6 +456,18 @@ fs.writeFile(
 		sky = sky,
 		heavens = heavens,
 		frames = frames,
+		weather = if weatherDef
+			then {
+				kind = weatherKind,
+				fall = weatherDef.fall,
+				rate = weatherDef.rate or 0,
+				heavy = weatherDef.heavy or 0,
+				wind = weatherDef.wind or 0,
+				mist = weatherDef.mist or 0,
+				banks = weatherDef.banks or 0,
+				rime = weatherDef.rime or 0,
+			}
+			else nil,
 	})
 )
 print(

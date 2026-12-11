@@ -32,6 +32,7 @@ local Shared = ReplicatedStorage.Shared
 local Journey = require(Shared.Logic.Journey)
 local Omens = require(Shared.Logic.Omens)
 local Visibility = require(Shared.Logic.Visibility)
+local Weather = require(Shared.Logic.Weather)
 local Tuning = require(Shared.Config.Tuning)
 local MathX = require(Shared.Util.MathX)
 
@@ -824,6 +825,35 @@ function Sky.floor(state: State, radius: number, phone: boolean?): State
 	out.outdoor = atLeast(state.outdoor, V.OutdoorFloor, radius, if phone then P.OutdoorLift else 1)
 	out.exposure = math.max(state.exposure, V.ExposureFloor + (if phone then P.ExposureLift else 0))
 	out.density = math.min(state.density, V.DensityCap)
+	return out
+end
+
+-- A stop's weather on the drawn look (Logic/Weather, Tuning.Weather), `s` 0..1 how far it has rolled
+-- in: thicker, tinted air, a darker sky in a storm. An offset like the departure fog, applied after the
+-- readability floor; the density cap (Tuning.Visibility.DensityCap) and the ambient floors still hold.
+function Sky.weather(state: State, def: Weather.Def, s: number): State
+	if s <= 0 or state.hidden then
+		return state
+	end
+	local out = table.clone(state)
+	out.density = math.min(state.density + (def.density or 0) * s, Tuning.Visibility.DensityCap)
+	out.haze = math.max(state.haze, math.min(state.haze + (def.haze or 0) * s, Tuning.Weather.HazeCap))
+	local air = def.air
+	if air then
+		local tint = rgb(air[1], air[2], air[3])
+		out.air = state.air:Lerp(tint, air[4] * s)
+		out.decay = state.decay:Lerp(tint, air[4] * s * 0.5)
+	end
+	out.brightness = state.brightness * (1 - (def.dim or 0) * s)
+	-- a storm's cloud or thick fog draws over the moon: a dim smudge, not a crisp disc
+	local hide = (def.moon or 0) * s
+	if hide > 0 then
+		local moon = table.clone(state.moon)
+		moon.veil = math.max(moon.veil, hide)
+		moon.visible *= 1 - 0.85 * hide
+		moon.brightness *= 1 - 0.6 * hide
+		out.moon = moon
+	end
 	return out
 end
 

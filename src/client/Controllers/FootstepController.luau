@@ -131,13 +131,26 @@ local function play(character: Model, cue: string, position: Vector3, gain: numb
 		pitch = slot.pitch * (1 + (math.random() * 2 - 1) * T.PitchJitter)
 	end
 	local own = player == Players.LocalPlayer
-	audio.Play(
-		cue,
-		position,
-		gain,
-		pitch,
-		if own then { muffle = T.OwnMuffle } else { rollOff = T.CrewRollOff }
-	)
+	local shape = if own then { muffle = T.OwnMuffle } else { rollOff = T.CrewRollOff }
+	audio.Play(cue, position, gain, pitch, shape)
+	-- on ground the stop's rain has soaked, a splash under the step (Tuning.Weather; not aboard, not in snow)
+	if
+		boots
+		and Tuning.Weather.Enabled
+		and string.sub(cue, 1, 9) ~= "StepTrain"
+		and string.sub(cue, 1, 8) ~= "StepSnow"
+	then
+		local soaked = if Registry.AtmosphereController then Registry.AtmosphereController.Soaked() else 0
+		if soaked > 0.2 then
+			audio.Play(
+				`StepWet{math.random(1, 5)}`,
+				position,
+				gain * Tuning.Weather.WetStep * soaked,
+				pitch,
+				shape
+			)
+		end
+	end
 end
 
 --[[

@@ -396,6 +396,49 @@ local Tuning = {
 		},
 	},
 
+	-- Weather kinds at the stops (Logic/Weather; the kinds and each country's odds in Config/Weather):
+	-- snow falling and settling, snowstorms, snow already lying, light and heavy rain, thunderstorms,
+	-- light and thick fog, ground mist, freezing fog. Each stop's weather comes from its layout seed,
+	-- so every client sees the same. Storms and thick fog cut a Hollow's sight too. Off keeps today's
+	-- showers and the snowy countries' thin snow sheet.
+	Weather = {
+		Enabled = false,
+		Force = nil :: string?, -- a Config/Weather kind every stop gets (Studio looks); nil rolls it
+		RampIn = 12, -- seconds before the doors open that the weather starts rolling in (full as they open)
+		CoverStep = 0.04, -- settled snow redraws when its cover has moved this much
+		SightFloor = 0.5, -- a Hollow never sees less than this share of its sight range
+		-- the weather's haze stops adding at this Atmosphere.Haze, so fog plus a Hollow's dread never goes
+		-- back to the flat, low-contrast look (owner 11-16: "tune down the effects that appear when one is
+		-- near, especially the low contrast"); fog's depth comes from its banks and mist instead
+		HazeCap = 3.2,
+		-- the Performance setting draws the same weather with less: what changes play (the air's
+		-- thickness, the storm, a Hollow's sight) stays whole
+		PhoneRate = 0.4, -- share of the falling particles
+		PhoneBanks = 3, -- fog banks (Quality: Banks)
+		-- built-in textures that are solid enough to show small: a square stretched into a rain streak,
+		-- a hard white dot for a snowflake (the sparkle and smoke textures draw nearly nothing that small)
+		Streak = "rbxasset://textures/particles/SquareParticle.png",
+		Flake = "rbxasset://textures/smallWhiteCircle.png",
+		RainNear = 50, -- studs: the square the near rain falls in round the camera
+		RainRate = 3000, -- near drops a second at full rain
+		LensGap = 2.5, -- studs: the rain's hole on the path that falls onto the camera, so no drop crosses the lens
+		SnowGap = 4, -- studs: the near snow's hole (a flake this near would fill the screen)
+		FarGap = 10, -- studs: the far snow's hole (its flakes are bigger)
+		Banks = 8,
+		-- sounds (Scenery/WeatherSound): what the rain falls on, the ground soaking and drying, the snow
+		WetRise = 12, -- seconds for the ground to soak through once it rains hard
+		WetDry = 70, -- seconds for soaked ground to dry once the rain stops
+		WetStep = 0.7, -- gain of the splash under a step on soaked ground
+		Hush = 8, -- dB lying snow takes off the outdoor sounds' top end at full cover
+		WallReach = 14, -- studs: a wall this near drips off its eaves in the rain and sheds snow
+		OneShotGap = 3.5, -- seconds between weather one-shots (drips aside), so they never pile up
+		DripGap = { 0.7, 2.8 }, -- seconds between drips off an eave, soaked to just damp
+		SlideGap = { 35, 80 }, -- seconds between snow sliding off a roof
+		CreakGap = { 40, 95 }, -- seconds between a tree creaking under snow or in a gale
+		WhisperGap = { 24, 50 }, -- seconds between the fog's whispers
+		WhisperRange = { 55, 95 }, -- studs out in the fog they come from
+	},
+
 	-- Omens and storms in the night sky (Logic/Omens). Every client rolls the same schedule
 	-- from the run seed and the server clock. `dark` is how deep into the night the run is:
 	-- 0 at dusk and dawn, 1 at the darkest hour (Scenery/Sky).

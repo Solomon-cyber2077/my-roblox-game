@@ -447,6 +447,70 @@ export class Viewer {
 		if (data.sky) this.applySky(data.sky);
 		this.setHeavens(data.heavens);
 		this.frameIndex = -1;
+		this.weather = data.weather || null;
+	}
+
+	// A stop's weather (preview --weather): snow as soft points, rain as streaks, ground mist and fog
+	// banks as faint flat sprites, all round the camera, lit by the sky. Placement only, a stand-in
+	// for Roblox's particles (Scenery/WeatherFx).
+	placeWeather() {
+		if (!this.weather || this.weatherPlaced) return;
+		this.weatherPlaced = true;
+		const w = this.weather;
+		const cam = this.camera.position;
+		const sky = this.skyState || {};
+		const light = Math.min(1, 0.25 + (sky.brightness || 0.5) * 0.35);
+		let seed = 12345;
+		const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+		const lean = w.wind / 9;
+		if (w.fall === 'Snow') {
+			const count = Math.round(9000 * w.rate);
+			const pos = new Float32Array(count * 3);
+			for (let i = 0; i < count; i++) {
+				const r = 4 + Math.pow(rnd(), 0.8) * 140, a = rnd() * Math.PI * 2;
+				pos[i * 3] = cam.x + Math.cos(a) * r;
+				pos[i * 3 + 1] = cam.y - 8 + rnd() * 40;
+				pos[i * 3 + 2] = cam.z + Math.sin(a) * r;
+			}
+			const geo = new THREE.BufferGeometry();
+			geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+			const mat = new THREE.PointsMaterial({ color: new THREE.Color(0.9 * light, 0.92 * light, 0.97 * light), size: 0.32, sizeAttenuation: true, transparent: true, opacity: 0.85, depthWrite: false, fog: true });
+			this.scene.add(new THREE.Points(geo, mat));
+		} else if (w.fall === 'Rain') {
+			const count = Math.round(7000 * (w.rate + w.heavy));
+			const pos = new Float32Array(count * 6);
+			for (let i = 0; i < count; i++) {
+				const r = 3 + Math.pow(rnd(), 0.8) * 120, a = rnd() * Math.PI * 2;
+				const x = cam.x + Math.cos(a) * r, y = cam.y - 8 + rnd() * 40, z = cam.z + Math.sin(a) * r;
+				pos.set([x, y, z, x - lean * 0.4, y - 3.2, z], i * 6);
+			}
+			const geo = new THREE.BufferGeometry();
+			geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+			const mat = new THREE.LineBasicMaterial({ color: new THREE.Color(0.62 * light, 0.68 * light, 0.76 * light), transparent: true, opacity: 0.45, depthWrite: false, fog: true });
+			this.scene.add(new THREE.LineSegments(geo, mat));
+		}
+		const flats = Math.round(260 * w.mist + 120 * w.banks);
+		if (flats > 0) {
+			const canvas = document.createElement('canvas');
+			canvas.width = canvas.height = 64;
+			const g = canvas.getContext('2d');
+			const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+			grad.addColorStop(0, 'rgba(255,255,255,1)');
+			grad.addColorStop(1, 'rgba(255,255,255,0)');
+			g.fillStyle = grad;
+			g.fillRect(0, 0, 64, 64);
+			const tex = new THREE.CanvasTexture(canvas);
+			for (let i = 0; i < flats; i++) {
+				const bank = i >= 260 * w.mist;
+				const r = (bank ? 38 : 6) + rnd() * (bank ? 90 : 90), a = rnd() * Math.PI * 2;
+				const size = bank ? 22 + rnd() * 24 : 8 + rnd() * 8;
+				const mat = new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(0.6 * light, 0.63 * light, 0.62 * light), transparent: true, opacity: bank ? 0.16 : 0.2, depthWrite: false, fog: true });
+				const sprite = new THREE.Sprite(mat);
+				sprite.scale.set(size, bank ? size * 0.55 : size * 0.18, 1);
+				sprite.position.set(cam.x + Math.cos(a) * r, (bank ? 4 : 0.8) + rnd() * (bank ? 6 : 0.6), cam.z + Math.sin(a) * r);
+				this.scene.add(sprite);
+			}
+		}
 	}
 
 	setCamera(cam) {
@@ -482,6 +546,7 @@ export class Viewer {
 			sprite.object.position.copy(this.camera.position).addScaledVector(sprite.dir, CAL.heavenDistance);
 		}
 		this.placeLights();
+		this.placeWeather();
 		this.composer.render();
 	}
 }

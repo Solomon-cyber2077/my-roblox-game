@@ -76,6 +76,7 @@ local MathX = require(Shared.Util.MathX)
 local Rng = require(Shared.Util.Rng)
 local Safe = require(Shared.Util.Safe)
 local Types = require(Shared.Types)
+local Weather = require(Shared.Logic.Weather)
 
 local HollowBuilder = require(script.Parent.Parent.Builders.HollowBuilder)
 local Wounds = require(script.Parent.Parent.Builders.Wounds)
@@ -263,6 +264,25 @@ local BODY_SIZE = Vector3.new(1.8, 2.8, 0.8)
 
 local function serverNow(): number
 	return Workspace:GetServerTimeNow()
+end
+
+-- How far a Hollow sees crew now: a storm or thick fog at the stop cuts it (Logic/Weather), the same
+-- weather every client draws. Worked out at most once a second.
+local sightNow = A.SightRange
+local sightAt = -math.huge
+local function sightRange(clock: number): number
+	if not Tuning.Weather.Enabled then
+		return A.SightRange
+	end
+	if clock - sightAt >= 1 then
+		sightAt = clock
+		-- no state service (a headless harness without one): no stop, so no weather cut
+		local state = Registry.StateService
+		local info = if state then state.Get({ "run", "station" }) :: Types.StationInfo? else nil
+		local share = if info then select(3, Weather.at(info, serverNow())) else 1
+		sightNow = A.SightRange * share
+	end
+	return sightNow
 end
 
 local function characterRoot(player: Player): BasePart?
@@ -1834,6 +1854,7 @@ local function think(hollow: Hollow)
 	-- a Surge chases only crew it can see; everyone else it patrols for, outward from where it spawned
 	local surge = clock < alertUntil
 	local wanderer = hollow.model:GetAttribute("Wanderer") == true
+	local sight = sightRange(clock)
 	local tier = tutorialTier()
 	local grace = if tier then tier.grace else 0
 	local best: Player? = nil
@@ -1860,7 +1881,7 @@ local function think(hollow: Hollow)
 			end
 			if root then
 				local distance = (root.Position - position).Magnitude
-				if wanderer or distance < A.SightRange then
+				if wanderer or distance < sight then
 					local visible = clearBetween(position, root.Position)
 					if visible then
 						Registry.TelemetryService.HollowSeen(player) -- first_hollow_seen (A.4)

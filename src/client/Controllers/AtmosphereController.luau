@@ -7,6 +7,10 @@
 	    dusk at the lobby, night mid-run and the small hours at the last stop), the biome mix
 	    under the camera, a tunnel's dark, a station's fog bank, Last Call, dread (a
 	    Hollow close by), the spectator's view and a flare's flash
+	  * with Tuning.Weather on, the docked stop's weather (Logic/Weather, the same on every
+	    client): its rain or snow, its fog, its storm, the air it thickens and tints, the
+	    snow settling on the yard (Scenery/StationSnow) and the rest round the camera
+	    (Scenery/WeatherFx)
 	  * asks Logic/Omens what the sky is doing at this server time: an omen, a
 	    lightning strike. Every client gets the same answer, so the whole crew sees
 	    the same blink and the same bolt, and hears its thunder after the same delay
@@ -33,12 +37,16 @@ local MathX = require(Shared.Util.MathX)
 local Safe = require(Shared.Util.Safe)
 local Tuning = require(Shared.Config.Tuning)
 local Visibility = require(Shared.Logic.Visibility)
+local Weather = require(Shared.Logic.Weather)
 
 local Registry = require(script.Parent.Parent.Registry)
 local Session = require(script.Parent.Parent.Session)
 local Biomes = require(script.Parent.Parent.Scenery.Biomes)
 local Heavens = require(script.Parent.Parent.Scenery.Heavens)
 local Sky = require(script.Parent.Parent.Scenery.Sky)
+local StationSnow = require(script.Parent.Parent.Scenery.StationSnow)
+local WeatherFx = require(script.Parent.Parent.Scenery.WeatherFx)
+local WeatherSound = require(script.Parent.Parent.Scenery.WeatherSound)
 local Overlay = require(script.Parent.Parent.UI.Overlay)
 
 type Weather = {
@@ -89,6 +97,9 @@ local shelterParams = RaycastParams.new()
 shelterParams.FilterType = Enum.RaycastFilterType.Exclude
 shelterParams.IgnoreWater = true
 local sheltered = false
+local roofMaterial: string? = nil -- what the roof over the camera is made of (the rain drums on it)
+local wallNear: Vector3? = nil -- the nearest wall within Tuning.Weather.WallReach (drips, sliding snow)
+local WALL_RAYS = { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis }
 local shelterCheckAt = 0
 local rainNow = 0
 local rainShown = 0
@@ -98,6 +109,10 @@ local hour = LOBBY_HOUR
 local omenNow: Omens.Omen? = nil
 local darkNow = 0
 local moonNow: Sky.Moon? = nil
+-- the docked stop's weather (Tuning.Weather): what it is, how far in, and the wind's swing share
+local weatherKind = "Clear"
+local weatherStrength = 0
+local gustNow = 0
 
 -- Building -----------------------------------------------------------------------------------------
 
@@ -311,15 +326,28 @@ local function updateRain(dt: number, camera: Vector3, ground: number, rain: num
 			end
 		end
 		shelterParams.FilterDescendantsInstances = ignore
-		sheltered = Workspace:Raycast(camera, Vector3.new(0, 90, 0), shelterParams) ~= nil
+		local roof = Workspace:Raycast(camera, Vector3.new(0, 90, 0), shelterParams)
+		sheltered = roof ~= nil
+		roofMaterial = if roof then roof.Material.Name else nil
+		if Tuning.Weather.Enabled then
+			local best: RaycastResult? = nil
+			for _, ray in WALL_RAYS do
+				local hit = Workspace:Raycast(camera, ray * Tuning.Weather.WallReach, shelterParams)
+				if hit and (best == nil or hit.Distance < best.Distance) then
+					best = hit
+				end
+			end
+			wallNear = if best then best.Position else nil
+		end
 	end
 	rainShown = MathX.lerp(rainShown, rain, MathX.damp(1.5, dt))
 	local near = if sheltered then 0 else rainShown
 	local tilt = math.atan2(wind, RAIN_FALL)
 	rainPart.CFrame = CFrame.new(camera.X + wind * 0.3, camera.Y + 30, camera.Z) * CFrame.Angles(0, 0, -tilt)
-	rainEmitter.Rate = 1100 * near
+	-- with the stop weather on, Scenery/WeatherFx draws the near rain (round a gap over the lens)
+	rainEmitter.Rate = if Tuning.Weather.Enabled then 0 else 1100 * near
 	splashPart.CFrame = CFrame.new(camera.X, ground + 0.15, camera.Z)
-	splashEmitter.Rate = if wind > 20 then 0 else 240 * near
+	splashEmitter.Rate = if wind > 20 then 0 else (if Tuning.Weather.Enabled then 600 else 240) * near
 	rainSound.Volume = Audio.Rain.volume * rainShown * (if sheltered then 0.55 else 1)
 	-- a wet sheen on every surface while it pours
 	Lighting.EnvironmentSpecularScale = 0.6 + 0.45 * rainShown
@@ -471,6 +499,18 @@ function AtmosphereController.Init()
 	buildLighting()
 	buildWeather()
 	buildRain()
+	if Tuning.Weather.Enabled then
+		WeatherFx.build()
+		WeatherSound.build()
+		-- the near rain moves to Scenery/WeatherFx (solid streaks round a gap over the lens); the
+		-- splashes at the feet stay here, as solid dots that read at night
+		splashEmitter.Texture = Tuning.Weather.Streak
+		splashEmitter.Size =
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(1, 0.09) })
+		splashEmitter.Squash = NumberSequence.new(1)
+		splashEmitter.LightInfluence = 0.4
+		splashEmitter.LightEmission = 0.3
+	end
 end
 
 function AtmosphereController.Start()
@@ -567,7 +607,28 @@ function AtmosphereController.Start()
 		rainNow = if inLobby or scenery == nil
 			then 0
 			else rainAt(seed, scenery.progress, dark) * (1 - darkness)
-		local storm = math.max(MathX.lerp(a.storm, b.storm, w), S.DryLightning * dark, 0.45 * rainNow)
+		-- the docked stop's own weather takes over from the drifting showers as it rolls in
+		local stop = if Tuning.Weather.Enabled and not inLobby
+			then Registry.StateController.Get({ "run", "station" })
+			else nil
+		local weather = Weather.def("Clear")
+		local ws = 0
+		if stop then
+			weatherKind = Weather.pick(stop.layoutSeed, stop.archetype)
+			weather = Weather.def(weatherKind)
+			ws = Weather.strength(stop, now) * (1 - darkness)
+			local wet = if weather.fall == "Rain" then weather.rate or 0 else 0
+			rainNow = MathX.lerp(rainNow, wet, ws)
+		else
+			weatherKind = "Clear"
+		end
+		weatherStrength = ws
+		local storm = math.max(
+			MathX.lerp(a.storm, b.storm, w),
+			S.DryLightning * dark,
+			0.45 * rainNow,
+			(weather.storm or 0) * ws
+		)
 		local strike = devStrike or Omens.omenStrike(omen, now) or Omens.strike(seed, now, storm)
 		if inLobby or darkness > 0.5 then
 			strike = nil
@@ -619,6 +680,7 @@ function AtmosphereController.Start()
 				else Visibility.radius(nil),
 			isPhone()
 		)
+		drawn = Sky.weather(drawn, weather, ws)
 		apply(drawn)
 		moonNow = if drawn.hidden then nil else drawn.moon
 
@@ -643,11 +705,64 @@ function AtmosphereController.Start()
 			local exposed = (1 - darkness) * (1 + WEATHER_NIGHT * dark)
 			rates[a.weather] = (rates[a.weather] or 0) + a.weatherRate * (1 - w) * exposed
 			rates[b.weather] = (rates[b.weather] or 0) + b.weatherRate * w * exposed
+			-- the country's rain and snow give way to the stop's own weather (ash and embers stay)
+			for _, kind in { "Rain", "Snow" } do
+				if rates[kind] then
+					rates[kind] *= 1 - ws
+				end
+			end
 		end
 		weatherRates = rates
 		updateWeather(around, rates, speed)
 		local ground = if root then root.Position.Y - 3 else camera.CFrame.Position.Y - 5
-		updateRain(dt, camera.CFrame.Position, ground, rainNow, speed)
+		local stopWind = if stop then Weather.wind(weatherKind, stop.layoutSeed, now) * ws else 0
+		-- how hard it howls: the kind's gustiness, swelling with each gust
+		local base = weather.wind or 0
+		gustNow = if base > 0 then MathX.saturate((weather.gust or 0) * stopWind / base) else 0
+		updateRain(dt, camera.CFrame.Position, ground, rainNow, speed + stopWind)
+		if Tuning.Weather.Enabled then
+			WeatherFx.update({
+				camera = camera.CFrame.Position,
+				ground = ground,
+				kind = weatherKind,
+				strength = ws,
+				wind = stopWind,
+				-- rain drives the way the near rain leans (-X); snow and fog come from the stop's own quarter
+				heading = if weather.fall == "Rain" or stop == nil
+					then math.pi
+					else (stop.layoutSeed % 628) / 100,
+				sheltered = sheltered,
+				rain = rainShown,
+				now = now,
+				group = Registry.AudioController and Registry.AudioController.Group("Outdoor"),
+			}, dt)
+			local cover = if stop then Weather.cover(weatherKind, stop, now) else 0
+			-- what lies on the yard: snow or hoarfrost by the cover, or the rain's wet by how soaked it is
+			if weather.cover then
+				StationSnow.settle(cover, if weather.frost then "Frost" else "Snow")
+			elseif weather.fall == "Rain" then
+				StationSnow.settle(WeatherSound.soaked(), "Wet")
+			else
+				StationSnow.settle(0, nil)
+			end
+			WeatherSound.update({
+				now = os.clock(),
+				camera = camera.CFrame.Position,
+				kind = weatherKind,
+				strength = ws,
+				rain = rainShown,
+				howl = gustNow,
+				cover = cover,
+				roof = roofMaterial,
+				wall = wallNear,
+				group = Registry.AudioController and Registry.AudioController.Group("Outdoor"),
+				play = function(cue: string, position: Vector3?, gain: number?, pitch: number?)
+					if Registry.AudioController then
+						Registry.AudioController.Play(cue, position, gain, pitch)
+					end
+				end,
+			})
+		end
 	end
 
 	RunService.RenderStepped:Connect(function(dt)
@@ -685,6 +800,17 @@ end
 
 function AtmosphereController.Rain(): number
 	return rainNow
+end
+
+-- The docked stop's weather (Tuning.Weather): its kind, 0..1 how far it has rolled in, and 0..1 how
+-- hard its wind is gusting right now (the wind's howl swells with it).
+function AtmosphereController.StopWeather(): (string, number, number)
+	return weatherKind, weatherStrength, gustNow
+end
+
+-- 0..1 how soaked the ground is from the stop's rain (the splash under a step); 0 with weather off.
+function AtmosphereController.Soaked(): number
+	return if Tuning.Weather.Enabled then WeatherSound.soaked() else 0
 end
 
 -- How deep into the night the camera's run is: 0 at dusk and dawn, 1 at the darkest hour.

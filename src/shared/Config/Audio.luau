@@ -440,6 +440,122 @@ local Cues: { [string]: Cue } = {
 
 	-- weather
 	Rain = { id = 9116496074, volume = 1.5, loop = true, pitch = 0.55, mix = "Outdoor" }, -- the steam hiss slowed into rain
+	-- a downpour's roar at a stop, on top of the near rain (Scenery/WeatherFx; Tuning.Weather): the Depot Hall's
+	-- rain-on-water take (ProSoundEffects library) a little lower, unplaced so it is all round
+	WeatherRoar = { id = 9112855439, volume = 1.1, loop = true, pitch = 0.84, mix = "Outdoor" },
+	-- the stop's weather, heard by what it falls on (Scenery/WeatherSound; Tuning.Weather), all ProSoundEffects
+	-- library takes: rain on the roof over your head (slate and brick, iron, wood), drips off eaves, splashes
+	-- under a step on soaked ground, snow sliding off a roof, a tree creaking, a storm's gusts, and the thick
+	-- fog's far whispers, kept almost too faint to hear
+	RainRoofSlate = { id = 9112853554, volume = 1.2, loop = true, mix = "Outdoor" }, -- Rain Hitting Roof 1
+	RainRoofTin = { id = 9118033647, volume = 1.0, loop = true, mix = "Outdoor" }, -- Rain On Vehicle Roof Interior 1
+	-- rain on a wooden roof: three takes, one picked each time it fades in (owner's picks 11-19)
+	RainRoofWood = { id = 9112852469, volume = 1.1, loop = true, mix = "Outdoor" }, -- Rain Continuous Drizzle 3
+	RainRoofWood2 = { id = 9112853287, volume = 1.1, loop = true, mix = "Outdoor" }, -- Rain Heavy 1
+	RainRoofWood3 = { id = 9112854225, volume = 1.1, loop = true, mix = "Outdoor" }, -- Rain On Canvas 1
+	Drip1 = { id = 9126181980, volume = 0.6, spatial = true, rollOff = 40, maxSeconds = 1.2, mix = "Outdoor" },
+	Drip2 = { id = 9126179016, volume = 0.6, spatial = true, rollOff = 40, maxSeconds = 1.2, mix = "Outdoor" },
+	Drip3 = { id = 9126183559, volume = 0.6, spatial = true, rollOff = 40, maxSeconds = 1.2, mix = "Outdoor" },
+	StepWet1 = {
+		id = 9125702439,
+		volume = 0.45,
+		spatial = true,
+		rollOff = 60,
+		maxSeconds = 0.6,
+		pitch = 0.9,
+		mix = "Steps",
+	}, -- Mud Puddle Splash Shallow Water Impacts Hits (owner's pick 11-19, with 4 and 5)
+	StepWet2 = {
+		id = 9125703162,
+		volume = 0.45,
+		spatial = true,
+		rollOff = 60,
+		maxSeconds = 0.6,
+		pitch = 0.9, -- a touch lower (owner's listen 11-18)
+		mix = "Steps",
+	}, -- Mud Puddle Splash
+	StepWet3 = {
+		id = 9125702803,
+		volume = 0.45,
+		spatial = true,
+		rollOff = 60,
+		maxSeconds = 0.6,
+		pitch = 0.9, -- a touch lower (owner's listen 11-18)
+		mix = "Steps",
+	},
+	StepWet4 = {
+		id = 9125703168,
+		volume = 0.45,
+		spatial = true,
+		rollOff = 60,
+		maxSeconds = 0.6,
+		pitch = 0.9,
+		mix = "Steps",
+	},
+	StepWet5 = {
+		id = 9125702687,
+		volume = 0.45,
+		spatial = true,
+		rollOff = 60,
+		maxSeconds = 0.6,
+		pitch = 0.9,
+		mix = "Steps",
+	},
+	SnowSlide1 = {
+		id = 9125964822,
+		volume = 0.9,
+		spatial = true,
+		rollOff = 120,
+		maxSeconds = 2,
+		mix = "Outdoor",
+	}, -- Snow Falls Breaks Into Powder Pile
+	SnowSlide2 = {
+		id = 9119316414,
+		volume = 0.9,
+		spatial = true,
+		rollOff = 120,
+		maxSeconds = 2,
+		mix = "Outdoor",
+	}, -- Snow Impact Big Hits Semi-Deep 1 (owner's pick 11-19)
+	SnowSlide3 = {
+		id = 9119316823,
+		volume = 0.9,
+		spatial = true,
+		rollOff = 120,
+		maxSeconds = 2,
+		mix = "Outdoor",
+	}, -- Snow Impact Big Hits Semi-Deep 2
+	TreeCreak = {
+		id = 9120261928,
+		volume = 0.7,
+		spatial = true,
+		rollOff = 150,
+		maxSeconds = 6,
+		pitch = 0.85,
+		mix = "Outdoor",
+	}, -- Tree Creak 1
+	-- a storm's gusts: three takes, one picked each time they fade in (owner's picks 11-19)
+	StormGusts = { id = 9114625414, volume = 1.2, loop = true, mix = "Outdoor" }, -- Gods Wind Spooky Eerie 1
+	StormGusts2 = { id = 9114574159, volume = 1.2, loop = true, mix = "Outdoor" }, -- Ghost Wind Slow Build And Decay Swirling 2
+	StormGusts3 = { id = 9118747525, volume = 1.2, loop = true, mix = "Outdoor" }, -- Rumble Ambience Interior Wind Turbo Shaft 1
+	WeatherWhisper1 = {
+		id = 9126214616,
+		volume = 0.14, -- fainter and further off (owner's listen 11-18; AudioController shapes it)
+		spatial = true,
+		rollOff = 260,
+		maxSeconds = 4,
+		pitch = 0.8,
+		mix = "Outdoor",
+	}, -- Whisper Bursts Unintelligible Reverberant
+	WeatherWhisper2 = {
+		id = 9126213744,
+		volume = 0.14, -- fainter and further off (owner's listen 11-18; AudioController shapes it)
+		spatial = true,
+		rollOff = 260,
+		maxSeconds = 4,
+		pitch = 0.75,
+		mix = "Outdoor",
+	}, -- Whisper Bursts Eerie Unintelligible Phrases
 	-- the storm outside the Depot Hall's back windows (Controllers/LobbyStorm); ProSoundEffects library
 	LobbyRain = { id = 9112855439, volume = 1.34, loop = true, spatial = true, rollOff = 170, pitch = 0.92 },
 	LobbyThunder = {

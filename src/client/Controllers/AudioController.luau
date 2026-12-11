@@ -174,6 +174,16 @@ local SHAPES: { [string]: (Sound) -> () } = {
 		equalize(sound, -6, -2, -14)
 		reverb(sound, 9, -2, -10)
 	end,
+	-- the thick fog's far whispers (Scenery/WeatherSound): the breathy top cut away and most of what is
+	-- heard is the fog's reverb, so they sit out in the fog, not at your ear
+	WeatherWhisper1 = function(sound)
+		equalize(sound, -3, -5, -24)
+		reverb(sound, 7, -3, -14)
+	end,
+	WeatherWhisper2 = function(sound)
+		equalize(sound, -3, -5, -24)
+		reverb(sound, 7, -3, -14)
+	end,
 	RailClack = function(sound)
 		equalize(sound, 3, -4, -24)
 	end,
@@ -525,6 +535,8 @@ function AudioController.Start()
 		ambience = MathX.lerp(ambience, if atStop then 1 else 0, MathX.damp(if atStop then 2 else 4, dt))
 		local atmosphere = Registry.AtmosphereController
 		local dark = if atmosphere then atmosphere.Dark() else 0
+		-- a stop's storm (Tuning.Weather): the wind's howl swells with each gust
+		local howl = if atmosphere then select(3, atmosphere.StopWeather()) else 0
 		local riding = not inLobby and not atStop and Session.isRunActive()
 		-- 0..1 the carriage walls between you and the outside: shut at once on boarding, open
 		-- with the station crossfade on the way out (Logic/Threshold)
@@ -630,7 +642,11 @@ function AudioController.Start()
 			TrainRun = if inLobby then 0 else Audio.TrainRun.volume * pace * (1 + 0.35 * tunnel),
 			Wind = if inLobby
 				then 0
-				else Audio.Wind.volume * (0.35 + 0.65 * pace) * (1 + 1.4 * bridge) * (1 - 0.6 * tunnel),
+				else Audio.Wind.volume
+					* (0.35 + 0.65 * pace)
+					* (1 + 1.4 * bridge)
+					* (1 - 0.6 * tunnel)
+					* (1 + 2.2 * howl),
 			StationEerie = if inLobby then 0 else Audio.StationEerie.volume * (0.3 + tension),
 			DepotHall = Audio.DepotHall.volume * (if inLobby then 1 else SHELTER_ROOM * shelter),
 			HallMurmur = if inLobby then Audio.HallMurmur.volume else 0, -- the people waiting, only in the hall
