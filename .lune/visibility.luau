@@ -145,6 +145,14 @@ if process.env.REMAKE == "1" then
 	end
 end
 
+-- LIFE=1 (with REMAKE=1): Builders/StationLife's marks (crows' perches and what the wind moves), written
+-- per stop as `life` for tools/stationlife/life_render.py; the server adds no part for them
+local StationLife = load(Server.Builders.StationLife)
+local LIFE = process.env.LIFE == "1"
+if LIFE then
+	StationLife.force = true
+end
+
 local SHAPES = { Block = "B", Cylinder = "C", Ball = "S", Wedge = "W", CornerWedge = "B" }
 local FACES = {
 	Front = roblox.Vector3.new(0, 0, -1),
@@ -316,6 +324,15 @@ for _, spec in STOPS do
 	end
 	local model = StationBuilder.build(plan, CFrame.new(0, 0, edgeZ), Stations.List[spec.id].name).model
 	local parts, lights, groups = export(model, "")
+	local life = {}
+	if LIFE then
+		for _, d in model:GetDescendants() do
+			if d:IsA("Attachment") and d.Name == "Life" and d.Parent and d.Parent:IsA("BasePart") then
+				local p, r = frame(d.Parent.CFrame * d.CFrame)
+				table.insert(life, { kind = d:GetAttribute("Kind"), p = p, r = r, attrs = d:GetAttributes() })
+			end
+		end
+	end
 	-- the docked train beside the platform edge, as the audit and the preview place it
 	local train = TrainBuilder.build(CFrame.new(), nil).model
 	Limewash.train(train, CFrame.new()) -- as TrainService does
@@ -344,6 +361,7 @@ for _, spec in STOPS do
 		groups = groups,
 		meshes = table.clone(dressed),
 		village = table.clone(village),
+		life = if LIFE then life else nil,
 		lights = lights,
 		skies = skies,
 		ground = plan.ground, -- the station remake's levels (Logic/LayoutGen Ground), nil when flat
@@ -351,7 +369,7 @@ for _, spec in STOPS do
 	})
 	print(
 		`{spec.label} {spec.id}: {#parts} parts, {#dressed} kit meshes, {#village} village pieces,`,
-		`{#lights} lights, hour {round(hour)}`
+		`{#lights} lights, hour {round(hour)}{if LIFE then `, {#life} life marks` else ""}`
 	)
 end
 

@@ -32,6 +32,7 @@ local SignArt = require(script.Parent.SignArt)
 local StructureKit = require(script.Parent.StructureKit)
 local StationKit = require(script.Parent.StationKit)
 local VillageDress = require(script.Parent.VillageDress)
+local StationLife = require(script.Parent.StationLife)
 
 type Plan = LayoutGen.Plan
 
@@ -804,6 +805,10 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 	-- the station remake's yard: surfaces and weeds (the switch off: nothing changes)
 	if VillageDress.enabled(plan.archetype) then
 		VillageDress.ground(plan, model, slabParts, L)
+	end
+	-- life at a remade stop (Tuning.StationLife): marks only, the crows and moving pieces are the clients'
+	if StationLife.enabled(plan.archetype) then
+		StationLife.dress(plan, model, slabParts, L)
 	end
 
 	-- Small decor a phone may leave out (the Performance setting; Controllers/DetailController hides

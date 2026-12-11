@@ -1114,6 +1114,42 @@ local Tuning = {
 		LightAlways = 25, -- studs: lamps this near always stay lit, whatever the cap
 		LightPeriod = 0.5, -- seconds between re-picks as the camera moves
 	},
+	-- Life at the remade stops (Logic/StationLife, Builders/StationLife, Controllers/StationLifeController):
+	-- crows that take off when a crewmate or a Hollow comes near, and what the wind moves (hanging signs,
+	-- loose shutters, torn tarps, gates, dripping gutters) with their sounds. Only at stops Tuning.StationRemake
+	-- has remade. The server adds marker attachments only: nothing anyone collides with or sees through.
+	StationLife = {
+		Enabled = false,
+		-- the remade stops it has been checked at (each needs a look first: roofs, windows, piers differ)
+		Archetypes = { Halt = true } :: { [string]: boolean },
+		Crows = 16, -- perched at a stop at most (Quality)
+		PhoneCrows = 8, -- under Performance: fewer, no idle head turns, but they still take off (a warning)
+		CrowScale = 1.2, -- the kit's crow is life size (1.3 studs); a raven's size reads on a roof 40 studs off
+		PerRoost = 4, -- on any one roof, stack, pier or tree
+		TreeCrows = 6, -- of Crows, at most this many on the remade trees' branch tips (the rest on roofs, stacks, piers)
+		Spacing = 2.2, -- studs between two crows
+		CrewStartle = 20, -- studs: a crewmate this near puts a crow up
+		HollowStartle = 42, -- studs: a Hollow this near does (crows know it sooner: the warning)
+		Follow = 0.6, -- seconds: the rest of a roost follows the first crow up within this
+		Chain = 26, -- studs: a roost this near one that went up goes up too, a moment later
+		ChainDelay = 0.5,
+		Away = 8, -- seconds flying before a crow is out of sight
+		Return = { 35, 70 }, -- seconds before it comes back to its perch, if nothing is near it then
+		-- seconds between a roost's idle calls, and only from a roost CallFrom studs or more away: a caw close by
+		-- always means the crows went up (idle calls near would teach players to tune the warning out)
+		CallEvery = { 40, 90 },
+		CallFrom = 30,
+		Range = 140, -- studs from the camera within which things move (Quality)
+		PhoneRange = 50, -- the same under Performance
+		Gust = { Every = 11, Calm = 0.15 }, -- seconds between gusts; the wind's floor between them
+		Shutters = 0.22, -- chance a window has a loose shutter
+		ShutterCap = 6,
+		Tarps = 3, -- broken windows with a torn tarp nailed over them, at most
+		Gates = 0.5, -- chance a gate pier still has its gate
+		GateCap = 3,
+		Drips = 6, -- gutters dripping, at most
+		Panes = 4, -- broken panes the wind whistles through, at most
+	},
 	Visibility = {
 		Radius = 18, -- studs readable all round
 		Setting = "Visibility", -- the player attribute a Settings slider writes (studs; nil = Radius)
