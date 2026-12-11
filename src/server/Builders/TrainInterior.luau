@@ -15,8 +15,7 @@
 	               fire, flames and sparks, the gauges, water glasses, regulator and
 	               reverser, the crew's seats, spilt coal and a shovel
 
-	Every door has an enamel sign over it saying where it leads, as exit signs do, and every
-	car hangs its own name from the ceiling; outside, each car carries its name on a board
+	Each car hangs its name from the ceiling; outside, each carries its name on a board
 	along the cant rail and the engine carries hers on a brass plate.
 
 	Seats are Seat parts (Kit.seat) that TrainService puts a Sit prompt on. Parts that
@@ -38,7 +37,6 @@ export type Dims = {
 	lineIn: number, -- inner face of the side linings (|z|)
 	ceiling: number, -- underside of the ceiling lining
 	doorTop: number,
-	sideDoorTop: number, -- head of the carriages' sliding doors
 	ceilingAt: (x: number, z: number) -> number, -- what a hanging fitting hangs from: the ceiling or, under its opening, the clerestory roof
 }
 
@@ -69,7 +67,6 @@ local C = {
 	fire = rgb(255, 120, 40),
 	ember = rgb(255, 170, 70),
 	coal = rgb(28, 27, 26),
-	enamel = rgb(24, 58, 54),
 	enamelWhite = rgb(208, 224, 234), -- enamel lettering and dial faces: a cold white, never cream
 	card = rgb(182, 198, 192), -- the company's grey-green card stock (tickets, ledgers)
 	pillow = rgb(176, 186, 192),
@@ -90,7 +87,6 @@ local C = {
 	worn = rgb(124, 64, 58), -- the runner trodden thin, its pile gone pale
 }
 
-local SIGN_FONT = Font.new("rbxasset://fonts/families/HighwayGothic.json", Enum.FontWeight.Bold)
 local BOARD_FONT = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
 local PLATE_FONT = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold)
 
@@ -551,8 +547,6 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 	local bell: BasePart
 	local LI = dims.lineIn
 	local CEIL = dims.ceiling
-	-- enamel signs over the sliding doors sit clear of their brass heads
-	local SIDE_SIGN_Y = dims.sideDoorTop + 0.62
 
 	local function at(x: number, y: number, z: number): CFrame
 		return origin * CFrame.new(x, y, z)
@@ -654,29 +648,6 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 			letter(part, Enum.NormalId.Front, text, ink, font, canvas, light)
 		end
 		return part
-	end
-	-- An enamel sign over a door, saying where it leads (as an exit sign would).
-	local function doorSign(center: Vector3, normal: Vector3, text: string)
-		local face = plate(
-			center,
-			normal,
-			Vector3.new(3.4, 0.62, 0.14),
-			C.enamel,
-			M.SmoothPlastic,
-			text,
-			C.enamelWhite,
-			SIGN_FONT,
-			0.3
-		)
-		face.Name = "DoorSign"
-		-- a white border, a hair proud of the enamel
-		local frame = decor(
-			Vector3.new(3.56, 0.74, 0.1),
-			origin * CFrame.lookAt(center - normal * 0.08, center - normal * 0.08 + normal),
-			C.enamelWhite,
-			M.SmoothPlastic
-		)
-		frame.Name = "DoorSignRim"
 	end
 	-- A car's name, hung across the aisle from the ceiling, readable from both ends.
 	local function nameboard(x: number, text: string, low: number?)
@@ -939,12 +910,6 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 	picture(-45.12, -4.0, -1, 4)
 	picture(-41.88, 4.0, 1, 1)
 	picture(-41.88, -4.0, 1, 2)
-	doorSign(Vector3.new(-62.29, 7.66, 0), Vector3.new(1, 0, 0), "GUARD'S VAN")
-	doorSign(Vector3.new(-45.21, 7.66, 0), Vector3.new(-1, 0, 0), "SALOON")
-	doorSign(Vector3.new(-41.79, 7.66, 0), Vector3.new(1, 0, 0), "SALOON")
-	doorSign(Vector3.new(-23.71, 7.66, 0), Vector3.new(-1, 0, 0), "WORKSHOP")
-	doorSign(Vector3.new(-49.75, SIDE_SIGN_Y, LI - 0.29), Vector3.new(0, 0, -1), "PLATFORM")
-	doorSign(Vector3.new(-36.25, SIDE_SIGN_Y, LI - 0.29), Vector3.new(0, 0, -1), "PLATFORM")
 	nameboard(-55.6, "CREW SALOON")
 	nameboard(-30.0, "CREW SALOON")
 
@@ -1254,9 +1219,6 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 	flame.Name = "LanternFlame"
 	fixtureLight(flame, IL.Train.Flame)
 	disc(0.12, 0.62, at(-71.4, CEIL - 2.48, -2.4), C.brass, M.Metal)
-	doorSign(Vector3.new(-66.71, 7.66, 0), Vector3.new(-1, 0, 0), "CREW SALOON")
-	doorSign(Vector3.new(-89.29, 7.66, 0), Vector3.new(1, 0, 0), "SIGNAL MAST")
-	doorSign(Vector3.new(-78, SIDE_SIGN_Y, LI - 0.29), Vector3.new(0, 0, -1), "PLATFORM")
 	nameboard(-78.6, "GUARD'S VAN", 6.95)
 
 	-- Workshop -------------------------------------------------------------------------------------
@@ -1322,11 +1284,6 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 		BOARD_FONT,
 		0.5
 	)
-	doorSign(Vector3.new(-19.29, 7.66, 0), Vector3.new(1, 0, 0), "CREW SALOON")
-	doorSign(Vector3.new(-2.21, 7.66, 0), Vector3.new(-1, 0, 0), "STORES")
-	doorSign(Vector3.new(2.21, 7.66, 0), Vector3.new(1, 0, 0), "WORKSHOP")
-	doorSign(Vector3.new(-6.25, SIDE_SIGN_Y, LI - 0.29), Vector3.new(0, 0, -1), "PLATFORM")
-	doorSign(Vector3.new(6.25, SIDE_SIGN_Y, LI - 0.29), Vector3.new(0, 0, -1), "PLATFORM")
 	nameboard(-15.0, "WORKSHOP")
 	nameboard(13.0, "STORES")
 	-- the crew chest: a steamer trunk against the far wall, facing whoever comes in at the
@@ -1583,7 +1540,6 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 		{ material = M.Wood, collide = false, shadow = false }
 	)
 	decor(Vector3.new(0.9, 0.08, 1.1), at(62.45, 0.42, 2.95) * Kit.angles(0, 0, 62), C.ironLight, M.Metal)
-	doorSign(Vector3.new(58, 7.66, 5.87), Vector3.new(0, 0, -1), "PLATFORM")
 	nameboard(55.6, "FOOTPLATE")
 
 	-- Outside: boards along each car's cant rail, the engine's name on her cab ----------------------

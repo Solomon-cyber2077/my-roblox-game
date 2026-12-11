@@ -1792,7 +1792,6 @@ function TrainBuilder.build(origin: CFrame, parent: Instance?): Built
 		lineIn = LINE_IN,
 		ceiling = CEIL_BOTTOM,
 		doorTop = DOOR_H,
-		sideDoorTop = SIDE_DOOR_H,
 		ceilingAt = function(x: number, z: number): number
 			if math.abs(z) < OPEN then
 				for _, span in openings do
