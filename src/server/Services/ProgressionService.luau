@@ -17,6 +17,7 @@ local Progression = require(Shared.Config.Progression)
 local Tuning = require(Shared.Config.Tuning)
 local Catalog = require(Shared.Logic.Catalog)
 local Economy = require(Shared.Logic.Economy)
+local EndingLogic = require(Shared.Logic.Endings)
 local Milestones = require(Shared.Logic.Milestones)
 local Rank = require(Shared.Logic.Rank)
 local RunTier = require(Shared.Logic.RunTier)
@@ -158,7 +159,12 @@ local function settle(player: Player, tally: Types.CrewTally, run: Settlement)
 			DataService.Update(player, function(p)
 				p.brass += brass
 				p.xp += xp
-				p.unlockedTier = RunTier.afterRun(p.unlockedTier, tier, outcome == "Victory")
+				-- a First Line win does not open the next run tier (Logic/Endings.countsAsVictory)
+				p.unlockedTier = RunTier.afterRun(
+					p.unlockedTier,
+					tier,
+					outcome == "Victory" and EndingLogic.countsAsVictory(route)
+				)
 				if dailyBonus and payout.brass > 0 then
 					p.daily.lastBonusDay = day
 				end
@@ -178,9 +184,15 @@ local function settle(player: Player, tally: Types.CrewTally, run: Settlement)
 					s.nonTutorialRuns = (s.nonTutorialRuns or 0) + 1
 				end
 				local arrived = outcome == "Victory" and tally.reachedEnd
-				s.victories = (s.victories or 0) + (if arrived then 1 else 0)
+				-- the First Line's end is its own record (Logic/Endings): Last Stop Gold and the other
+				-- last-stop records stay with the 5- and 10-stop lines
+				local victory = arrived and EndingLogic.countsAsVictory(route)
+				s.victories = (s.victories or 0) + (if victory then 1 else 0)
+				if arrived and not victory then
+					s.firstLines = (s.firstLines or 0) + 1
+				end
 				-- a Short Line victory counts above; this one is the Long Line's alone
-				s.longVictories = (s.longVictories or 0) + (if arrived and route ~= "Short" then 1 else 0)
+				s.longVictories = (s.longVictories or 0) + (if victory and route ~= "Short" then 1 else 0)
 				s.stationsDeparted = (s.stationsDeparted or 0) + tally.stationsDeparted
 				s.bestStation = math.max(s.bestStation or 0, Economy.deepestStop(tally))
 				s.coalDelivered = (s.coalDelivered or 0) + tally.coalDelivered

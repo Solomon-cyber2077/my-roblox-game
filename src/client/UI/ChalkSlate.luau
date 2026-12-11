@@ -9,6 +9,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Aboard = require(ReplicatedStorage.Shared.Config.Aboard)
+local TicketModel = require(ReplicatedStorage.Shared.Logic.TicketModel)
 local Tuning = require(ReplicatedStorage.Shared.Config.Tuning)
 
 local Registry = require(script.Parent.Parent.Registry)
@@ -99,6 +101,15 @@ local function marks(tier: number): string
 	return string.rep("X ", tier) .. string.rep("_ ", 3 - tier)
 end
 
+-- "danger X X _", or with Config/Aboard.DangerLamps the lamps chalked as lit or out
+local function danger(tier: number): string
+	if Aboard.DangerLamps.Enabled then
+		local lit, count = TicketModel.lamps(tier)
+		return if lit == 0 then "lamps: none lit" else `lamps: {lit} of {count} lit`
+	end
+	return `danger {marks(tier)}`
+end
+
 local function write(all: { Lines })
 	local State = Registry.StateController
 	local run = State.Get({ "run" }) or {}
@@ -115,11 +126,13 @@ local function write(all: { Lines })
 	elseif (phase == "Cruise" or phase == "Junction") and destination then
 		title = `Next: {destination.name}`
 		detail = if destination.sealed
-			then `{destination.distanceKm} km   danger unknown`
-			else `{destination.distanceKm} km   danger {marks(destination.tier)}`
+			then `{destination.distanceKm} km   {if Aboard.DangerLamps.Enabled
+				then "lamps unknown"
+				else "danger unknown"}`
+			else `{destination.distanceKm} km   {danger(destination.tier)}`
 	elseif station then
 		title = station.name
-		detail = `stop {math.min(run.nextStop or 1, stopCount)}/{stopCount}   danger {marks(station.tier)}`
+		detail = `stop {math.min(run.nextStop or 1, stopCount)}/{stopCount}   {danger(station.tier)}`
 	end
 	local leaks = 0
 	for _ in train.breaches or {} do

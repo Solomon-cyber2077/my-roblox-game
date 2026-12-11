@@ -15,6 +15,7 @@
 ]]
 
 local Shared = script.Parent.Parent
+local Aboard = require(Shared.Config.Aboard)
 local MysteryConfig = require(Shared.Config.Mystery)
 local Stations = require(Shared.Config.Stations)
 local Types = require(Shared.Types)
@@ -80,6 +81,20 @@ function TicketModel.seal(tier: number?): Seal?
 	end
 	local n = math.max(math.floor(tier), 1)
 	return { number = n, strokes = math.clamp(n, 1, 3) }
+end
+
+-- Danger as lamps (Config/Aboard.DangerLamps): how many of the Count lamps are lit. More light is a
+-- safer stop: danger 1 (or a tutorial stop's 0) lights them all, each step up puts one out.
+function TicketModel.lamps(tier: number?): (number, number)
+	local count = Aboard.DangerLamps.Count
+	local danger = math.max(math.floor(tier or 1), 1)
+	return math.clamp(count - (danger - 1), 0, count), count
+end
+
+-- The same as a line of text (the HUD tag, the arrival title): lit lamps first.
+function TicketModel.lampText(tier: number?): string
+	local lit, count = TicketModel.lamps(tier)
+	return string.rep(utf8.char(9679), lit) .. string.rep(utf8.char(9675), count - lit)
 end
 
 function TicketModel.coal(cost: number?): Coal?

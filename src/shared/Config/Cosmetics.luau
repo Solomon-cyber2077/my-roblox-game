@@ -380,6 +380,26 @@ local Catalog: { CosmeticDef } = {
 	},
 }
 
+-- The Long Line's prestige livery (Config/Endings), a status item, only while the endings are on
+local Endings = require(script.Parent.Endings)
+if Endings.Tiers.Enabled then
+	local livery = Endings.Livery
+	local look: { [string]: any } = {}
+	for key, rgb in livery.look do
+		look[key] = table.clone(rgb)
+	end
+	table.insert(Catalog, {
+		id = livery.id,
+		name = livery.name,
+		category = "Livery",
+		rarity = "Legendary",
+		description = livery.description,
+		milestone = livery.milestone,
+		record = { { stat = livery.record[1].stat, goal = livery.record[1].goal } },
+		look = look,
+	})
+end
+
 -- Crew uniforms are intentionally gated until their classic-clothing and accessory
 -- assets have passed the visual/triangle audit. They still appear in the locker so
 -- a player can see the upcoming identities and their unlock paths.

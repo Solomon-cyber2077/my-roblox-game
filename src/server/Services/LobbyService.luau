@@ -196,7 +196,8 @@ local function publishLine()
 		end
 	end
 	local anyNew = #Registry.TutorialService.NewHands(hall) > 0
-	local route, fixed = Routes.decide(anyNew, nil, short, long)
+	local firstLine = Routes.firstLine(Registry.TutorialService.BrandNewCount(hall), #hall)
+	local route, fixed = Routes.decide(anyNew, nil, short, long, firstLine)
 	local line: Types.LobbyLine = { fixed = fixed, route = route, short = short, long = long, votes = votes }
 	local key = `{fixed}|{route}|{short}|{long}`
 	for id, vote in votes do

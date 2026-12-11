@@ -21,6 +21,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Aboard = require(ReplicatedStorage.Shared.Config.Aboard)
 local TicketModel = require(ReplicatedStorage.Shared.Logic.TicketModel)
 
 local Theme = require(script.Parent.Theme)
@@ -42,6 +43,7 @@ local HOLE = Color3.fromRGB(18, 16, 16)
 local SOOT = Color3.fromRGB(58, 52, 48)
 local LAMP = Color3.fromRGB(150, 36, 30) -- a mystery's lantern: lit by the blood moon, guttering
 local LAMP_DIM = Color3.fromRGB(64, 12, 12)
+local LAMP_INK = Color3.fromRGB(150, 110, 52) -- old-gold ink: a lit lamp stamped on the card (Config/Aboard)
 
 local W, H = 224, 214 -- folded; open, the ticket drops DETAIL px more for the leg's line or two
 local DETAIL = 34
@@ -309,6 +311,81 @@ local function _smudge(parent: Instance, routeId: string, y: number, height: num
 	return cover
 end
 
+-- Danger as lamps (Config/Aboard.DangerLamps): `count` stamped lamps left to right from (x, y),
+-- the first `lit` of them alight. `unknown` (a sealed mystery) marks every lamp "?".
+local function lampRow(
+	parent: Instance,
+	lit: number,
+	count: number,
+	x: number,
+	y: number,
+	size: number,
+	z: number,
+	unknown: boolean?
+)
+	-- Each lamp is rubber-stamped in the card's own inks (owner, 11-26: the glossy lenses pulled away
+	-- from the cards; no red or green): a lamp's cap, glass ring and foot in ink, the glass filled with
+	-- old-gold ink and four short rays when lit, left open when dark; the rubber's misses knocked out
+	-- in paper over the top.
+	local function bar(mark: Frame, w: number, h: number, px: number, py: number, rot: number?)
+		Ui.new("Frame", {
+			Size = UDim2.fromOffset(w, h),
+			Position = UDim2.fromOffset(px, py),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Rotation = rot or 0,
+			BackgroundColor3 = INK,
+			BackgroundTransparency = 0.08,
+			BorderSizePixel = 0,
+			ZIndex = z + 1,
+			Parent = mark,
+		})
+	end
+	for i = 1, count do
+		local on = i <= lit and not unknown
+		local mark = Ui.new("Frame", {
+			Name = if on then "LampLit" else "LampDark",
+			Size = UDim2.fromOffset(size, size),
+			Position = UDim2.fromOffset(x + (i - 1) * (size + 4), y),
+			Rotation = (TicketModel.hash(`lamp{i}:{lit}:{count}`) * 2 - 1) * 6,
+			BackgroundTransparency = 1,
+			ZIndex = z,
+			Parent = parent,
+		}) :: Frame
+		local c, glass = size / 2, math.floor(size * 0.56)
+		bar(mark, size * 0.46, math.max(2, size * 0.11), c, size * 0.14) -- the cap
+		bar(mark, size * 0.38, math.max(2, size * 0.1), c, size * 0.88) -- the foot
+		local ring = circle("Glass", glass, LAMP_INK, mark, z + 1)
+		ring.Position = UDim2.fromOffset(c, size * 0.52)
+		ring.BackgroundTransparency = if on then 0.12 else 1
+		Ui.stroke(INK, 2, 0.08).Parent = ring
+		if on then
+			local r = glass / 2 + size * 0.1
+			for _, deg in { -150, -30, 150, 30 } do
+				local a = math.rad(deg)
+				bar(mark, size * 0.16, 2, c + math.cos(a) * r, size * 0.52 + math.sin(a) * r, deg)
+			end
+		end
+		if unknown then
+			local q = label(ring, "?", HEAD, math.floor(size * 0.42), INK, z + 2)
+			q.Size = UDim2.fromScale(1, 1)
+			q.TextXAlignment = Enum.TextXAlignment.Center
+		end
+		Ui.new("ImageLabel", { -- where the rubber missed
+			Name = "Grunge",
+			Size = UDim2.fromScale(1.2, 1.2),
+			Position = UDim2.fromScale(-0.1, -0.1),
+			BackgroundTransparency = 1,
+			Image = Theme.Image.grunge,
+			ImageColor3 = PAPER,
+			ScaleType = Enum.ScaleType.Tile,
+			TileSize = UDim2.fromOffset(60, 60),
+			ImageTransparency = 0.3,
+			ZIndex = z + 3,
+			Parent = mark,
+		})
+	end
+end
+
 -- A mystery's lantern in place of the seal: a neutral glow that flickers.
 local function lantern(parent: Instance, x: number, y: number, size: number, z: number)
 	local halo = circle("LanternHalo", size + 10, LAMP, parent, z)
@@ -487,8 +564,18 @@ function Ticket.full(view: TicketModel.View, opts: Opts): Handle
 	-- the name is only question marks (Config/Mystery.Name)
 
 	-- DANGER on its own line, then the seal
-	local dangerTitle =
-		label(paper, if view.mystery then "DANGER  UNKNOWN" else "DANGER", HEAD, 13, INK_SOFT, 4)
+	local asLamps = Aboard.DangerLamps.Enabled
+	local dangerTitle = label(
+		paper,
+		if asLamps
+			then (if view.mystery then "LAMPS  UNKNOWN" else "LAMPS LIT")
+			elseif view.mystery then "DANGER  UNKNOWN"
+			else "DANGER",
+		HEAD,
+		13,
+		INK_SOFT,
+		4
+	)
 	-- The seal sits in the empty right of the danger rows, its poured wax kept inside the paper
 	-- and clear of the name above, the title and tallies to its left and the button below.
 	local SEAL = 32
@@ -500,7 +587,22 @@ function Ticket.full(view: TicketModel.View, opts: Opts): Handle
 	shrink(dangerTitle, 11, 8)
 	y += 16
 	-- the seal centred on the tally row, nudged up so its wax never reaches the button
-	if view.seal then
+	if asLamps and (view.seal or view.mystery) then
+		-- the line's lamps where the seal sat: lit for a safer stop, dark for a worse one
+		local lit, count = TicketModel.lamps(view.tier)
+		local size = SEAL - 2
+		local rowW = count * size + (count - 1) * 4
+		lampRow(
+			paper,
+			if view.mystery then 0 else lit,
+			count,
+			sealX + SEAL - rowW,
+			y - 4,
+			size,
+			5,
+			view.mystery
+		)
+	elseif view.seal then
 		seal(paper, view.seal, sealX, y - 4, SEAL, 4, PAD)
 	elseif view.mystery then
 		lantern(paper, sealX, y - 4, SEAL, 4)
@@ -730,7 +832,20 @@ function Ticket.stub(
 		legs.Size = UDim2.new(1, -64, 0, 14)
 		shrink(legs, 12, 9)
 	end
-	if view.seal then
+	if view.seal and Aboard.DangerLamps.Enabled then
+		local lit, count = TicketModel.lamps(view.tier)
+		local size = 18
+		local rowW = count * size + (count - 1) * 4
+		local row = Ui.new("Frame", {
+			Name = "Lamps",
+			Size = UDim2.fromOffset(rowW, size),
+			Position = UDim2.new(1, -12 - rowW, 0.5, -size / 2),
+			BackgroundTransparency = 1,
+			ZIndex = 4,
+			Parent = paper,
+		})
+		lampRow(row, lit, count, 0, 0, size, 5)
+	elseif view.seal then
 		local disc = circle("Seal", 28, WAX, paper, 4)
 		disc.Position = UDim2.new(1, -24, 0.5, 0)
 		Ui.stroke(WAX_DARK, 2, 0.2).Parent = disc

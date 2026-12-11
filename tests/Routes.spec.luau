@@ -123,3 +123,73 @@ describe("Route durations (the report's model)", function()
 		expect(RouteModel.brass("Short", false)).toBe(5 * e.BrassPerStation)
 	end)
 end)
+
+describe("The First Line (Config/Endings.FirstLine)", function()
+	local Endings = require(Shared.Config.Endings)
+
+	it("is 3 stops whose difficulty climbs 1, 2, 3, never above the Short Line's", function()
+		expect(Routes.length("First")).toBe(3)
+		expect(Routes.of(3)).toBe("First")
+		for k = 1, 3 do
+			expect(Routes.level("First", k)).toBe(k)
+			expect(DifficultyModel.forStop(Routes.level("First", k), N, 2)).toBeAtMost(
+				DifficultyModel.forStop(Routes.level("Short", k), N, 2)
+			)
+		end
+		expect(Routes.level("First", 9)).toBe(3) -- clamped to its last stop
+	end)
+
+	it("ships off", function()
+		expect(Endings.FirstLine.Enabled).toBe(false)
+		expect(Routes.firstLine(1, 1)).toBe(false) -- the shipped switch
+	end)
+
+	it("counts a player brand-new until a line's end is reached, on any line", function()
+		expect(Routes.isBrandNew({ runs = 0 })).toBe(true)
+		expect(Routes.isBrandNew({ runs = 4, victories = 0 })).toBe(true) -- wiped four times: still new
+		expect(Routes.isBrandNew({ runs = 1, firstLines = 1 })).toBe(false)
+		expect(Routes.isBrandNew({ runs = 3, victories = 1 })).toBe(false)
+		expect(Routes.isBrandNew(nil)).toBe(false) -- a profile that did not load rides as a veteran
+	end)
+
+	it("is the crew's line when at least half the crew is brand-new", function()
+		expect(Routes.firstLine(1, 1, true)).toBe(true) -- solo first-timer
+		expect(Routes.firstLine(1, 2, true)).toBe(true) -- a first-timer and a friend
+		expect(Routes.firstLine(2, 4, true)).toBe(true)
+		expect(Routes.firstLine(1, 3, true)).toBe(false) -- outnumbered: today's new-Hand rule (Short)
+		expect(Routes.firstLine(1, 4, true)).toBe(false)
+		expect(Routes.firstLine(0, 2, true)).toBe(false)
+		expect(Routes.firstLine(0, 0, true)).toBe(false)
+	end)
+
+	it("fixes the First Line over E1 and the vote, and leaves the rest of the policy as it was", function()
+		local route, fixed = Routes.decide(true, "Long", 0, 4, true)
+		expect(route).toBe("First")
+		expect(fixed).toBe(true)
+		expect(Routes.length(route)).toBe(3)
+		route, fixed = Routes.decide(true, nil, 0, 3, false)
+		expect(route).toBe("Short")
+		expect(fixed).toBe(true)
+		route, fixed = Routes.decide(false, nil, 0, 2, nil)
+		expect(route).toBe("Long")
+		expect(fixed).toBe(false)
+	end)
+
+	-- the model counts countdown to RunEnd's close; the stop dwell (about 3 min at levels 1-3) is most of it
+	it(
+		"runs about 12 minutes with the usual bell use (14 if every stop waits for the whistle), with no cash-out",
+		function()
+			local CashOut = require(Shared.Logic.CashOut)
+			local plain, rung = 0, 0
+			for seed = 1, 100 do
+				plain += RouteModel.seconds(seed, "First", 1)
+				rung += RouteModel.seconds(seed, "First", 1, { share = 0.5, fraction = 0.6 })
+			end
+			expect(plain / 100 / 60).toBeBetween(12.5, 15)
+			expect(rung / 100 / 60).toBeBetween(10.5, 13)
+			for departed = 1, 3 do
+				expect(CashOut.offered(Routes.length("First"), departed)).toBe(false)
+			end
+		end
+	)
+end)

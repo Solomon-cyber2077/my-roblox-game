@@ -7,6 +7,7 @@
 
 local Shared = script.Parent.Parent
 local Config = require(Shared.Config.Telemetry)
+local Endings = require(Shared.Config.Endings)
 local Tuning = require(Shared.Config.Tuning)
 
 local Telemetry = {}
@@ -119,6 +120,9 @@ function Telemetry.stop(stop: number?, stopCount: number?): string
 end
 
 function Telemetry.routeLength(stopCount: number): string
+	if stopCount == Endings.FirstLine.Stops then
+		return "first" -- the First Line (Config/Endings), only while it is switched on
+	end
 	return if stopCount < Tuning.Run.StationCount then "short" else "long"
 end
 

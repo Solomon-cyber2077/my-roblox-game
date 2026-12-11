@@ -494,7 +494,10 @@ function Lobby.mount(gui: ScreenGui)
 		lineButton:SetAttribute("Inert", lineFixed)
 		local route = if known then line.route else "Long"
 		local mine = if known and line.votes then line.votes[Session.userKey] else nil
-		if lineFixed then
+		if lineFixed and route == "First" then
+			-- a brand-new crew's 3-stop first run (Config/Endings.FirstLine)
+			lineButton.Text = `FIRST LINE · {Routes.length("First")} STOPS`
+		elseif lineFixed then
 			-- the line is set for a newcomer in the hall; only a newcomer reads it as their own first line
 			-- (owner, 12-08: a stranger joined and the button called the owner a New Hand)
 			lineButton.Text = if firstTime

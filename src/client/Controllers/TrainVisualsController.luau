@@ -28,6 +28,7 @@ local GasFlame = require(ReplicatedStorage.Shared.Visual.GasFlame)
 local AudioConfig = require(ReplicatedStorage.Shared.Config.Audio)
 local StokingConfig = require(ReplicatedStorage.Shared.Config.Stoking)
 local Stoking = require(ReplicatedStorage.Shared.Logic.Stoking)
+local EndingLogic = require(ReplicatedStorage.Shared.Logic.Endings)
 
 local Registry = require(script.Parent.Parent.Registry)
 local BrokenThingMarkers = require(script.Parent.Parent.UI.BrokenThingMarkers)
@@ -68,6 +69,15 @@ type GasLamp = { flame: GasFlame.Flame, light: PointLight, base: number }
 local TrainVisualsController = {}
 
 local rigs: { Rig } = {}
+-- a line's end (Controllers/EndingController): the live train's lamps swell toward `color`, front car
+-- first; `order` ranks each lamp 0 (front) .. 1 (last car) along the train, worked out when it starts
+local ending: {
+	light: any, -- Config/Endings Light
+	color: Color3,
+	startedAt: number,
+	order: { [PointLight]: number },
+}? =
+	nil
 local angle = 0
 local lastPuff = 0
 
@@ -681,6 +691,66 @@ function TrainVisualsController.Chimney(): BasePart?
 	return nil
 end
 
+-- A line's end (Controllers/EndingController): the live train's lamps swell to `light` (Config/Endings),
+-- front car first. nil puts them back.
+function TrainVisualsController.EndingGlow(light: any?)
+	if light == nil then
+		local was = ending
+		ending = nil
+		if was then
+			for lamp in was.order do
+				local baseColor = lamp:GetAttribute("BaseColor") :: Color3?
+				if baseColor and lamp.Parent then
+					lamp.Color = baseColor
+				end
+			end
+		end
+		return
+	end
+	local order: { [PointLight]: number } = {}
+	for _, rig in rigs do
+		if rig.live then
+			-- rank every lamp by how far back it is along the train's length
+			local lamps: { PointLight } = {}
+			for _, lamp in rig.lamps do
+				table.insert(lamps, lamp)
+			end
+			for _, lamp in rig.glows do
+				table.insert(lamps, lamp)
+			end
+			local pivot = rig.model:GetPivot()
+			local function back(lamp: PointLight): number
+				local parent = lamp.Parent
+				local at = if parent and parent:IsA("BasePart")
+					then parent.Position
+					elseif parent and parent:IsA("Attachment") then parent.WorldPosition
+					else pivot.Position
+				return -pivot:PointToObjectSpace(at).X
+			end
+			table.sort(lamps, function(a, b)
+				return back(a) < back(b)
+			end)
+			for i, lamp in lamps do
+				order[lamp] = if #lamps > 1 then (i - 1) / (#lamps - 1) else 0
+			end
+		end
+	end
+	local c = light.color
+	ending =
+		{ light = light, color = Color3.fromRGB(c[1], c[2], c[3]), startedAt = os.clock(), order = order }
+end
+
+-- The live train's cylinder drain cocks blow once (a line's end; the hall's engine does it at rest).
+function TrainVisualsController.BlowValves(count: number)
+	for _, rig in rigs do
+		if rig.live then
+			for _, vent in rig.vents do
+				vent:Emit(count)
+			end
+		end
+	end
+end
+
 -- A puff of smoke from the live train's chimney.
 function TrainVisualsController.Puff(count: number)
 	for _, rig in rigs do
@@ -835,13 +905,30 @@ function TrainVisualsController.Start()
 					)
 				end
 			end
+			local swell = if rig.live then ending else nil
 			for i, light in rig.lamps do
 				local base = (light:GetAttribute("Base") :: number?) or light.Brightness
 				local scale = if Registry.HullController then Registry.HullController.LightScale(t, i) else 1
+				local up = if swell
+					then EndingLogic.lampAt(
+						swell.light,
+						os.clock() - swell.startedAt,
+						swell.order[light] or 0
+					)
+					else 0
 				light.Brightness = base
 					* (0.95 + 0.05 * math.noise(t * 2.6, i * 3.1))
 					* (1 - 0.18 * joint)
 					* scale
+					* (1 + (if swell then swell.light.scale - 1 else 0) * up)
+				if swell then
+					local baseColor = light:GetAttribute("BaseColor") :: Color3?
+					if baseColor == nil then
+						baseColor = light.Color
+						light:SetAttribute("BaseColor", baseColor)
+					end
+					light.Color = (baseColor :: Color3):Lerp(swell.color, up)
+				end
 			end
 			local swinging = pace > 0 and Players.LocalPlayer:GetAttribute("GraphicsQuality") ~= "Performance"
 			if swinging or rig.swung then
@@ -900,8 +987,19 @@ function TrainVisualsController.Start()
 			for i, light in rig.glows do
 				local base = (light:GetAttribute("Base") :: number?) or 1
 				local scale = if hull then hull.LightScale(t, i) else 1
-				light.Brightness = base * (0.82 + 0.3 * math.noise(t * 4.5, i * 7.1)) * scale
-				light.Color = tint or (light:GetAttribute("BaseColor") :: Color3?) or light.Color
+				local up = if swell
+					then EndingLogic.lampAt(
+						swell.light,
+						os.clock() - swell.startedAt,
+						swell.order[light] or 0
+					)
+					else 0
+				light.Brightness = base
+					* (0.82 + 0.3 * math.noise(t * 4.5, i * 7.1))
+					* scale
+					* (1 + (if swell then swell.light.scale - 1 else 0) * up)
+				local color = tint or (light:GetAttribute("BaseColor") :: Color3?) or light.Color
+				light.Color = if swell and tint == nil then color:Lerp(swell.color, up) else color
 			end
 			-- each lamp's flame follows its light: it dips with the joints, gutters with the hull, and
 			-- takes the emergency tint when the lights do

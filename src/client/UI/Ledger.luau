@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Cosmetics = require(Shared.Config.Cosmetics)
+local Endings = require(Shared.Config.Endings)
 local Progression = require(Shared.Config.Progression)
 local Milestones = require(Shared.Logic.Milestones)
 local Rank = require(Shared.Logic.Rank)
@@ -33,6 +34,10 @@ local STAT_LABELS = {
 	{ key = "rescues", label = "Rescues" },
 	{ key = "clutchBoards", label = "Last-second boardings" },
 }
+-- the First Line's own count, only once it runs (Config/Endings.FirstLine)
+if Endings.FirstLine.Enabled then
+	table.insert(STAT_LABELS, 3, { key = "firstLines", label = "First Lines ridden" })
+end
 
 function Ledger.mount(gui: ScreenGui)
 	local State = Registry.StateController
@@ -145,6 +150,7 @@ function Ledger.mount(gui: ScreenGui)
 			setMeter(value / goal, nil, true)
 			local rewardText = if milestone.reward.cosmetic
 				then (Cosmetics.ById[milestone.reward.cosmetic] or {} :: any).name or "Cosmetic"
+				elseif milestone.reward.note then milestone.reward.note
 				else `{milestone.reward.brass} Brass`
 			local reward = Ui.text({
 				Text = if claimed

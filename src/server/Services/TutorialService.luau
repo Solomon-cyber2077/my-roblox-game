@@ -76,6 +76,26 @@ function TutorialService.NewHands(players: { Player }): { Player }
 	return out
 end
 
+-- How many of `players` are brand-new for the First Line (Logic/Routes.isBrandNew: no line's end
+-- reached yet). Studio's `/tutorial 0` counts as brand-new and any other count as not, for testing.
+function TutorialService.BrandNewCount(players: { Player }): number
+	local count = 0
+	for _, player in players do
+		local override = endedOverrides[player]
+		local brandNew = false
+		if override ~= nil then
+			brandNew = override == 0
+		elseif DataService.IsLoaded(player) then
+			local profile = DataService.GetProfile(player)
+			brandNew = profile ~= nil and Routes.isBrandNew(profile.stats)
+		end
+		if brandNew then
+			count += 1
+		end
+	end
+	return count
+end
+
 -- The players among `players` on their own first run (tier 1): E2's population.
 function TutorialService.FirstRunPlayers(players: { Player }): { Player }
 	local out: { Player } = {}

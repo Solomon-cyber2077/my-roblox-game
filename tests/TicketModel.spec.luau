@@ -9,6 +9,21 @@ local function joined(list)
 end
 
 describe("TicketModel", function()
+	it("shows danger as lamps: both lit at danger 1, one at 2, none at 3, and ships off", function()
+		local Aboard = require(Shared.Config.Aboard)
+		expect(Aboard.DangerLamps.Enabled).toBe(false)
+		local expected = { [0] = 2, [1] = 2, [2] = 1, [3] = 0, [4] = 0 }
+		for tier, lit in expected do
+			local on, count = TicketModel.lamps(tier)
+			expect(on).toBe(lit)
+			expect(count).toBe(2)
+		end
+		expect(TicketModel.lamps(nil)).toBe(2)
+		expect(TicketModel.lampText(1)).toBe("●●")
+		expect(TicketModel.lampText(2)).toBe("●○")
+		expect(TicketModel.lampText(3)).toBe("○○")
+	end)
+
 	it("maps danger to a seal number and 1-3 chalk strokes", function()
 		expect(TicketModel.seal(1).number).toBe(1)
 		expect(TicketModel.seal(1).strokes).toBe(1)

@@ -227,7 +227,9 @@ local function chooseRoute(crew: { Player })
 	state.arms[e2.id] = Experiments.pick(state.seed, e2, firstRun, state.forcedArms[e2.id]) :: any
 	local short, long = Registry.LobbyService.LineVotes(crew)
 	local forced = state.forcedArms[e1.id] ~= nil
-	state.route = Routes.decide(#newHands > 0 or forced, state.arms[e1.id], short, long)
+	-- a mostly brand-new crew rides the 3-stop First Line (Config/Endings.FirstLine, off by default)
+	local firstLine = Routes.firstLine(Registry.TutorialService.BrandNewCount(crew), #crew)
+	state.route = Routes.decide(#newHands > 0 or forced, state.arms[e1.id], short, long, firstLine)
 	state.stopCount = Routes.length(state.route)
 	StateService.Set({ "run", "stopCount" }, state.stopCount)
 	exposeArm(e1, newHands)
