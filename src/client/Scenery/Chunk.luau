@@ -12,6 +12,10 @@
 
 local Chunk = {}
 
+-- A tree that bends in the wind (Visual/LandMeshes): its joint, how far a full gust bends it
+-- (degrees), the axis that bends it downwind (+X) in its own frame, and its own offset in the gusts.
+export type Sway = { motor: Motor6D, bend: number, axis: Vector3, phase: number }
+
 export type Chunk = {
 	key: string,
 	layer: string,
@@ -20,6 +24,7 @@ export type Chunk = {
 	model: Model,
 	root: BasePart,
 	rotors: { Motor6D },
+	sways: { Sway },
 	flickers: { PointLight },
 	hideable: boolean, -- drops out of sight under a docked station's own track
 }
@@ -53,6 +58,7 @@ function Chunk.finish(
 	hideable: boolean
 ): Chunk
 	local rotors: { Motor6D } = {}
+	local sways: { Sway } = {}
 	local flickers: { PointLight } = {}
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
@@ -67,6 +73,23 @@ function Chunk.finish(
 					weld.Part1 = descendant
 					weld.Parent = descendant
 					descendant.Anchored = false
+				elseif descendant:GetAttribute("SwayFoot") ~= nil then
+					-- hung from its foot on a Motor6D (Root is still at the origin while building)
+					local foot = descendant:GetAttribute("SwayFoot") :: CFrame
+					local motor = Instance.new("Motor6D")
+					motor.Name = "Sway"
+					motor.Part0 = root
+					motor.Part1 = descendant
+					motor.C0 = foot
+					motor.C1 = descendant.CFrame:Inverse() * foot
+					motor.Parent = descendant
+					descendant.Anchored = false
+					table.insert(sways, {
+						motor = motor,
+						bend = math.rad(descendant:GetAttribute("Sway") :: number),
+						axis = foot:VectorToObjectSpace(Vector3.zAxis),
+						phase = foot.Position.X * 0.05 + foot.Position.Z * 0.03,
+					})
 				end
 			end
 		elseif descendant:IsA("Motor6D") then
@@ -84,6 +107,7 @@ function Chunk.finish(
 		model = model,
 		root = root,
 		rotors = rotors,
+		sways = sways,
 		flickers = flickers,
 		hideable = hideable,
 	}

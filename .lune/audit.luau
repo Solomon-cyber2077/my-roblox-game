@@ -62,6 +62,13 @@ local Land = load(Client.Scenery.Land)
 local Features = load(Client.Scenery.Features)
 local Chunk = load(Client.Scenery.Chunk)
 local Props = load(Client.Scenery.Props)
+-- AUDIT_MESHES=1: count the landscape as it builds once its Blender meshes have loaded
+-- (Config/LandMeshes), with a stand-in MeshPart for each
+if process.env.AUDIT_MESHES == "1" then
+	load(Shared.Visual.LandMeshes).standIn = function(_key: string): any
+		return roblox.Instance.new("MeshPart")
+	end
+end
 local Biomes = load(Client.Scenery.Biomes)
 local Bands = load(Client.Scenery.Bands)
 local Kit = load(Shared.Visual.Kit)
@@ -984,7 +991,9 @@ local SINK_AT = 1900
 	shadows out there.
 ]]
 local LAND_BUDGET = 6000 -- parts in the landscape window
-local SCENE_BUDGET: Budget = { parts = 7000, lights = 64, shadows = 0, emitters = 240, particles = 8000 }
+-- tris: a cap on what a window draws, parts or Blender meshes (AUDIT_MESHES=1 counts the meshed build)
+local SCENE_BUDGET: Budget =
+	{ parts = 7000, tris = 600000, lights = 64, shadows = 0, emitters = 240, particles = 8000 }
 local PIECE_BUDGET: Budget = { parts = 600, lights = 10, shadows = 0, emitters = 45 }
 local SINK_BUDGET: Budget = { parts = 420, lights = 3, shadows = 0, emitters = 4 } -- with its backdrop
 
@@ -1119,7 +1128,11 @@ local function tally(
 			if d:HasTag("Detail") then
 				stats.details += 1
 			end
-			if d:IsA("WedgePart") then
+			if d:IsA("MeshPart") then
+				-- a landscape mesh carries its own count (Config/LandMeshes)
+				local tris = d:GetAttribute("Tris")
+				stats.tris += if type(tris) == "number" then tris else 500
+			elseif d:IsA("WedgePart") then
 				stats.tris += 8
 			elseif d:IsA("CornerWedgePart") then
 				stats.tris += 6
@@ -1130,7 +1143,8 @@ local function tally(
 			else
 				stats.tris += 12
 			end
-			if faces and d.Transparency < 0.98 then
+			-- (a mesh has no flat faces to fight; its box would only report false clashes)
+			if faces and d.Transparency < 0.98 and not d:IsA("MeshPart") then
 				for _, f in Faces.of(d, item.offset) do
 					table.insert(faces, f)
 				end

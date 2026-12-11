@@ -384,9 +384,15 @@ local function updateContext()
 end
 
 local function animate(now: number)
+	-- one wind for the whole valley: crowns lean downwind with the gusts and rock back between them
+	local gust = 0.55 + 0.45 * math.noise(now * 0.11, 7.7)
 	for _, chunk in chunks do
 		for _, motor in chunk.rotors do
 			motor.Transform = CFrame.Angles(now * 0.9, 0, 0)
+		end
+		for _, tree in chunk.sways do
+			local lean = tree.bend * gust * (0.6 + 0.4 * math.sin(now * 1.2 + tree.phase))
+			tree.motor.Transform = CFrame.fromAxisAngle(tree.axis, -lean)
 		end
 		for i, light in chunk.flickers do
 			local base = light:GetAttribute("Flicker")

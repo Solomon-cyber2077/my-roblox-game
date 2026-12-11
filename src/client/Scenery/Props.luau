@@ -20,9 +20,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Crowns = require(Shared.Visual.Crowns)
 local Kit = require(Shared.Visual.Kit)
+local LandMeshes = require(Shared.Visual.LandMeshes)
 local Rng = require(Shared.Util.Rng)
 
 local Biomes = require(script.Parent.Biomes)
+local World = require(script.Parent.World)
 
 -- lights: false keeps fires dark (set pieces ration their PointLights).
 -- far: built for the mid field, where windows, doors and chimneys are too small to read.
@@ -460,33 +462,66 @@ function Props.birch(parent: Instance, cf: CFrame, ctx: Ctx)
 end
 
 -- A conifer: a trunk under two spires, the upper one narrower and turned half a step.
+--[[
+	The Blender conifers (Config/LandMeshes) stand a little taller than the part-built ones (9.1: the
+	player is 5 studs, mature spruce 45-90). Near the line it's a spruce, or about one in three a
+	windswept pine leaning downwind (+X along the line, every pine the same way, as if the wind owns
+	the valley); from the mid field, the low-detail spruce. Each mesh branch makes the same Rng draws as
+	the part build, so a chunk's layout doesn't depend on which meshes have loaded.
+]]
+local MESH_GROW = 1.6
+local SWAY_SPRUCE, SWAY_PINE = 1.2, 2.4 -- degrees at a full gust (off under Performance)
+
+local function sway(ctx: Ctx, degrees: number): number?
+	return if ctx.far or World.sparse then nil else degrees
+end
+
+local function meshConifer(parent: Instance, cf: CFrame, ctx: Ctx, h: number, yaw: number): boolean
+	if ctx.far then
+		local foot = cf * CFrame.new(0, -0.3, 0) * Kit.angles(0, yaw, 0)
+		return LandMeshes.tall(parent, "spruce_lod", foot, h * MESH_GROW) ~= nil
+	end
+	if LandMeshes.hash(cf) % 3 == 0 then
+		local foot = CFrame.new(cf.Position) * Kit.angles(0, yaw / 10 - 4.5, 0)
+		local key = LandMeshes.variant("pine", 3, cf)
+		return LandMeshes.tall(
+			parent,
+			key,
+			foot,
+			h * MESH_GROW * 0.8,
+			{ shadow = ctx.shadow, sway = sway(ctx, SWAY_PINE) }
+		) ~= nil
+	end
+	local young = h < 26
+	local key = if young then LandMeshes.variant("young", 2, cf) else LandMeshes.variant("spruce", 4, cf)
+	local height = if young then h * 0.7 else h * MESH_GROW
+	return LandMeshes.tall(parent, key, cf * Kit.angles(0, yaw * 4, 0), height, {
+		shadow = ctx.shadow,
+		sway = sway(ctx, SWAY_SPRUCE),
+	}) ~= nil
+end
+
 local function conifer(parent: Instance, cf: CFrame, ctx: Ctx, h: number, snowy: boolean)
 	if ctx.far then
 		-- from the mid field: one spire, its feet in the ground
-		Props.spire(
-			parent,
-			cf * CFrame.new(0, -0.3, 0) * Kit.angles(0, ctx.rng:range(0, 90), 0),
-			h,
-			h * 0.45,
-			if snowy
-				then Kit.shade(pickColor(ctx, ctx.biome.foliage), 1.35)
-				else pickColor(ctx, ctx.biome.foliage),
-			M.Grass
-		)
+		local yaw = ctx.rng:range(0, 90)
+		local color = if snowy
+			then Kit.shade(pickColor(ctx, ctx.biome.foliage), 1.35)
+			else pickColor(ctx, ctx.biome.foliage)
+		if meshConifer(parent, cf, ctx, h, yaw) then
+			return
+		end
+		Props.spire(parent, cf * CFrame.new(0, -0.3, 0) * Kit.angles(0, yaw, 0), h, h * 0.45, color, M.Grass)
 		return
 	end
 	local trunkH = h * 0.3
-	post(
-		parent,
-		trunkH,
-		h * 0.06,
-		cf * CFrame.new(0, trunkH / 2, 0),
-		jitter(ctx, ctx.biome.trunk, 0.1),
-		M.Wood,
-		ctx.shadow
-	)
+	local bark = jitter(ctx, ctx.biome.trunk, 0.1)
 	local color = pickColor(ctx, ctx.biome.foliage)
 	local yaw = ctx.rng:range(0, 90)
+	if meshConifer(parent, cf, ctx, h, yaw) then
+		return
+	end
+	post(parent, trunkH, h * 0.06, cf * CFrame.new(0, trunkH / 2, 0), bark, M.Wood, ctx.shadow)
 	Props.spire(
 		parent,
 		cf * CFrame.new(0, h * 0.24, 0) * Kit.angles(0, yaw, 0),
@@ -554,6 +589,16 @@ function Props.deadTree(parent: Instance, cf: CFrame, ctx: Ctx)
 	local h = ctx.rng:range(12, 26)
 	local color = jitter(ctx, rgb(44, 36, 30), 0.1)
 	local trunk = cf * Kit.angles(ctx.rng:range(-4, 4), 0, ctx.rng:range(-7, 7))
+	if LandMeshes.shared(LandMeshes.variant("snag", 2, cf)) then
+		-- the Blender snag; the limbs' draws still happen, so the chunk's layout stays the same
+		for _ = 1, ctx.rng:int(3, 4) do
+			ctx.rng:range(0.28, 0.48)
+			ctx.rng:range(0, 360)
+			ctx.rng:range(30, 60)
+		end
+		LandMeshes.tall(parent, LandMeshes.variant("snag", 2, cf), trunk, h * 1.5, { shadow = ctx.shadow })
+		return
+	end
 	block(
 		parent,
 		Vector3.new(h * 0.07, h, h * 0.07),
@@ -611,6 +656,18 @@ end
 -- A clump of tall grass blades for verges.
 function Props.grass(parent: Instance, cf: CFrame, ctx: Ctx)
 	local color = jitter(ctx, ctx.biome.tufts, 0.12)
+	if LandMeshes.shared("grass_tuft") then
+		-- one tall dry tuft mesh (9.2), knee high; the blades' draws still happen
+		local tallest = 0
+		for _ = 1, 3 do
+			tallest = math.max(tallest, ctx.rng:range(1.6, 3.2))
+			ctx.rng:range(-0.6, 0.6)
+			ctx.rng:range(-0.6, 0.6)
+			ctx.rng:range(-12, 12)
+		end
+		LandMeshes.tall(parent, "grass_tuft", cf * CFrame.new(0, -0.2, 0), tallest + 0.6, { color = color })
+		return
+	end
 	-- each blade runs 0.8 below the base, so even on an embankment's slope no edge lifts clear
 	for i = 1, 3 do
 		local h = ctx.rng:range(1.6, 3.2) + 0.8
@@ -629,23 +686,48 @@ end
 function Props.boulder(parent: Instance, cf: CFrame, ctx: Ctx)
 	local size = ctx.rng:range(5, 16)
 	local color = jitter(ctx, ctx.biome.rock, 0.12)
+	local tilt = Kit.angles(ctx.rng:range(-20, 20), ctx.rng:range(0, 90), ctx.rng:range(-20, 20))
+	local second = ctx.rng:chance(0.5)
+	local tilt2 = if second
+		then Kit.angles(ctx.rng:range(0, 40), ctx.rng:range(0, 90), 7)
+		else CFrame.identity
+	-- sculpted rocks (9.2), half sunk, the second one leaning on the first
+	local rock = LandMeshes.variant("rock", 6, cf)
+	local opts = { color = color, shadow = ctx.shadow }
+	if
+		LandMeshes.box(
+			parent,
+			rock,
+			cf * CFrame.new(0, -size * 0.12, 0) * tilt,
+			Vector3.new(size, size * 0.7, size * 0.85),
+			opts
+		)
+	then
+		if second then
+			local small = LandMeshes.variant("rock", 6, cf * CFrame.new(size, 0, 0))
+			LandMeshes.box(
+				parent,
+				small,
+				cf * CFrame.new(size * 0.62, -size * 0.1, size * 0.3) * tilt2,
+				Vector3.one * size * 0.5,
+				{ color = Kit.shade(color, 0.9) }
+			)
+		end
+		return
+	end
 	block(
 		parent,
 		Vector3.new(size, size * 0.7, size * 0.85),
-		cf
-			* CFrame.new(0, size * 0.2, 0)
-			* Kit.angles(ctx.rng:range(-20, 20), ctx.rng:range(0, 90), ctx.rng:range(-20, 20)),
+		cf * CFrame.new(0, size * 0.2, 0) * tilt,
 		color,
 		M.Rock,
 		ctx.shadow
 	)
-	if ctx.rng:chance(0.5) then
+	if second then
 		block(
 			parent,
 			Vector3.new(size, size, size) * 0.5,
-			cf
-				* CFrame.new(size * 0.62, 0, size * 0.3)
-				* Kit.angles(ctx.rng:range(0, 40), ctx.rng:range(0, 90), 7),
+			cf * CFrame.new(size * 0.62, 0, size * 0.3) * tilt2,
 			Kit.shade(color, 0.9),
 			M.Rock
 		)
@@ -1455,14 +1537,11 @@ function Props.grove(parent: Instance, cf: CFrame, ctx: Ctx, pines: boolean)
 		local color = pickColor(ctx, ctx.biome.foliage)
 		if pines then
 			-- (sunk a little, so both gables' feet are in the ground)
-			Props.spire(
-				parent,
-				at * CFrame.new(0, -0.3, 0) * Kit.angles(0, ctx.rng:range(0, 90), 0),
-				h,
-				h * 0.42,
-				if snowy then Kit.shade(color, 1.4) else color,
-				M.Grass
-			)
+			local foot = at * CFrame.new(0, -0.3, 0) * Kit.angles(0, ctx.rng:range(0, 90), 0)
+			if LandMeshes.tall(parent, "spruce_lod", foot, h * MESH_GROW) then
+				continue
+			end
+			Props.spire(parent, foot, h, h * 0.42, if snowy then Kit.shade(color, 1.4) else color, M.Grass)
 		else
 			ball(parent, h * 0.6, at * CFrame.new(0, h * 0.45, 0), color, M.LeafyGrass)
 		end
@@ -1481,9 +1560,13 @@ function Props.forestBelt(parent: Instance, cf: CFrame, ctx: Ctx, pines: boolean
 		local h = sizes[i]
 		local color = pickColor(ctx, ctx.biome.foliage)
 		if pines then
+			local foot = at * CFrame.new(0, -0.3, 0) * Kit.angles(0, ctx.rng:range(0, 90), 0)
+			if LandMeshes.tall(parent, "spruce_lod", foot, h * MESH_GROW) then
+				continue
+			end
 			Props.spire(
 				parent,
-				at * CFrame.new(0, -0.3, 0) * Kit.angles(0, ctx.rng:range(0, 90), 0),
+				foot,
 				h,
 				h * 0.4,
 				if snowy and i % 3 == 0 then Kit.shade(color, 1.45) else color,

@@ -24,6 +24,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Journey = require(Shared.Logic.Journey)
 local Kit = require(Shared.Visual.Kit)
+local LandMeshes = require(Shared.Visual.LandMeshes)
 local Rng = require(Shared.Util.Rng)
 local Tuning = require(Shared.Config.Tuning)
 
@@ -888,12 +889,27 @@ local function massif(
 )
 	local main = rng:range(220, 700) * scale
 	local axis = rng:range(0, math.pi)
+	-- one sculpted massif (9.3) carries the whole group along its ridge: summits, gullies, scree and
+	-- snow by height and slope are in the mesh and its texture. The peaks' draws still happen.
+	local foot = CFrame.new(x - x0, base - 0.1, z) * Kit.angles(0, math.deg(-axis), 0)
+	local key = LandMeshes.variant("massif", 3, foot)
+	local meshed = LandMeshes.box(
+		model,
+		key,
+		foot,
+		Vector3.new(main * 3.2, main, main * 1.6),
+		{ color = color }
+	) ~= nil
 	local function peak(px: number, pz: number, h: number)
 		local width = h * rng:range(1.5, 2.1)
 		local thin = width * 0.18
 		-- each peak's feet at their own depth in the slab, so overlapping peaks never share a plane
 		local at = CFrame.new(px - x0, base - rng:range(0, 0.2), pz) * Kit.angles(0, rng:range(0, 90), 0)
-		Props.spire(model, at, h, width, Kit.jitter(color, 0.08, rng:next()), M.Rock, false, thin)
+		local tint = Kit.jitter(color, 0.08, rng:next())
+		if meshed then
+			return
+		end
+		Props.spire(model, at, h, width, tint, M.Rock, false, thin)
 		if snowcap and h > 340 * scale then
 			local cap = h * 0.3
 			Props.spire(

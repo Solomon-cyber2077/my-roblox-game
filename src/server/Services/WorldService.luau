@@ -16,6 +16,7 @@ local StarterPlayer = game:GetService("StarterPlayer")
 local Workspace = game:GetService("Workspace")
 
 local Tuning = require(ReplicatedStorage.Shared.Config.Tuning)
+local LandMeshes = require(script.Parent.Parent.Builders.LandMeshes)
 local TreeCrowns = require(script.Parent.Parent.Builders.TreeCrowns)
 
 local WorldService = {}
@@ -97,6 +98,7 @@ end
 
 function WorldService.Start()
 	TreeCrowns.publish()
+	LandMeshes.publish()
 end
 
 -- Puts every part of a character in the Players collision group.
