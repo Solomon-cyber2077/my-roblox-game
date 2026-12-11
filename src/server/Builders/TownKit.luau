@@ -186,8 +186,9 @@ local TRIM: { [string]: Trim } = {
 	},
 }
 
--- The Quality build's shop front on a wall face `wall`: the stall riser and cill under the window, the
--- blank fascia board and its cornice over the whole front, a console at each end of the fascia.
+-- The Quality build's shop front on a wall face `wall`: the stall riser and cill under the window. No
+-- fascia board over it (owner 2026-12-11: the dark board above every doorway comes off, "I dont want to
+-- see it anywhere").
 local function shopFront(dd: TownDetail.D, wall: CFrame, x: number, w: number)
 	local paint = Kit.jitter(TownDetail.Color.paint, 0.08, dd.rng:NextNumber())
 	local ww, wx = w - 5, x - 1.4 -- the shop window
@@ -199,26 +200,6 @@ local function shopFront(dd: TownDetail.D, wall: CFrame, x: number, w: number)
 		M.WoodPlanks
 	)
 	TownDetail.block(dd, Vector3.new(ww + 0.3, 0.24, 0.62), wall * CFrame.new(wx, 1.58, -0.31), paint, M.Wood)
-	-- the fascia stops short of the downpipe at the left party wall
-	local x0, x1 = x - w / 2 + 0.9, x + w / 2 - 0.4
-	local mid = (x0 + x1) / 2
-	TownDetail.block(dd, Vector3.new(x1 - x0, 1.1, 0.55), wall * CFrame.new(mid, 7.6, -0.275), paint, M.Wood)
-	TownDetail.block(
-		dd,
-		Vector3.new(x1 - x0 + 0.3, 0.3, 0.8),
-		wall * CFrame.new(mid, 8.3, -0.4),
-		Kit.shade(paint, 0.85),
-		M.Wood
-	)
-	for _, cx in { x0 + 0.15, x1 - 0.15 } do
-		TownDetail.block(
-			dd,
-			Vector3.new(0.4, 1.4, 0.7),
-			wall * CFrame.new(cx, 7.45, -0.35),
-			Kit.shade(paint, 0.9),
-			M.Wood
-		)
-	end
 end
 
 -- The windows and door on a house front at z (its face), the house `w` wide and `storeys` high.
