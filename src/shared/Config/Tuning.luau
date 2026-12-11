@@ -1243,6 +1243,15 @@ local Tuning = {
 		Debug = false,
 	},
 
+	-- Two Outfitter cards a row, with lamplight, card stock and interaction cues.
+	ShopTiles = {
+		Enabled = true,
+		Columns = 2,
+		Gap = 10,
+		CardHeight = 180,
+		LabelHeight = 80,
+		Punch = 10,
+	},
 	-- The remade lanterns: every lantern a real lamp with its own outline (Visual/LanternForms), glass
 	-- and light in flame colours only (each lantern's `remake` in Config/Cosmetics). On from 2026-12-08.
 	-- Off keeps the part-built lanterns. Reach and brightness rules are unchanged either way.

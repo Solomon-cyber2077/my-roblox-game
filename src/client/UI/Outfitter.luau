@@ -21,6 +21,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local Cosmetics = require(Shared.Config.Cosmetics)
+local Tuning = require(Shared.Config.Tuning)
 local Catalog = require(Shared.Logic.Catalog)
 local Milestones = require(Shared.Logic.Milestones)
 local Rank = require(Shared.Logic.Rank)
@@ -39,6 +40,16 @@ local Outfitter = {}
 
 local AMBIENT = Color3.fromRGB(112, 116, 122) -- the viewports' light: neutral, so colours read true
 local LIGHT = Color3.fromRGB(240, 244, 248)
+local TILES = Tuning.ShopTiles
+-- with ShopTiles on, the picked card is the same card stock raised into the lamp, not tinted
+local STOCK_INSET = 11
+local PAPER_LIT = Color3.fromRGB(210, 180, 128)
+
+-- each card's stock serial, printed in its corner like a ticket's number: its place in the catalogue
+local SERIAL: { [string]: number } = {}
+for i, def in Cosmetics.List do
+	SERIAL[def.id] = i
+end
 
 local modal: Modal.Modal
 local selectedCategory = "Lantern"
@@ -67,6 +78,119 @@ local function effectiveProfile(profile: any): any
 		end
 	end
 	return result
+end
+
+local function sound(cue: string)
+	if TILES.Enabled and Registry.AudioController then
+		Registry.AudioController.Play(cue)
+	end
+end
+
+-- With ShopTiles on, a BUY the purse can't cover also shows a refusal slip in the middle of the
+-- screen: card stock stamped in oxblood, never naming the piece. One slip, reused; it fades itself.
+local REFUSAL = "NOT ENOUGH BRASS.\nThe Outfitter won't sell on credit."
+local refusalSlip: Frame? = nil
+local refusalShown = 0
+
+local function refuse()
+	if not TILES.Enabled or not modal then
+		return
+	end
+	local TweenService = game:GetService("TweenService")
+	local slip = refusalSlip
+	if not slip then
+		local made = Ui.new("Frame", {
+			Name = "RefusalSlip",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(340, 92),
+			BackgroundColor3 = Theme.Color.paper,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ZIndex = 60,
+			Rotation = -2,
+			Parent = modal.frame,
+		}, {
+			Ui.corner() :: Instance,
+			Ui.stroke(Theme.Color.oxblood, 2, 1) :: Instance,
+			Ui.new("TextLabel", {
+				Name = "Words",
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, -24, 1, -16),
+				Position = UDim2.fromOffset(12, 8),
+				FontFace = Theme.Font.type,
+				Text = REFUSAL,
+				TextColor3 = Theme.Color.oxblood,
+				TextTransparency = 1,
+				TextScaled = true,
+				TextWrapped = true,
+				ZIndex = 61,
+			}),
+		})
+		refusalSlip = made
+		slip = made
+	end
+	local frame = slip :: Frame
+	local words = frame:FindFirstChild("Words") :: TextLabel
+	local stroke = frame:FindFirstChildOfClass("UIStroke") :: UIStroke
+	refusalShown += 1
+	local shown = refusalShown
+	local quick = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	frame.Size = UDim2.fromOffset(372, 101)
+	TweenService:Create(frame, quick, { BackgroundTransparency = 0.04, Size = UDim2.fromOffset(340, 92) })
+		:Play()
+	TweenService:Create(words, quick, { TextTransparency = 0 }):Play()
+	TweenService:Create(stroke, quick, { Transparency = 0 }):Play()
+	task.delay(1.6, function()
+		if shown ~= refusalShown then
+			return
+		end
+		local slow = TweenInfo.new(0.4)
+		TweenService:Create(frame, slow, { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(words, slow, { TextTransparency = 1 }):Play()
+		TweenService:Create(stroke, slow, { Transparency = 1 }):Play()
+	end)
+end
+
+-- The shop's plain stock carries the item's origin, a serial and an ownership punch.
+local function finishCard(label: GuiObject, def: Cosmetics.CosmeticDef, owned: boolean)
+	local inner = STOCK_INSET
+	local word = Ui.text({
+		Text = string.upper(def.origin or ""),
+		Font = Theme.Font.bodyBold,
+		TextSize = 12,
+		Color = Theme.Color.inkSoft,
+		Position = UDim2.fromOffset(inner, inner - 1),
+		Size = UDim2.new(1, -2 * inner, 0, 14),
+	})
+	word.ZIndex = 36
+	word.Parent = label
+	local serial = Ui.text({
+		Text = `No. {string.format("%03d", SERIAL[def.id] or 0)}`,
+		TextSize = 11,
+		Color = Theme.Color.inkSoft,
+		Position = UDim2.new(1, -inner, 1, -inner),
+		AnchorPoint = Vector2.new(1, 1),
+		Size = UDim2.fromOffset(60, 14),
+		XAlign = Enum.TextXAlignment.Right,
+	})
+	serial.ZIndex = 36
+	serial.Parent = label
+	if owned then
+		-- the conductor's clippers through the card: the soot behind shows in the hole
+		Ui.new("ImageLabel", {
+			Name = "Punch",
+			Size = UDim2.fromOffset(TILES.Punch, TILES.Punch),
+			Position = UDim2.new(1, -inner, 0, inner + 2),
+			AnchorPoint = Vector2.new(1, 0),
+			BackgroundTransparency = 1,
+			Image = Theme.Image.punch,
+			ImageColor3 = Theme.Color.steel,
+			ImageTransparency = 0.1,
+			ZIndex = 36,
+			Parent = label,
+		})
+	end
 end
 
 function Outfitter.mount(gui: ScreenGui)
@@ -214,8 +338,17 @@ function Outfitter.mount(gui: ScreenGui)
 	-- room for the selected card's 2px outline, which a scrolling frame would clip
 	Ui.padding(3, 6, 3, 3).Parent = grid
 	Ui.new("UIGridLayout", {
-		CellSize = UDim2.fromOffset(150, 118),
-		CellPadding = UDim2.fromOffset(10, 10),
+		CellSize = if TILES.Enabled
+			then UDim2.new(
+				1 / TILES.Columns,
+				-TILES.Gap * (TILES.Columns - 1) / TILES.Columns,
+				0,
+				TILES.CardHeight
+			)
+			else UDim2.fromOffset(150, 118),
+		CellPadding = if TILES.Enabled
+			then UDim2.fromOffset(TILES.Gap, TILES.Gap)
+			else UDim2.fromOffset(10, 10),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Parent = grid,
 	})
@@ -291,6 +424,88 @@ function Outfitter.mount(gui: ScreenGui)
 	})
 	action.ZIndex = 34
 	action.Parent = preview
+
+	local falloff: ImageLabel? = nil
+	if TILES.Enabled then
+		-- what decides a purchase reads first and largest: the purse, the name, how to get it, the button
+		balance.TextSize = 26
+		viewport.Size = UDim2.new(1, -20, 0, 180)
+		previewName.TextSize = 26
+		previewName.Position = UDim2.fromOffset(14, 198)
+		previewName.Size = UDim2.new(1, -28, 0, 30)
+		previewOrigin.TextSize = 15
+		previewOrigin.Position = UDim2.fromOffset(14, 230)
+		previewOrigin.Size = UDim2.new(1, -28, 0, 18)
+		previewDesc.Position = UDim2.fromOffset(14, 252)
+		previewDesc.Size = UDim2.new(1, -28, 0, 54)
+		previewUnlock.TextSize = 16
+		previewUnlock.Position = UDim2.fromOffset(14, 308)
+		previewUnlock.Size = UDim2.new(1, -28, 0, 50)
+		action.Size = UDim2.new(1, -28, 0, 56)
+		action.TextSize = 24
+		-- the leather is uneven: lamplit at the top, darker below, mottled by two grains of
+		-- different sizes so it never repeats, and the lamp it hangs under breathes (RenderStepped)
+		Ui.new("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(176, 166, 156)),
+			Parent = modal.frame,
+		})
+		for i, tile in { 256, 176 } do
+			Ui.new("ImageLabel", {
+				Name = "Mottle",
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				Image = Theme.Image.paperGrain,
+				ImageColor3 = Theme.Color.black,
+				ImageTransparency = if i == 1 then 0.78 else 0.86,
+				ScaleType = Enum.ScaleType.Tile,
+				TileSize = UDim2.fromOffset(tile, tile),
+				ZIndex = 31,
+				Parent = modal.frame,
+			})
+		end
+		falloff = Ui.new("ImageLabel", {
+			Name = "Falloff",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			Image = Theme.Image.vignette,
+			ImageColor3 = Theme.Color.black,
+			ImageTransparency = 0.35,
+			ZIndex = 31,
+			Parent = modal.frame,
+		})
+		-- the preview is a mahogany cabinet: brown wood with its grain, a deeper wooden niche for the
+		-- thing itself, and the ticket office's mitred rails round it (no cold iron grey)
+		preview.BackgroundColor3 = Theme.Color.mahogany
+		preview.BackgroundTransparency = 0
+		Ui.new("ImageLabel", {
+			Name = "Grain",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			Image = Theme.Image.woodGrain,
+			ImageTransparency = 0.4,
+			ScaleType = Enum.ScaleType.Tile,
+			TileSize = UDim2.fromOffset(256, 256),
+			ZIndex = 32,
+			Parent = preview,
+		})
+		viewport.BackgroundColor3 = Theme.Color.wood
+		viewport.BackgroundTransparency = 0
+		viewport.Position = UDim2.fromOffset(14, 14)
+		viewport.Size = UDim2.new(1, -28, 0, 176)
+		Ui.stroke(Theme.Color.inkDeep, 2, 0.3).Parent = viewport
+		Ui.new("ImageLabel", {
+			Name = "Rails",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			Image = Theme.Image.mahogany.id,
+			ScaleType = Enum.ScaleType.Slice,
+			SliceCenter = Theme.Image.mahogany.slice,
+			SliceScale = 0.16,
+			ZIndex = 33,
+			Parent = preview,
+		})
+	end
 
 	local spin = 0
 	local rotatingModels: { [Model]: CFrame } = {}
@@ -431,8 +646,19 @@ function Outfitter.mount(gui: ScreenGui)
 		end
 		if onClick then
 			actionConnection = action.Activated:Connect(onClick)
+		elseif TILES.Enabled and def.brass and not canUse(profile.owned or {}, def.id) then
+			-- a BUY the purse can't cover answers with the dull knock of a refused use
+			actionConnection = action.Activated:Connect(function()
+				sound("Deny")
+				refuse()
+			end)
 		end
 	end
+
+	-- what was owned and worn at the last render, so a card bought or put on while the window is open
+	-- gets its sound (the till itself is FxController's); nil until the window's first render
+	local seenOwned: { [string]: boolean }? = nil
+	local seenWorn: { [string]: string }? = nil
 
 	local function renderGrid()
 		rotatingModels = {}
@@ -445,6 +671,25 @@ function Outfitter.mount(gui: ScreenGui)
 		local profile = effectiveProfile(State.GetPrivate({ "profile" }) or {})
 		balance.Text = `{Format.thousands(profile.brass or 0)} BRASS`
 		local specials = Catalog.dailySpecials(today())
+		if TILES.Enabled then
+			local ownedNow: { [string]: boolean } = table.clone(profile.owned or {})
+			local wornNow: { [string]: string } = table.clone(profile.equipped or {})
+			if seenOwned and seenWorn then
+				local bought, wore = false, false
+				for id in ownedNow do
+					bought = bought or not seenOwned[id]
+				end
+				for category, id in wornNow do
+					wore = wore or seenWorn[category] ~= id
+				end
+				if bought then
+					sound("ShopPunch")
+				elseif wore then
+					sound("ShopEquip")
+				end
+			end
+			seenOwned, seenWorn = ownedNow, wornNow
+		end
 		local items = {}
 		for _, def in Cosmetics.List do
 			if def.category == selectedCategory then
@@ -481,15 +726,42 @@ function Outfitter.mount(gui: ScreenGui)
 			})
 			Ui.corner().Parent = cardButton
 			cardButton:SetAttribute("Inert", selected)
+			-- with ShopTiles on the card has its own sounds in place of the typewriter key
+			cardButton:SetAttribute("Keyed", TILES.Enabled)
 			local outline = Ui.stroke(
 				if selected then Theme.Color.brassLight else Theme.Color.steelLine,
 				if selected then 2 else 1,
 				0
 			)
 			outline.Parent = cardButton
-			-- the thumbnail, the card-stock label under it
+			-- The thumbnail sits in lamplight above the printed stock.
+			local labelHeight = if TILES.Enabled then TILES.LabelHeight else 56
+			if TILES.Enabled then
+				-- the thing stands in a dark wooden case, in a pool of lamplight
+				Ui.new("ImageLabel", {
+					Name = "Case",
+					Size = UDim2.new(1, 0, 0, TILES.CardHeight - labelHeight + 8),
+					BackgroundTransparency = 1,
+					Image = Theme.Image.woodGrain,
+					ImageTransparency = 0.45,
+					ScaleType = Enum.ScaleType.Tile,
+					TileSize = UDim2.fromOffset(256, 256),
+					ZIndex = 33,
+					Parent = cardButton,
+				})
+				Ui.new("ImageLabel", {
+					Name = "Lamplight",
+					Size = UDim2.new(1, 0, 0, TILES.CardHeight - labelHeight + 8),
+					BackgroundTransparency = 1,
+					Image = Theme.Image.vignette,
+					ImageColor3 = Theme.Color.black,
+					ImageTransparency = 0.3,
+					ZIndex = 33,
+					Parent = cardButton,
+				})
+			end
 			local thumb = Ui.new("ViewportFrame", {
-				Size = UDim2.new(1, 0, 0, 62),
+				Size = UDim2.new(1, 0, 0, if TILES.Enabled then TILES.CardHeight - labelHeight else 62),
 				BackgroundTransparency = 1,
 				Ambient = AMBIENT,
 				LightColor = LIGHT,
@@ -510,27 +782,55 @@ function Outfitter.mount(gui: ScreenGui)
 				thumb.ImageColor3 = Color3.fromRGB(105, 105, 105)
 			end
 			local label = Ui.new("Frame", {
-				Size = UDim2.new(1, 0, 0, 56),
-				Position = UDim2.new(0, 0, 1, -56),
-				BackgroundColor3 = if selected then Theme.Color.fog else Theme.Color.paper,
+				Size = UDim2.new(1, 0, 0, labelHeight),
+				Position = UDim2.new(0, 0, 1, -labelHeight),
+				BackgroundColor3 = if selected
+					then (if TILES.Enabled then PAPER_LIT else Theme.Color.fog)
+					else Theme.Color.paper,
 				BorderSizePixel = 0,
 				ZIndex = 34,
 				Parent = cardButton,
 			})
 			Ui.corner().Parent = label
+			if TILES.Enabled then
+				Ui.new("ImageLabel", {
+					Name = "Grain",
+					BackgroundTransparency = 1,
+					Size = UDim2.fromScale(1, 1),
+					Image = Theme.Image.paperGrain,
+					ScaleType = Enum.ScaleType.Tile,
+					TileSize = UDim2.fromOffset(256, 256),
+					ImageTransparency = 0.62,
+					ZIndex = 34,
+					Parent = label,
+				})
+				Ui.new("UIGradient", {
+					Rotation = 90,
+					Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(206, 200, 192)),
+					Parent = label,
+				})
+				finishCard(label, def, owned)
+			end
 			if equipped then
+				-- worn: a lit lamp pip (with ShopTiles on, amber in a dark rim, clear of the gilt rim)
 				local lamp = Ui.new("Frame", {
 					Size = UDim2.fromOffset(10, 10),
 					Position = UDim2.new(1, -16, 0, 6),
 					BackgroundColor3 = Theme.Color.goldDirty,
 					BorderSizePixel = 0,
-					ZIndex = 36,
+					ZIndex = 38,
 					Parent = cardButton,
 				})
 				Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0), Parent = lamp })
+				if TILES.Enabled then
+					Ui.stroke(Theme.Color.inkDeep, 2, 0.2).Parent = lamp
+				end
 			end
 			cardButton.MouseEnter:Connect(function()
 				outline.Color = Theme.Color.brassLight
+				if not selected then
+					sound("ShopHover")
+				end
 			end)
 			cardButton.MouseLeave:Connect(function()
 				outline.Color = if selected then Theme.Color.brassLight else Theme.Color.steelLine
@@ -538,6 +838,7 @@ function Outfitter.mount(gui: ScreenGui)
 			cardButton.SelectionGained:Connect(function()
 				outline.Color = Theme.Color.brassLight
 				outline.Thickness = 2
+				sound("ShopHover")
 			end)
 			cardButton.SelectionLost:Connect(function()
 				outline.Color = if selected then Theme.Color.brassLight else Theme.Color.steelLine
@@ -546,10 +847,12 @@ function Outfitter.mount(gui: ScreenGui)
 			local title = Ui.text({
 				Text = def.name,
 				Font = Theme.Font.display,
-				TextSize = 16,
+				TextSize = if TILES.Enabled then 18 else 16,
 				Color = Theme.Color.ink,
-				Position = UDim2.fromOffset(14, 4),
-				Size = UDim2.new(1, -20, 0, 20),
+				Position = if TILES.Enabled
+					then UDim2.fromOffset(STOCK_INSET, 26)
+					else UDim2.fromOffset(14, 4),
+				Size = UDim2.new(1, if TILES.Enabled then -24 else -20, 0, if TILES.Enabled then 22 else 20),
 			})
 			title.TextTruncate = Enum.TextTruncate.AtEnd
 			title.ZIndex = 35
@@ -583,24 +886,31 @@ function Outfitter.mount(gui: ScreenGui)
 			local tag = Ui.text({
 				Text = tagText,
 				Font = Theme.Font.bodyBold,
-				TextSize = 13,
+				TextSize = if TILES.Enabled then 16 else 13,
 				Color = tagColor,
-				Position = UDim2.new(0, 14, 1, -22),
-				Size = UDim2.new(1, -20, 0, 18),
+				Position = if TILES.Enabled
+					then UDim2.new(0, STOCK_INSET, 1, -29)
+					else UDim2.new(0, 14, 1, -22),
+				Size = UDim2.new(1, if TILES.Enabled then -84 else -20, 0, if TILES.Enabled then 20 else 18),
 			})
 			tag.ZIndex = 35
 			tag.Parent = label
-			local origin = Ui.text({
-				Text = string.upper(def.origin or ""),
-				Font = Theme.Font.body,
-				TextSize = 12,
-				Color = Theme.Color.inkSoft,
-				Position = UDim2.fromOffset(14, 22),
-				Size = UDim2.new(1, -20, 0, 14),
-			})
-			origin.ZIndex = 35
-			origin.Parent = label
+			if not TILES.Enabled then
+				local origin = Ui.text({
+					Text = string.upper(def.origin or ""),
+					Font = Theme.Font.body,
+					TextSize = 12,
+					Color = Theme.Color.inkSoft,
+					Position = UDim2.fromOffset(14, 22),
+					Size = UDim2.new(1, -20, 0, 14),
+				})
+				origin.ZIndex = 35
+				origin.Parent = label
+			end
 			cardButton.Activated:Connect(function()
+				if not selected then
+					sound("ShopPick")
+				end
 				selectedId = def.id
 				renderGrid()
 			end)
@@ -615,17 +925,27 @@ function Outfitter.mount(gui: ScreenGui)
 			end
 		end
 		for i, category in Cosmetics.ShownCategories do
+			local function choose()
+				selectedCategory = category
+				selectedId = nil
+				renderTabs()
+				renderGrid()
+			end
+			-- with ShopTiles on the tab turns a ledger page (wired here, so Ui.button stays silent)
 			local tab = Ui.button(
 				string.upper(category),
 				if category == selectedCategory then "Paper" else "Secondary",
-				function()
-					selectedCategory = category
-					selectedId = nil
-					renderTabs()
-					renderGrid()
-				end,
+				if TILES.Enabled then nil else choose,
 				{ Size = UDim2.fromOffset(120, 34), LayoutOrder = i, TextSize = 16 }
 			)
+			if TILES.Enabled then
+				tab.Activated:Connect(function()
+					if category ~= selectedCategory then
+						sound("ShopTab")
+						choose()
+					end
+				end)
+			end
 			tab.ZIndex = 34
 			tab:SetAttribute("Inert", category == selectedCategory)
 			tab.Parent = tabs
@@ -633,6 +953,7 @@ function Outfitter.mount(gui: ScreenGui)
 	end
 
 	modal.onOpen = function()
+		seenOwned, seenWorn = nil, nil
 		renderTabs()
 		renderGrid()
 	end
@@ -651,6 +972,9 @@ function Outfitter.mount(gui: ScreenGui)
 	RunService.RenderStepped:Connect(function(dt: number)
 		if modal:isOpen() then
 			spin += dt * 0.8
+			if falloff then
+				falloff.ImageTransparency = 0.35 + 0.05 * math.noise(spin * 0.7, 1.7)
+			end
 			for model, update in motions do
 				if model.Parent then
 					update(spin / 0.8)

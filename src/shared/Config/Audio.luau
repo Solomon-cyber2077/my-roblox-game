@@ -1154,6 +1154,34 @@ local Cues: { [string]: Cue } = {
 		mix = "Feedback",
 		gap = 0.2,
 	},
+	-- the Outfitter with Tuning.ShopTiles on (UI/Outfitter), all from recordings already in the game:
+	-- a card brushed under the finger as it is hovered or reached with the stick (the window's card,
+	-- quick and light), laid on the counter when picked (the stamp's hand on wood, soft), a ledger
+	-- page for a tab (the ballot's heavy paper), and the conductor's clippers on a new card (the
+	-- brass toggle, low) after the till
+	ShopHover = {
+		id = 9125722939,
+		start = 0.44,
+		volume = 1.4,
+		maxSeconds = 0.12,
+		pitch = 1.4,
+		mix = "Feedback",
+		gap = 0.06,
+	},
+	ShopPick = { id = 9119909448, volume = 0.6, maxSeconds = 0.3, pitch = 1.15, mix = "Feedback", gap = 0.1 },
+	ShopTab = {
+		id = 9125725195,
+		start = 0.61,
+		volume = 1.3,
+		maxSeconds = 0.35,
+		pitch = 1.1,
+		mix = "Feedback",
+		gap = 0.15,
+	},
+	ShopPunch = { id = 9117028601, volume = 2.6, maxSeconds = 0.25, pitch = 0.7, mix = "Feedback", gap = 0.3 },
+	-- putting a piece on from the Outfitter: the lantern's own brass-and-glass rattle, played whole and
+	-- up front so the choice is heard (owner 11-21: the leather clink was too quiet)
+	ShopEquip = { id = 9116739536, volume = 6, maxSeconds = 0.7, pitch = 1.05, mix = "Feedback", gap = 0.2 },
 }
 
 for _, cue in Cues do
