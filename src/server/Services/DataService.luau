@@ -126,6 +126,7 @@ local function publish(player: Player)
 		milestones = profile.milestones,
 		stats = profile.stats,
 		seenHints = profile.seenHints,
+		supply = profile.supply,
 		saving = if session.online then "Online" else "Offline",
 	})
 end
