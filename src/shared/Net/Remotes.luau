@@ -99,6 +99,8 @@ local Remotes: { [string]: RemoteDef } = {
 	-- the crew chest in the stores car: stow a backpack slot's consumable, or take one by item id
 	ChestStow = { direction = "ToServer", args = { "slot" }, rate = 6, burst = 6 },
 	ChestTake = { direction = "ToServer", args = { "id" }, rate = 6, burst = 6 },
+	-- a walk-up errand: the Hand answered the bubble over a resident (WalkUpService checks it was theirs)
+	WalkUpReply = { direction = "ToServer", args = {}, rate = 2, burst = 2 },
 	-- limb loss (Config/Injury): the backpack's priority order, and a rescuer's beat press
 	ReorderItems = { direction = "ToServer", args = { "order", "revision" }, rate = 4, burst = 4 },
 	Rescue = { direction = "ToServer", args = { "check", "beat", "time" }, rate = 8, burst = 6 },
@@ -109,6 +111,7 @@ local Remotes: { [string]: RemoteDef } = {
 	Fx = { direction = "ToClient", args = {}, rate = 0, burst = 0 },
 	Notify = { direction = "ToClient", args = {}, rate = 0, burst = 0 },
 	Dialogue = { direction = "ToClient", args = {}, rate = 0, burst = 0 }, -- an NPC speaks (NpcService)
+	WalkUp = { direction = "ToClient", args = {}, rate = 0, burst = 0 }, -- a resident stops by you (WalkUpService)
 }
 
 local function isInteger(value: any, lo: number, hi: number): boolean

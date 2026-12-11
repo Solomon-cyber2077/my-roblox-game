@@ -115,6 +115,7 @@ type Settlement = {
 	crewCount: number,
 	day: number,
 	charter: boolean,
+	outsideTutorial: boolean,
 }
 
 -- Pays one crew member their run: what the stops have not banked yet, the line's-end bonus on a victory,
@@ -173,6 +174,9 @@ local function settle(player: Player, tally: Types.CrewTally, run: Settlement)
 					s.payrollCrewPassProgress = (s.payrollCrewPassProgress or 0) + #haul.trophies
 				end
 				s.runs = (s.runs or 0) + 1
+				if run.outsideTutorial then
+					s.nonTutorialRuns = (s.nonTutorialRuns or 0) + 1
+				end
 				local arrived = outcome == "Victory" and tally.reachedEnd
 				s.victories = (s.victories or 0) + (if arrived then 1 else 0)
 				-- a Short Line victory counts above; this one is the Long Line's alone
@@ -257,6 +261,7 @@ function ProgressionService.PayRun(
 		crewCount = crewCountOf(tallies),
 		day = Catalog.dayNumber(os.time()),
 		charter = isCharter(),
+		outsideTutorial = Registry.RunDirector.TutorialTier() == 0,
 	}
 	-- settling the haul banks the relics still in the crew's bags, after `tallies` was copied
 	local fresh = Registry.CrewService.Tallies()
@@ -286,6 +291,7 @@ function ProgressionService.CashOut(
 		crewCount = crewCount,
 		day = Catalog.dayNumber(os.time()),
 		charter = isCharter(),
+		outsideTutorial = Registry.RunDirector.TutorialTier() == 0,
 	})
 end
 

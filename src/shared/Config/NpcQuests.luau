@@ -47,6 +47,18 @@ local DUTCH_WANTS = table.freeze({ coal = 6, parts = 3, relic = 1 })
 local DUTCH_HAUL = table.freeze({ coal = "", parts = "", relic = "" })
 
 local Quests: { [string]: QuestDef } = {
+	-- A walk-up errand handed out alongside Mabel's quest chain.
+	LeftBehindKeepsake = {
+		id = "LeftBehindKeepsake",
+		npc = "Mabel",
+		title = "The Hand's Watch",
+		kind = "Find",
+		item = "HandsKeepsake",
+		stops = { 2, 5 },
+		story = "I'll put it by his name.",
+		brief = "Look for the watch at stops 2 through 5.",
+		carried = "Bring the watch to Mabel in the saloon.",
+	},
 	MabelLuggage = {
 		id = "MabelLuggage",
 		npc = "Mabel",

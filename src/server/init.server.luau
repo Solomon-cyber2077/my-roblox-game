@@ -33,6 +33,7 @@ local ORDER = {
 	"ProgressionService",
 	"ShopService",
 	"NpcService",
+	"WalkUpService",
 	"PassengerService",
 	"TutorialService",
 	"BreakdownService",

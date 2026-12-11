@@ -29,6 +29,7 @@ local NpcDialogue = require(Shared.Logic.NpcDialogue)
 local NpcQuest = require(Shared.Logic.NpcQuest)
 local NpcSave = require(Shared.Logic.NpcSave)
 local ResidentWalk = require(Shared.Logic.ResidentWalk)
+local WalkUp = require(Shared.Logic.WalkUp)
 local RunRules = require(Shared.Logic.RunRules)
 local Rng = require(Shared.Util.Rng)
 local Safe = require(Shared.Util.Safe)
@@ -50,6 +51,18 @@ local startStages: { [Player]: { [string]: number } } = {} -- each player's stag
 local heard: { [Player]: { [string]: boolean } } = {} -- lines said to the player this run
 local talks: { [Player]: { [string]: number } } = {}
 local lastTalk: { [Player]: { [string]: number } } = {}
+
+-- A walk-up (Services/WalkUpService): the strolling resident goes over to one Hand and stops short.
+export type Approach = {
+	target: () -> Vector3?, -- the Hand's position; nil once they are gone
+	stop: number, -- studs short of the Hand
+	walkSeconds: number, -- gives up after this long
+	hold: number, -- seconds she stays by the Hand once there
+	landed: (model: Model) -> (),
+	cancelled: () -> (),
+}
+local approaches: { [string]: Approach } = {}
+local walking: { [string]: boolean } = {} -- residents whose stroll is running
 
 local function progress(profile: Types.Profile, npcId: string): Types.NpcProgress
 	local entry = profile.npcs[npcId]
@@ -91,6 +104,9 @@ local function publish(player: Player)
 			end
 		end
 	end
+	for _, entry in Registry.WalkUpService.Entries(player) do
+		table.insert(entries, entry)
+	end
 	StateService.SetPrivate(player, { "quests" }, entries)
 end
 
@@ -100,18 +116,15 @@ local function publishAll()
 	end
 end
 
-local function notifyCrew(text: string)
-	NetService.FireList("Notify", Registry.CrewService.MemberPlayers(), "Crew", text)
-end
-
 -- Finishing an errand credits everyone still in the run; players at its stage move on.
-local function complete(rq: NpcQuest.RunQuest)
+local function complete(rq: NpcQuest.RunQuest, deliveredBy: Player?): boolean
 	if rq.status == "Done" then
-		return
+		return false
 	end
 	NpcQuest.complete(rq)
 	local def = Npcs.List[rq.npc]
 	local quest = Quests[rq.quest]
+	local deliveredStory = false
 	for _, player in Registry.CrewService.AlivePlayers() do
 		local stage = stageOf(player, rq.npc)
 		if stage then
@@ -129,13 +142,19 @@ local function complete(rq: NpcQuest.RunQuest)
 				Registry.TelemetryService.Feature(player, "quest", "finished")
 				Registry.TelemetryService.Act(player, "completed", `quest {quest.id}`)
 				if credit.story then
-					NetService.Fire("Notify", player, "Info", credit.story)
+					NetService.Fire("Dialogue", player, {
+						npc = rq.npc,
+						name = def.name,
+						role = def.role,
+						text = credit.story,
+					})
+					deliveredStory = deliveredStory or player == deliveredBy
 				end
 			end
 		end
 	end
-	notifyCrew(`Errand done for {def.name}: {quest.title}.`)
 	publishAll()
+	return deliveredStory
 end
 
 local function startRun()
@@ -274,7 +293,7 @@ local function onPhase(nextPhase: string)
 		if StateService.Get({ "run", "outcome" }) == "Victory" then
 			for _, rq in runQuests do
 				if NpcQuest.completesAtLineEnd(rq) then
-					complete(rq)
+					complete(rq, nil)
 				end
 			end
 		end
@@ -340,6 +359,9 @@ local function talk(player: Player, npcId: string)
 		return
 	end
 	last[npcId] = now
+	if Registry.WalkUpService.Talk(player, npcId) then
+		return
+	end
 
 	local entry = progress(profile, npcId)
 	local running = inRun(player)
@@ -348,15 +370,27 @@ local function talk(player: Player, npcId: string)
 		local item = Quests[rq.quest].item
 		if item and NpcQuest.canDeliver(rq, Registry.InventoryService.Has(player, item)) then
 			Registry.InventoryService.Consume(player, item)
-			complete(rq)
+			if complete(rq, player) then
+				return
+			end
 		elseif NpcQuest.canHand(rq) then
 			local vars = NpcQuest.vars(rq)
 			if NpcQuest.hand(rq) then
-				complete(rq)
+				if complete(rq, player) then
+					return
+				end
 			else
 				if rq.standing then
-					-- the standing errand's thanks, to the whole crew
-					notifyCrew(NpcDialogue.fill(Quests[rq.quest].story, vars))
+					local text = NpcDialogue.fill(Quests[rq.quest].story, vars)
+					for _, hand in Registry.CrewService.AlivePlayers() do
+						NetService.Fire(
+							"Dialogue",
+							hand,
+							{ npc = npcId, name = def.name, role = def.role, text = text }
+						)
+					end
+					publishAll()
+					return
 				end
 				publishAll()
 			end
@@ -461,10 +495,64 @@ local function walker(def: Npcs.NpcDef, model: Model, origin: CFrame)
 			place(0, 0)
 		end
 	end
+	local function stepTo(tx: number, tz: number, dt: number): boolean
+		local nx, nz, arrived = ResidentWalk.step(x, z, tx, tz, walk.speed, dt)
+		local vx, vz = (nx - x) / dt, (nz - z) / dt
+		x, z = nx, nz
+		place(if arrived then 0 else vx, if arrived then 0 else vz)
+		return arrived
+	end
 	local current = 1
+	-- A walk-up: over to the Hand, stopping short (never into a keep-out), a few seconds there, then
+	-- back to the spot she left. She never follows a Hand who walks off.
+	local function approach(req: Approach)
+		local home = spots[current]
+		local landed = false
+		local started = os.clock()
+		while model.Parent and os.clock() - started < req.walkSeconds do
+			local target = req.target()
+			if target == nil then
+				break
+			end
+			local here = origin:PointToObjectSpace(target)
+			local sx, sz = WalkUp.approachPoint(walk, x, z, here.X, here.Z, req.stop, home)
+			if sx == nil or sz == nil then
+				landed = math.sqrt((here.X - x) ^ 2 + (here.Z - z) ^ 2) <= req.stop + 0.5
+				break
+			end
+			local dt = RunService.Heartbeat:Wait()
+			local want = math.atan2(-(sx - x), -(sz - z))
+			yaw += ((want - yaw + math.pi) % (2 * math.pi) - math.pi) * math.min(dt * 8, 1)
+			stepTo(sx, sz, dt)
+		end
+		place(0, 0)
+		local target = if landed then req.target() else nil
+		if target and model.Parent then
+			local here = origin:PointToObjectSpace(target)
+			turnTo(math.atan2(-(here.X - x), -(here.Z - z)))
+			req.landed(model)
+			task.wait(req.hold)
+		else
+			req.cancelled()
+		end
+		approaches[def.id] = nil
+		turnTo(math.atan2(-(home.x - x), -(home.z - z)))
+		local back = false
+		while model.Parent and not back do
+			back = stepTo(home.x, home.z, RunService.Heartbeat:Wait())
+		end
+		turnTo(math.rad(home.yaw))
+	end
+	walking[def.id] = true
 	while model.Parent do
-		task.wait(random:NextNumber(walk.idle[1], walk.idle[2]))
-		if model.Parent and not handNear() then
+		local idleUntil = os.clock() + random:NextNumber(walk.idle[1], walk.idle[2])
+		while model.Parent and os.clock() < idleUntil and approaches[def.id] == nil do
+			task.wait(0.25)
+		end
+		local req = approaches[def.id]
+		if req and model.Parent then
+			approach(req)
+		elseif model.Parent and not handNear() then
 			local to = ResidentWalk.nextSpot(walk, current, random:NextNumber())
 			for _, i in ResidentWalk.route(current, to) do
 				local spot = spots[i]
@@ -489,6 +577,7 @@ local function walker(def: Npcs.NpcDef, model: Model, origin: CFrame)
 			turnTo(math.rad(spots[current].yaw))
 		end
 	end
+	walking[def.id] = nil
 end
 
 function NpcService.Init()
@@ -565,6 +654,22 @@ function NpcService.RecordHaul(receipt: NpcAhead.Receipt)
 	if changed then
 		publishAll()
 	end
+end
+
+-- Sends a strolling resident over to a Hand (Services/WalkUpService). False when she is not
+-- strolling or is already on her way to someone; otherwise exactly one of `landed` or `cancelled`
+-- is called later.
+function NpcService.Approach(npcId: string, req: Approach): boolean
+	if not walking[npcId] or approaches[npcId] ~= nil then
+		return false
+	end
+	approaches[npcId] = req
+	return true
+end
+
+-- Re-sends every player's errand tracker (Services/WalkUpService after its errand changes).
+function NpcService.Refresh()
+	publishAll()
 end
 
 -- Studio developer console (DevService `npcreset`): wipes a player's story with one NPC, or
