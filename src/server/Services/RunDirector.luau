@@ -298,8 +298,9 @@ local function openBallot()
 	local firstLegKm = if state.tutorial == 1 then Tuning.Run.FirstLegKm else nil
 	local options = RouteGen.options(state.seed, leg, stops, state.lastArchetype, firstLegKm)
 	if state.intro then
-		-- the tutorial ride's route is set: one ticket, no sealed mystery
+		-- the tutorial ride's route is set: one ticket to its own small stop, no sealed mystery
 		options = { options[1] }
+		options[1].archetype = "Tutorial"
 		state.forceMystery = false
 	end
 	local forced = state.forceArchetype

@@ -232,8 +232,8 @@ return table.freeze({
 			id = "Bell",
 			tier = 1,
 			when = "BackAboard",
-			text = "Haul aboard? Ring the bell by the saloon's platform door and the train pulls out.",
-			touch = "Haul aboard? Tap the bell by the saloon's platform door and the train pulls out.",
+			text = "Ready to leave? Ring the bell by the saloon's platform door and the train pulls out.",
+			touch = "Ready to leave? Tap the bell by the saloon's platform door and the train pulls out.",
 		},
 		-- run 2: the skill check
 		{

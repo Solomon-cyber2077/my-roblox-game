@@ -105,7 +105,8 @@ describe("Station layouts", function()
 						end
 					end
 				end
-				expect(count).toBeAtLeast(8)
+				-- the tutorial ride's stop is a quarter of the ground, its four cottages the main cover (Config/Stations Tutorial)
+				expect(count).toBeAtLeast(if id == "Tutorial" then 2 else 8)
 				for k, cell in cover do
 					for dx = -1, 1 do
 						for dz = -1, 1 do

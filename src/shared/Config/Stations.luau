@@ -837,6 +837,35 @@ for _, def in Archetypes do
 	table.freeze(def)
 end
 
+-- The tutorial ride's one stop (owner, 12-10: "size the station down to 50% and the things in it but we
+-- increase enterable houses"): Cowgate at half its length and depth with half the clutter, and four
+-- cottages to search in place of the sheds. Weight 0: never offered at random, only forced on the ride
+-- (RunDirector, Tuning.Run.Intro).
+do
+	local tut = table.clone(Archetypes.Halt) :: any
+	tut.id = "Tutorial"
+	tut.weight = 0
+	tut.length = 216
+	tut.depth = 180
+	tut.containers = { Crate = 5, CoalBin = 2, ToolChest = 1 }
+	tut.looseItems = 5
+	tut.structures = {} -- room for cover between the cottages
+	tut.landmarks = {
+		{ kind = "BookingHall", zones = { "Near" } },
+		{ kind = "House", zones = { "Near", "Mid" } },
+		{ kind = "House", zones = { "Near", "Mid" } },
+		{ kind = "House", zones = { "Mid", "Far" } },
+		{ kind = "House", zones = { "Mid", "Far" } },
+	}
+	tut.yardTrees = 3
+	tut.terrain = nil
+	tut.village = nil
+	local layout = table.clone(Archetypes.Halt.layout :: any)
+	layout.groundCount = 4
+	tut.layout = layout
+	Archetypes.Tutorial = tut
+end
+
 local CANOPY_HALF_SPAN = 72 -- the platform canopy reaches at most this far either side of the middle
 local CANOPY_COLUMN_Z = 20.5 -- its columns stand at the back of the platform
 local CANOPY_BAY = 24 -- between columns
@@ -918,5 +947,6 @@ return table.freeze({
 		"Infirmary",
 		"RailwayHotel",
 		"PostTown",
+		"Tutorial", -- the tutorial ride's stop only (weight 0)
 	}),
 })
