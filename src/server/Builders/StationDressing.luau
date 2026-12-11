@@ -1606,6 +1606,141 @@ Builders.NoticeBoard = function(ctx)
 end
 
 -- The sinkhole edge ---------------------------------------------------------------------------
+-- the edge's Blender pieces (Config/StationKit EdgeLip*), used when loaded (Tuning.StationLook)
+local StationKit = require(script.Parent.StationKit)
+local KitPieces = require(Shared.Config.StationKit).Pieces
+
+-- The stop type a dressing context belongs to: the context carries the stop's palette, not its id.
+local function stopOf(ctx: Context): string?
+	local g = ctx.palette.ground
+	for id, arch in Stations.List do
+		local c = arch.palette.ground
+		if
+			math.abs(g.R * 255 - c[1]) < 0.5
+			and math.abs(g.G * 255 - c[2]) < 0.5
+			and math.abs(g.B * 255 - c[3]) < 0.5
+		then
+			return id
+		end
+	end
+	return nil
+end
+
+--[[
+	The edge as torn ground (Tuning.StationLook): the land itself is the barrier, nothing people put
+	there. One piece of ground a tile (Config/StationKit EdgeLipA-C, by the stop's odds): a heaved crest
+	over the stop with torn soil and roots on its face and hard rubble on it, the ground behind tilting
+	toward the hole and ending in a jagged lip over the drop. Turned a few degrees off the rail's line
+	and tinted toward the stop's ground, so no two tiles line up. Quality draws the piece in its painted
+	maps (Server.EdgeLooks: setts, turf, crumbly soil with pebbles and roots, broken stone) once they are
+	uploaded; phones (Performance) see its lighter, vertex-coloured version (<name>Lite), so the ground
+	stays the barrier there too. Until the meshes load it is three plain parts in the same place. Now and then something of the stop's own is going over the lip
+	(Quality only: tagged Detail, never collides).
+]]
+local function edgeGround(ctx: Context)
+	local look = Tuning.StationLook
+	local by = look.EdgeBy[stopOf(ctx) or ""] or look.EdgeBy.Default
+	local total = 0
+	for _, w in by.lips do
+		total += w
+	end
+	local roll = ctx.rng:NextNumber() * total
+	local name = look.EdgeLips[#look.EdgeLips]
+	for i, w in by.lips do
+		if roll < w then
+			name = look.EdgeLips[i]
+			break
+		end
+		roll -= w
+	end
+	local yaw = math.rad(ctx.rng:NextNumber(-look.EdgeYaw, look.EdgeYaw))
+	local at = f(ctx, 0, 0, ctx.rng:NextNumber(0, look.EdgeShift)) * CFrame.Angles(0, yaw, 0)
+	local reach = (ctx.width + look.EdgeOverlap) / look.EdgeTile -- a little into each neighbour
+	local scale = Vector3.new(reach, 1, 1)
+	local g = ctx.palette.ground
+	local top = math.max(g.R, g.G, g.B, 0.01)
+	local tint = Color3.new(1, 1, 1):Lerp(Color3.new(g.R / top, g.G / top, g.B / top), look.Tint)
+	-- the painted piece, only once its maps are there (it has no colour of its own)
+	local looks = script.Parent.Parent:FindFirstChild("EdgeLooks")
+	local skin = if KitPieces[name].look and looks then looks:FindFirstChild(name) else nil
+	local mesh = if skin then StationKit.place(name, ctx.parent, at, scale) else nil
+	-- phones (Performance) see the lighter version of the same ground; the barrier never goes
+	local lite = StationKit.place(name .. "Lite", ctx.parent, at, scale)
+	if mesh and skin and skin:IsA("SurfaceAppearance") then
+		local coat = skin:Clone()
+		coat.Color = tint
+		coat.Parent = mesh
+		if lite then
+			mesh:AddTag("Detail")
+			lite:AddTag("DetailFallback")
+		end
+	end
+	if lite then
+		lite.Color = tint
+	end
+	if not mesh and not lite then
+		-- the part version: the heaved crest, the ground tipping over the lip, a broken slab on it
+		local soil = shade(ctx, rgb(78, 64, 52), 0.1)
+		local h = ctx.rng:NextNumber(1.2, 2)
+		-- its foot under the yard's top, never level with a neighbour's (tiles are 12 apart)
+		local p = ctx.frame.Position
+		local foot = 0.15 + 0.12 * (math.floor((p.X + p.Z) / 12 + 0.5) % 3)
+		local crest = wedge(
+			ctx,
+			Vector3.new(ctx.width - 0.1, h + foot, 3.6), -- short of its neighbours: no shared faces
+			at * CFrame.new(0, (h - foot) / 2, 1.9) * CFrame.Angles(0, math.pi, 0),
+			soil,
+			M.Ground
+		)
+		local tipping = block(
+			ctx,
+			Vector3.new(ctx.width - 0.5, 0.9, 2.4),
+			at * CFrame.new(0, -0.2, 4.6) * CFrame.Angles(-math.rad(ctx.rng:NextNumber(14, 26)), 0, 0),
+			shade(ctx, rgb(92, 86, 80), 0.1),
+			M.Slate
+		)
+		local slab = block(
+			ctx,
+			Vector3.new(ctx.rng:NextNumber(1, 1.6), 0.24, ctx.rng:NextNumber(0.8, 1.2)),
+			at
+				* CFrame.new(ctx.rng:NextNumber(-2, 2), h * 0.88, 0.4)
+				* CFrame.Angles(math.rad(ctx.rng:NextNumber(40, 70)), ctx.rng:NextNumber(-0.3, 0.3), 0),
+			shade(ctx, C.stone, 0.12),
+			M.Slate
+		)
+		for _, standIn in { crest, tipping, slab } do
+			standIn.Name = "EdgeFallback" -- the mesh's stand-in
+		end
+	end
+	-- something of the stop's own going over the lip, the ground having taken it
+	if #by.slips > 0 and ctx.width >= look.SlipWidth and ctx.rng:NextNumber() < 1 / look.SlipEvery then
+		local kind = by.slips[ctx.rng:NextInteger(1, #by.slips)]
+		local holder = Instance.new("Model")
+		holder.Name = "Slipping"
+		holder.Parent = ctx.parent
+		local tilt = math.rad(ctx.rng:NextNumber(look.SlipTilt[1], look.SlipTilt[2]))
+		local frame = f(ctx, ctx.rng:NextNumber(-1.5, 1.5), -look.SlipSink, Stations.Edge.RailBack - 0.2)
+			* CFrame.Angles(tilt, ctx.rng:NextNumber(-0.35, 0.35), ctx.rng:NextNumber(-0.15, 0.15))
+		Builders[kind]({
+			parent = holder,
+			base = ctx.base,
+			frame = frame,
+			width = math.min(ctx.width, look.SlipWidth),
+			depth = 4,
+			palette = ctx.palette,
+			rng = ctx.rng,
+			label = ctx.label,
+		})
+		for _, d in holder:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.CanCollide = false
+				d.CanQuery = false
+				d:AddTag("Detail")
+			end
+		end
+	end
+end
+
 --[[
 	EdgeMark: one tile of the edge, the frame on the rail's line, -Z toward the train. An unseen
 	stop the crew cannot walk or jump through (collision group EdgeRail: Hollows climb over it),
@@ -1625,6 +1760,10 @@ Builders.EdgeMark = function(ctx)
 	)
 	stop.CanQuery = false -- tall and unseen: never in the way of the camera or a raycast
 	stop:AddTag(Tutorial.EdgeTag)
+	if Tuning.StationLook.Enabled then
+		edgeGround(ctx) -- the ground is the barrier: no rope, stakes, lamps or glowing seams
+		return
+	end
 	-- the marking: a stake at this tile's start and a rope along it at hip height
 	local half = ctx.width / 2
 	-- square timber: a round post per tile costs a stop thousands of triangles

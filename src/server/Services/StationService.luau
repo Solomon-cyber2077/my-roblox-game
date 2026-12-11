@@ -15,6 +15,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Tuning = require(Shared.Config.Tuning)
+local StationLook = require(script.Parent.Parent.Builders.StationLook)
 local HazardSchedule = require(Shared.Logic.HazardSchedule)
 local LayoutGen = require(Shared.Logic.LayoutGen)
 local Tutorial = require(Shared.Logic.Tutorial)
@@ -367,6 +368,7 @@ function StationService.Spawn(plan: LayoutGen.Plan, info: Types.StationInfo, key
 			end
 		end
 	end
+	StationLook.apply(built.model)
 	local offset = Motion.arrivalDistance()
 	built.model:PivotTo(CFrame.new(offset, 0, 0) * (home or built.model:GetPivot()))
 

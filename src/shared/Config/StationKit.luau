@@ -10,7 +10,10 @@
 	size and centre are in the piece's frame (X along, Y up, Z away from the train), studs,
 	the centre measured from the piece's foot. `for`: the station prop kinds it dresses;
 	`stretch` pieces scale along X to the prop's length; `material` (an Enum.Material name) is the
-	mesh's, where it should match the primitives it covers.
+	mesh's, where it should match the primitives it covers. `hangs` pieces reach below their foot (the
+	sinkhole edge: the foot is the yard's top, the torn face goes down over the drop). `look`: the
+	piece is coloured by painted maps, a SurfaceAppearance of its name in Server.EdgeLooks
+	(src/server/EdgeLooks.model.json); true once those maps are uploaded, and the piece is only used then.
 ]]
 
 export type Piece = {
@@ -21,6 +24,8 @@ export type Piece = {
 	dresses: { string },
 	stretch: boolean?,
 	material: string?,
+	hangs: boolean?,
+	look: boolean?,
 }
 
 local Pieces: { [string]: Piece } = {
@@ -78,6 +83,71 @@ local Pieces: { [string]: Piece } = {
 		centre = { 0, 2.175, 0 },
 		tris = 132,
 		dresses = {},
+	},
+	-- the sinkhole edge (Tuning.StationLook): one piece of torn ground per edge tile, placed by
+	-- StationDressing.EdgeMark, not over a prop. Foot: the rail's line on the yard's top; the piece
+	-- reaches 4.5 studs past it to the yard's straight cut and on over the drop. <name>Lite: the same
+	-- ground for phones (Performance), without the loose stones, flags and roots, coloured by its
+	-- vertex colours; the full pieces are coloured by their painted maps (`look`, 1024 colour, normal
+	-- and roughness from tools/stationkit/edge_bake.py) and stand in for the Lite ones on Quality.
+	-- Not uploaded yet (HUMAN pending: 3D Importer and the maps, owner account); until then the edge
+	-- uses parts.
+	EdgeLipA = {
+		meshId = 73472859718366,
+		size = { 12.6, 12.765, 8.047 },
+		centre = { -0.0, -4.304, 3.524 },
+		tris = 692,
+		dresses = {},
+		material = "Slate",
+		hangs = true,
+		look = false,
+	},
+	EdgeLipB = {
+		meshId = 101312615623294,
+		size = { 12.6, 12.387, 7.752 },
+		centre = { -0.0, -4.822, 3.219 },
+		tris = 646,
+		dresses = {},
+		material = "Ground",
+		hangs = true,
+		look = false,
+	},
+	EdgeLipC = {
+		meshId = 88813765267801,
+		size = { 12.6, 12.919, 8.239 },
+		centre = { -0.0, -4.303, 3.482 },
+		tris = 732,
+		dresses = {},
+		material = "Slate",
+		hangs = true,
+		look = false,
+	},
+	EdgeLipALite = {
+		meshId = 132416165564391,
+		size = { 12.6, 12.431, 5.673 },
+		centre = { -0.0, -4.458, 2.757 },
+		tris = 150,
+		dresses = {},
+		material = "Slate",
+		hangs = true,
+	},
+	EdgeLipBLite = {
+		meshId = 125958952350262,
+		size = { 12.6, 12.229, 6.648 },
+		centre = { -0.0, -4.862, 3.121 },
+		tris = 150,
+		dresses = {},
+		material = "Ground",
+		hangs = true,
+	},
+	EdgeLipCLite = {
+		meshId = 128607796955173,
+		size = { 12.6, 12.801, 6.116 },
+		centre = { -0.0, -4.338, 3.044 },
+		tris = 164,
+		dresses = {},
+		material = "Slate",
+		hangs = true,
 	},
 }
 

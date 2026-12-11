@@ -1258,6 +1258,82 @@ local Tuning = {
 	LanternForms = {
 		Enabled = true,
 	},
+	-- The stations' lamp look and sinkhole edge (owner, 11-16: no white or modern light; no glow
+	-- along the edge). Off: everything as before.
+	StationLook = {
+		Enabled = false,
+		-- every lamp, lantern and lit window burns as a gas or oil flame: a light whose blue runs above
+		-- FlameBlue[1] of its red is pulled toward Flame, fully by FlameBlue[2]. White and electric
+		-- light becomes Flame; moonlight keeps its colour (Logic/LampTone). The edge's red danger
+		-- lamps go with the edge below.
+		Flame = { 255, 160, 72 },
+		FlameBlue = { 0.3, 0.6 },
+		Glass = 0.82, -- the lamp glass glows at this share of its light: amber, not a white tube
+		-- The edge (owner 11-17: no glow anywhere, nothing people placed there): the ground itself is
+		-- the barrier. Every edge tile is one torn piece of ground (Config/StationKit EdgeLipA-C:
+		-- paved and sheer, turf crumbling, paved and slumped with flags thrown up), no rope, stakes,
+		-- danger lamps or glowing seams. The unseen stop (EdgeRail) is unchanged.
+		EdgeLips = { "EdgeLipA", "EdgeLipB", "EdgeLipC" },
+		EdgeTile = 12.6, -- the pieces' length along the edge (a tile is 12; they overlap their neighbours)
+		EdgeOverlap = 0.7, -- studs each piece reaches past its tile, shared between both ends
+		EdgeYaw = 3, -- degrees a piece turns off the rail's line, either way
+		EdgeShift = 0.25, -- studs a piece may sit back from the rail, toward the hole
+		Tint = 0.3, -- how far a piece is tinted toward the stop's own ground colour
+		-- Per stop type: the odds of each piece (A, B, C), and the stop's own things that can be seen
+		-- going over the lip (StationDressing builders; Quality only, never colliding)
+		EdgeBy = {
+			Default = { lips = { 2, 2, 1 }, slips = {} },
+			Halt = { lips = { 2, 3, 1 }, slips = { "FencePicket" } },
+			CoalYard = { lips = { 2, 0, 3 }, slips = { "Siding", "MineCart" } },
+			SignalWorks = { lips = { 2, 1, 2 }, slips = { "Siding", "FenceIron" } },
+			Market = { lips = { 3, 1, 2 }, slips = { "Barrels", "Cart" } },
+			Viaduct = { lips = { 1, 0, 3 }, slips = { "FenceIron" } },
+			Minehead = { lips = { 1, 2, 2 }, slips = { "MineCart", "Wheelbarrow" } },
+			Schoolhouse = { lips = { 1, 2, 1 }, slips = { "FencePicket" } },
+			Infirmary = { lips = { 2, 2, 1 }, slips = { "FenceIron", "Planter" } },
+			RailwayHotel = { lips = { 2, 1, 1 }, slips = { "Planter", "FenceIron" } },
+			PostTown = { lips = { 3, 1, 2 }, slips = { "PillarBox", "FenceRail" } },
+			EmergencyVillage = { lips = { 1, 3, 1 }, slips = { "FenceRail", "Haystack" } },
+		} :: { [string]: { lips: { number }, slips: { string } } },
+		SlipEvery = 9, -- about one edge tile in this many has something going in
+		SlipWidth = 8, -- tiles narrower than this have none; nothing slipping is wider
+		SlipTilt = { 18, 34 }, -- degrees it has tipped toward the hole
+		SlipSink = 0.6, -- studs its foot has gone under the lip
+		-- Near the lip (Controllers/MistController): a cold draught rising out of the hole and grit now
+		-- and then trickling over, louder the nearer you stand. No earth groan: the game's only deep
+		-- rumbles are the collapse warning and the omens, and an idle one here would teach players to
+		-- tune them out.
+		Lip = {
+			Range = 14, -- studs from the rail's line where it starts
+			DraughtVolume = 0.9, -- the draught's loudness at the rail
+			Smoothing = 4, -- how quickly the draught follows (per second)
+			GritEvery = { 3.5, 9 }, -- seconds between trickles
+			GritGain = 0.35, -- the gravel take's share of its own loudness, at the rail
+			GritPitch = { 0.55, 0.8 }, -- pitched down: small stones going a long way down
+			GritBits = { 4, 9 }, -- dust puffs falling with it (Quality only)
+			Dust = { 92, 78, 64 },
+		},
+		-- The hole past the edge (Scenery/Features): no embers or glow of its own. Cold mist rises out of
+		-- the open void (not under the station), lit only by the lamps and the moon, in place of the
+		-- dark smoke column; dead trees lean out over the far rim.
+		Hole = {
+			RiseFrom = -70, -- studs: where the mist starts, under the fog sea
+			Rate = 1.2, -- puffs a second per 10,000 square studs of open void
+			Life = { 12, 16 }, -- seconds
+			Speed = { 2, 3 }, -- studs a second: the mist stays down in the hole, thinning out 20-45 under the lip
+			FogSea = -46, -- studs: the fog sea under the lip sits this deep (30 when off), so the torn face shows
+			Mist = { { 112, 118, 126 }, { 84, 90, 98 } }, -- cold grey, darker as it rises
+			Leaners = { 2, 3 }, -- dead trees leaning out over the far rim (more breaks the hole's part budget)
+			Lean = { 12, 28 }, -- degrees out over the hole
+		},
+		-- the void mist along the edge (Scenery/EdgeMist) with the torn edge on: it no longer has to hide
+		-- the yard's straight cut, so it starts past the torn lip, rises less and its sea lies deeper
+		Mist = {
+			Out = 3, -- studs further out than the rail's line + RailBack
+			VeilTop = { 1, 3 }, -- studs over the yard the veil reaches (3..9 off)
+			SeaDrop = 12, -- studs under the yard the sea lies, a second layer twice as deep (4 off)
+		},
+	},
 }
 
 return table.freeze(Tuning)

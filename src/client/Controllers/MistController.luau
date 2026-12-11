@@ -14,6 +14,9 @@
 	  idle     no input for IdleSeconds within IdleRange of the edge mist: the mist thickens by
 	           IdleOpacityBoost and the hum swells by IdleHumMult over IdleFadeIn; any input
 	           (keys, mouse, a thumbstick, walking) takes both back over IdleFadeOut
+	  lip      with the edge as torn ground (Tuning.StationLook), near it the hole is alive: a cold
+	           draught rising out of it (the wind take, low, from the lip in front of you) and now and
+	           then grit trickling over the lip (the gravel takes, soft; dust falling, Quality only)
 
 	Client only: nothing here is sent anywhere, so what one player sees never changes another's.
 ]]
@@ -28,6 +31,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Tuning = require(Shared.Config.Tuning)
+local Stations = require(Shared.Config.Stations)
 local TutorialConfig = require(Shared.Config.Tutorial)
 local VoidMist = require(Shared.Logic.VoidMist)
 local Safe = require(Shared.Util.Safe)
@@ -122,6 +126,66 @@ function MistController.IsIdle(): boolean
 	return idleLevel > 0
 end
 
+-- Life at the lip (Tuning.StationLook.Lip) --------------------------------------------------------
+local lipAnchor: Attachment? = nil
+local lipDust: ParticleEmitter? = nil
+local nextGrit = 0
+
+-- The point on the lip in front of the local character and how far away it is, or nil.
+local function nearestLip(p: Vector3): (Vector3?, number)
+	local best, bestGap = nil, math.huge
+	for rail in handles do
+		local rel = rail.CFrame:PointToObjectSpace(p)
+		local half = rail.Size.X / 2
+		if math.abs(rel.X) <= half + 2 then
+			local gap = math.abs(rel.Z)
+			if gap < bestGap then
+				bestGap = gap
+				best = rail.CFrame
+					* Vector3.new(
+						math.clamp(rel.X, -half, half),
+						-rail.Size.Y / 2,
+						Stations.Edge.RailBack - 0.3
+					)
+			end
+		end
+	end
+	return best, bestGap
+end
+
+local function lipFrame(now: number, dt: number)
+	local L = Tuning.StationLook.Lip
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local at, gap = nil, math.huge
+	if root then
+		at, gap = nearestLip(root.Position)
+	end
+	local near = if at then math.clamp(1 - gap / L.Range, 0, 1) else 0
+	local anchor = lipAnchor :: Attachment
+	if at then
+		anchor.WorldPosition = at
+	end
+	local draught = Registry.AudioController.LoopSound("LipDraught")
+	if draught then
+		draught.Volume += (L.DraughtVolume * near - draught.Volume) * math.min(1, dt * L.Smoothing)
+	end
+	if at and near > 0 and now >= nextGrit then
+		nextGrit = now + L.GritEvery[1] + math.random() * (L.GritEvery[2] - L.GritEvery[1])
+		local take = if math.random() < 0.5 then "StepGravel1" else "StepGravel2"
+		Registry.AudioController.Play(
+			take,
+			at,
+			L.GritGain * near,
+			L.GritPitch[1] + math.random() * (L.GritPitch[2] - L.GritPitch[1])
+		)
+		local dust = lipDust :: ParticleEmitter
+		if Players.LocalPlayer:GetAttribute("GraphicsQuality") ~= "Performance" then
+			dust:Emit(math.random(L.GritBits[1], L.GritBits[2]))
+		end
+	end
+end
+
 local function frame(dt: number)
 	local now = os.clock()
 	if now - fadeStart <= PRESET_FADE + 0.1 then
@@ -157,6 +221,9 @@ local function frame(dt: number)
 		humVolume += (target - humVolume) * math.min(1, dt * V.HumSmoothing)
 		sound.Volume = humVolume
 	end
+	if lipAnchor then
+		lipFrame(now, dt)
+	end
 end
 
 function MistController.Init() end
@@ -178,6 +245,29 @@ function MistController.Start()
 	-- mouse movement and thumbsticks arrive as changes, not beginnings
 	UserInputService.InputChanged:Connect(touched)
 	Registry.AudioController.Loop("MistHum", "MistHum", SoundService)
+	if Tuning.StationLook.Enabled then
+		local L = Tuning.StationLook.Lip
+		local anchor = Instance.new("Attachment")
+		anchor.Name = "Lip"
+		anchor.Parent = Workspace.Terrain
+		lipAnchor = anchor
+		local dust = Instance.new("ParticleEmitter")
+		dust.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		dust.Color = ColorSequence.new(Color3.fromRGB(L.Dust[1], L.Dust[2], L.Dust[3]))
+		dust.LightInfluence = 1
+		dust.LightEmission = 0
+		dust.Rate = 0
+		dust.Lifetime = NumberRange.new(1.2, 2.2)
+		dust.Speed = NumberRange.new(0.5, 1.5)
+		dust.SpreadAngle = Vector2.new(60, 60)
+		dust.EmissionDirection = Enum.NormalId.Front
+		dust.Acceleration = Vector3.new(0, -14, 0)
+		dust.Size = NumberSequence.new(0.2, 0.6)
+		dust.Transparency = NumberSequence.new(0.35, 1)
+		dust.Parent = anchor
+		lipDust = dust
+		Registry.AudioController.Loop("LipDraught", "LipDraught", anchor)
+	end
 	RunService.RenderStepped:Connect(function(dt)
 		Safe.call("MistController", frame, dt)
 	end)

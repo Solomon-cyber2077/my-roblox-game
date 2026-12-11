@@ -76,4 +76,23 @@ function StationKit.dress(kind: string, piece: Model, frame: CFrame, length: num
 	return mesh
 end
 
+-- Places piece `name` on its own (not over a prop): its reference point at `frame`, each axis
+-- scaled by `scale`. Returns the mesh, or nil when it has not loaded (the caller builds parts).
+function StationKit.place(name: string, parent: Instance, frame: CFrame, scale: Vector3?): MeshPart?
+	local template = templates[name]
+	local def = Config.Pieces[name]
+	if not template or def == nil then
+		return nil
+	end
+	local s = scale or Vector3.one
+	local mesh = template:Clone()
+	mesh.Size = Vector3.new(def.size[1] * s.X, def.size[2] * s.Y, def.size[3] * s.Z)
+	mesh.CFrame = frame * CFrame.new(def.centre[1] * s.X, def.centre[2] * s.Y, def.centre[3] * s.Z)
+	if def.material then
+		mesh.Material = (Enum.Material :: any)[def.material]
+	end
+	mesh.Parent = parent
+	return mesh
+end
+
 return StationKit

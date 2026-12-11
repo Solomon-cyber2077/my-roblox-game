@@ -261,6 +261,17 @@ local Cues: { [string]: Cue } = {
 	-- and its harmonic; MistController sets the volume (proximity, idle) every frame
 	MistHum = { id = 9112795295, volume = 0, loop = true, pitch = 2, mix = "Outdoor" },
 	Howl = { id = 9113286969, volume = 9.42, loop = true, pitch = 0.6, mix = "Outdoor" }, -- gusts that come and go
+	-- the cold draught out of a sinkhole, from the lip in front of you (MistController, Tuning.StationLook):
+	-- the same wind take, low and close
+	LipDraught = {
+		id = 9113286969,
+		volume = 0,
+		loop = true,
+		pitch = 0.42,
+		spatial = true,
+		rollOff = 40,
+		mix = "Outdoor",
+	},
 	DistantCry = {
 		id = 9125475729,
 		volume = 1.39,

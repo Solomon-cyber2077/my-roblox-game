@@ -8,9 +8,16 @@ describe("Station kit", function()
 			for _, v in piece.size do
 				expect(v).toBeGreaterThan(0)
 			end
-			-- standing on its foot: the centre is half its height up
-			expect(piece.centre[2]).toBeCloseTo(piece.size[2] / 2, 0.1)
-			if piece.tris > 600 then
+			if piece.hangs then
+				-- reaching down from its foot: the foot lies within its height, above the centre
+				expect(piece.centre[2]).toBeLessThan(0)
+				expect(-piece.centre[2]).toBeLessThan(piece.size[2] / 2)
+			else
+				-- standing on its foot: the centre is half its height up
+				expect(piece.centre[2]).toBeCloseTo(piece.size[2] / 2, 0.1)
+			end
+			-- props 600 at most; an edge tile (a 12-stud stretch of ground down into the hole) 800
+			if piece.tris > (if piece.hangs then 800 else 600) then
 				error(`{name}: {piece.tris} triangles`)
 			end
 		end

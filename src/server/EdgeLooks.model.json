@@ -1,0 +1,26 @@
+{
+ "className": "Folder",
+ "children": [
+  {
+   "name": "EdgeLipA",
+   "className": "SurfaceAppearance",
+   "properties": {
+    "AlphaMode": "Overlay"
+   }
+  },
+  {
+   "name": "EdgeLipB",
+   "className": "SurfaceAppearance",
+   "properties": {
+    "AlphaMode": "Overlay"
+   }
+  },
+  {
+   "name": "EdgeLipC",
+   "className": "SurfaceAppearance",
+   "properties": {
+    "AlphaMode": "Overlay"
+   }
+  }
+ ]
+}

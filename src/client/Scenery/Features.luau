@@ -1201,6 +1201,63 @@ local function backdrop(model: Model, sinkhole: Journey.Sinkhole, rng: Rng.Rng)
 	end
 end
 
+--[[
+	The hole without a glow of its own (Tuning.StationLook): cold mist rising slowly out of the dark in
+	the open void past the station's far edge and ends (not under the station), lit only by what lights
+	it (the station's lamps, the moon), and dead trees on the far rim leaning out over the drop where the
+	ground under them has gone, so the land carries on past the hole.
+]]
+local function coldRise(model: Model, sinkhole: Journey.Sinkhole, rng: Rng.Rng)
+	local r = sinkhole.rect
+	local len = r.x1 - r.x0
+	local J = Tuning.Journey
+	local look = Tuning.StationLook.Hole
+	local zMid = (r.z0 + r.z1) / 2
+	local ends = Vector3.new(J.SinkholeMarginX - 4, 1, r.z1 - r.z0)
+	local strips: { { size: Vector3, at: CFrame } } = {
+		{
+			size = Vector3.new(len, 1, J.SinkholeMarginZ - 4),
+			at = CFrame.new(len / 2, look.RiseFrom, r.z1 - J.SinkholeMarginZ / 2),
+		},
+		{ size = ends, at = CFrame.new(J.SinkholeMarginX / 2, look.RiseFrom, zMid) },
+		{ size = ends, at = CFrame.new(len - J.SinkholeMarginX / 2, look.RiseFrom, zMid) },
+	}
+	for _, strip in strips do
+		local rise = Instance.new("ParticleEmitter")
+		rise.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		rise.Color = ColorSequence.new(Kit.rgb(look.Mist[1]), Kit.rgb(look.Mist[2]))
+		rise.LightEmission = 0
+		rise.LightInfluence = 1
+		rise.Rate = look.Rate * strip.size.X * strip.size.Z / 10000
+		rise.Lifetime = NumberRange.new(look.Life[1], look.Life[2])
+		rise.Speed = NumberRange.new(look.Speed[1], look.Speed[2])
+		rise.EmissionDirection = Enum.NormalId.Top
+		rise.SpreadAngle = Vector2.new(10, 10)
+		rise.RotSpeed = NumberRange.new(-6, 6)
+		rise.Size =
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, 10), NumberSequenceKeypoint.new(1, 28) })
+		rise.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.35, 0.72),
+			NumberSequenceKeypoint.new(0.75, 0.8),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		rise.Shape = Enum.ParticleEmitterShape.Box
+		rise.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+		rise.Parent = emitter(model, strip.size, strip.at)
+	end
+	-- dead trees on the far rim, leaning out over the hole, roots and all
+	local def = World.dominant(sinkhole.center)
+	local ctx: Props.Ctx = { rng = rng, biome = def, shadow = false, lights = false, far = true }
+	local count = rng:int(look.Leaners[1], look.Leaners[2])
+	for i = 1, count do
+		local x = len * (i - 0.5) / count + rng:range(-20, 20)
+		local cf = CFrame.new(x, GROUND - 0.3, r.z1 + rng:range(2, 7))
+			* Kit.angles(-rng:range(look.Lean[1], look.Lean[2]), rng:range(0, 360), 0)
+		Props.deadTree(model, cf, ctx)
+	end
+end
+
 local function abyss(model: Model, sinkhole: Journey.Sinkhole, rng: Rng.Rng)
 	local r = sinkhole.rect
 	local len = r.x1 - r.x0
@@ -1285,27 +1342,34 @@ local function abyss(model: Model, sinkhole: Journey.Sinkhole, rng: Rng.Rng)
 			M.Basalt
 		)
 	)
-	local embers = Instance.new("ParticleEmitter")
-	embers.Texture = "rbxasset://textures/particles/fire_sparks_main.dds"
-	embers.Color = ColorSequence.new(rgb(255, 150, 70), rgb(190, 50, 20))
-	embers.LightEmission = 1
-	embers.Rate = 40
-	embers.Lifetime = NumberRange.new(6, 9)
-	embers.Speed = NumberRange.new(10, 20)
-	embers.EmissionDirection = Enum.NormalId.Top
-	embers.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 0) })
-	embers.Parent =
-		emitter(model, Vector3.new(len, 1, width), CFrame.new(len / 2, ABYSS + 4, (r.z0 + r.z1) / 2))
-	for _, u in { 0.3, 0.7 } do
-		local glow = emitter(model, Vector3.one, CFrame.new(len * u, ABYSS + 30, (r.z0 + r.z1) / 2))
-		Kit.pointLight(glow, rgb(255, 110, 50), 1.6, 60, false)
+	if Tuning.StationLook.Enabled then
+		coldRise(model, sinkhole, rng)
+	else
+		local embers = Instance.new("ParticleEmitter")
+		embers.Texture = "rbxasset://textures/particles/fire_sparks_main.dds"
+		embers.Color = ColorSequence.new(rgb(255, 150, 70), rgb(190, 50, 20))
+		embers.LightEmission = 1
+		embers.Rate = 40
+		embers.Lifetime = NumberRange.new(6, 9)
+		embers.Speed = NumberRange.new(10, 20)
+		embers.EmissionDirection = Enum.NormalId.Top
+		embers.Size =
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 0) })
+		embers.Parent =
+			emitter(model, Vector3.new(len, 1, width), CFrame.new(len / 2, ABYSS + 4, (r.z0 + r.z1) / 2))
+		for _, u in { 0.3, 0.7 } do
+			local glow = emitter(model, Vector3.one, CFrame.new(len * u, ABYSS + 30, (r.z0 + r.z1) / 2))
+			Kit.pointLight(glow, rgb(255, 110, 50), 1.6, 60, false)
+		end
 	end
 	-- a sea of fog not far under the station's rim: the drop past its fences goes down into
-	-- it, the station's keel and the rock teeth under it fading as they go
+	-- it, the station's keel and the rock teeth under it fading as they go (deeper with the torn
+	-- edge on, so its face and the drop under it show before the fog)
+	local seaY = if Tuning.StationLook.Enabled then Tuning.StationLook.Hole.FogSea else -30
 	translucent(
 		model,
 		Vector3.new(len - 1.3, 0.5, width - 2.6),
-		CFrame.new(len / 2, -30, (r.z0 + r.z1) / 2 + 1),
+		CFrame.new(len / 2, seaY, (r.z0 + r.z1) / 2 + 1),
 		rgb(118, 122, 128),
 		0.62
 	)
@@ -1327,7 +1391,7 @@ local function abyss(model: Model, sinkhole: Journey.Sinkhole, rng: Rng.Rng)
 	})
 	sea.Shape = Enum.ParticleEmitterShape.Box
 	sea.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
-	sea.Parent = emitter(model, Vector3.new(len, 4, width), CFrame.new(len / 2, -26, (r.z0 + r.z1) / 2))
+	sea.Parent = emitter(model, Vector3.new(len, 4, width), CFrame.new(len / 2, seaY + 4, (r.z0 + r.z1) / 2))
 	-- mist layers, thickening with depth
 	for i, y in { -50, -95, -150 } do
 		translucent(
@@ -1338,9 +1402,11 @@ local function abyss(model: Model, sinkhole: Journey.Sinkhole, rng: Rng.Rng)
 			0.9 - i * 0.05
 		)
 	end
-	local smoke = Props.smoke(model, CFrame.new(len / 2, -90, (r.z0 + r.z1) / 2), 6, rgb(70, 62, 60))
-	smoke.Rate = 4
-	smoke.Speed = NumberRange.new(1, 3)
+	if not Tuning.StationLook.Enabled then -- on, the cold mist rising takes its place
+		local smoke = Props.smoke(model, CFrame.new(len / 2, -90, (r.z0 + r.z1) / 2), 6, rgb(70, 62, 60))
+		smoke.Rate = 4
+		smoke.Speed = NumberRange.new(1, 3)
+	end
 	backdrop(model, sinkhole, rng)
 end
 

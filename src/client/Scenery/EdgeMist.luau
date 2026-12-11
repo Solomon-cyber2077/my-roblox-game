@@ -28,6 +28,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Stations = require(Shared.Config.Stations)
+local Tuning = require(Shared.Config.Tuning)
 
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local OVERLAP = 2.2 -- each beam this many rail widths wide, so neighbours blend into one bank
@@ -119,13 +120,20 @@ function EdgeMist.build(rail: BasePart, parent: Instance): Handle
 	local folder = Instance.new("Folder")
 	folder.Name = "EdgeMist"
 	local ground = -rail.Size.Y / 2
-	local lip = Stations.Edge.RailBack
+	-- with the torn edge on (Tuning.StationLook) the ground itself covers the yard's cut, so the mist
+	-- starts past its lip, keeps low and lies deeper: the torn face and the drop show, then the mist
+	local look = Tuning.StationLook
+	local torn = look.Enabled
+	local lip = Stations.Edge.RailBack + (if torn then look.Mist.Out else 0)
+	local seaDrop = if torn then look.Mist.SeaDrop else SEA_DROP
 	local width = rail.Size.X * OVERLAP
 	local up, out = Vector3.yAxis, Vector3.zAxis
 	local layers: { Layer } = {}
 
 	-- the veil: rises past the lip to 3..9 studs, thick below the lip, gone at its top
-	local veilTop = 3 + 6 * hash(rail, 1)
+	local veilTop = if torn
+		then look.Mist.VeilTop[1] + (look.Mist.VeilTop[2] - look.Mist.VeilTop[1]) * hash(rail, 1)
+		else 3 + 6 * hash(rail, 1)
 	local veilLip = BELOW / (BELOW + veilTop)
 	table.insert(
 		layers,
@@ -177,14 +185,14 @@ function EdgeMist.build(rail: BasePart, parent: Instance): Handle
 		layers,
 		layer(
 			folder,
-			attachment(rail, folder, Vector3.new(0, ground - SEA_DROP * 1.5, lip - 1), out),
-			attachment(rail, folder, Vector3.new(0, ground - SEA_DROP * 1.5, lip + SEA_REACH), out),
+			attachment(rail, folder, Vector3.new(0, ground - seaDrop * 1.5, lip - 1), out),
+			attachment(rail, folder, Vector3.new(0, ground - seaDrop * 1.5, lip + SEA_REACH), out),
 			rail.Size.X,
 			{ { 0, 0.55 }, { 0.4, 0.75 }, { 1, 1 } },
 			0.75
 		)
 	)
-	for i, drop in { SEA_DROP, SEA_DROP * 2 } do
+	for i, drop in { seaDrop, seaDrop * 2 } do
 		table.insert(
 			layers,
 			layer(
