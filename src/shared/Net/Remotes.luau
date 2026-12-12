@@ -81,6 +81,7 @@ local Remotes: { [string]: RemoteDef } = {
 	-- the stop-five cash-out: no payload, the server checks the offer (Logic/CashOut)
 	CashOut = { direction = "ToServer", args = {}, rate = 1, burst = 2 },
 	UseItem = { direction = "ToServer", args = { "slot" }, rate = 6, burst = 6 },
+	UseGrabFlashbulb = { direction = "ToServer", args = {}, rate = 6, burst = 2 },
 	DropItem = { direction = "ToServer", args = { "slot" }, rate = 6, burst = 6 },
 	BuyUpgrade = { direction = "ToServer", args = { "id" }, rate = 3, burst = 3 },
 	RepairHull = { direction = "ToServer", args = {}, rate = 3, burst = 3 }, -- Workbench "Repair hull"
@@ -103,9 +104,8 @@ local Remotes: { [string]: RemoteDef } = {
 	RideSolo = { direction = "ToServer", args = {}, rate = 1, burst = 1 },
 	-- NEXT TRAIN on the spectator bar: an eliminated crew member leaves the run for a public Depot Hall
 	NextTrain = { direction = "ToServer", args = {}, rate = 1, burst = 1 },
-	-- one press for a skill check while a Hollow holds you, with the server time the client saw
-	-- when the key went down; the server judges (within a latency tolerance) and rate-limits it
-	-- the third: the press's frame length on the client (Logic/SkillCheck.frameSpan)
+	-- One press while a Hollow holds you. The client sends the start and duration of its press
+	-- window in server time. The server bounds the window and judges the result (Logic/SkillCheck).
 	SkillCheck = { direction = "ToServer", args = { "check", "time", "reading" }, rate = 10, burst = 10 },
 	-- boiler strain (TrainService.StrainBegin): one press on the ring check at the firebox, with the server time seen
 	BoilerPress = { direction = "ToServer", args = { "check", "time" }, rate = 6, burst = 6 },

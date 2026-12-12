@@ -170,15 +170,8 @@ return table.freeze({
 		GreatShare = 0.2, -- the great zone (the white block): this share of the zone, at its centre
 		LatencyBase = 0.05, -- seconds of press tolerance on top of half the player's round-trip ping
 		LatencyMax = 0.2, -- never more tolerance than this
-		-- a touch press is stamped this much earlier: the screen reports a tap late (digitiser and
-		-- frame), so the marker the player saw was already past it. The server still clamps the
-		-- stamp within LatencyMax of arrival, so this cannot buy more than the tolerance allows.
-		-- 0.04 still left phone players tapping before the marker reached the zone (owner's phone run,
-		-- 12-04: "i have to click before it reaches the bar"); phone touch-to-engine is ~80-120 ms.
-		-- 0.1 (with two frames of FrameLead) moved every phone tap ~0.17 s back, about 50 degrees of the marker:
-		-- once PressReach trusted the whole stamp (12-04), a tap with the marker in the zone was judged before it
-		-- and missed every time (owner's phone run, 12-05: "i clearly hit the press button right, every time, and
-		-- it missed"). The grab check now stamps the frame the player saw, so this is the digitiser alone
+		-- Touch input can arrive just after the marker they tapped was replaced.
+		-- Include this much time before the drawn marker in the press window.
 		TouchLead = 0.03,
 		-- every press is also stamped one frame earlier: the marker the player timed it against was
 		-- drawn a frame ago, which is ~7 ms at 144 fps and ~36 ms on a 28 fps phone (the bot playtests'
@@ -189,9 +182,8 @@ return table.freeze({
 		-- based reach swung with every phone Wi-Fi spike, so the same perfect tap landed Good one time and
 		-- Miss the next (owner's phone run, 12-04: "skill check fluctuates in accuracy")
 		PressReach = 0.45,
-		-- a slow frame (under 30 fps) hides where the marker was between two drawn frames: a press made while
-		-- one picture stayed up is judged over that frame's span, up to this (owner's runs, 12-08 and 12-09:
-		-- frame drops made the skill check miss). A smooth frame gets nothing extra.
+		-- A slow frame can hide the needle crossing the target. Judge over the measured gap,
+		-- with the whole press window capped at FrameSpanMax.
 		FrameSpanFrom = 1 / 30,
 		FrameSpanMax = 0.15,
 		MinPressGap = 0.12, -- presses closer together than this are ignored

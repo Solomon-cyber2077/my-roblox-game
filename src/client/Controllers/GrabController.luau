@@ -51,7 +51,6 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Audio = require(Shared.Config.Audio)
-local Difficulty = require(Shared.Config.Difficulty)
 local Grabs = require(Shared.Config.Grabs)
 local Tuning = require(Shared.Config.Tuning)
 local RunRules = require(Shared.Logic.RunRules)
@@ -81,6 +80,7 @@ local heartAt = 0
 local gaspAt = 0 -- the rush's next gasp for breath
 local check: SkillCheck.Check? = nil -- the check on screen now
 local drawnAt = 0 -- server time of the marker last drawn
+local previousDrawnAt = 0
 local pressed = false -- its one press has gone to the server
 local finishFrom = 0 -- server times the grab's clock runs between
 local finishAt = 0
@@ -145,18 +145,12 @@ local function press()
 		return
 	end
 	pressed = true
-	-- the marker as it was on screen: the server time of the last frame drawn (a frame-old guess before the
-	-- first draw), and a tap a touch-screen moment earlier still
-	local at = if drawnAt > 0
-		then drawnAt
-		else Workspace:GetServerTimeNow() - SkillCheck.frameLead(FrameTime.get())
-	if UserInputService:GetLastInputType() == Enum.UserInputType.Touch then
-		at -= Difficulty.SkillCheck.TouchLead
-	end
-	-- a slow frame: the marker skipped from one picture to the next, so the press counts over that span
-	local span = SkillCheck.frameSpan(FrameTime.last())
-	Net.Fire("SkillCheck", current.id, at, FrameTime.last())
-	Struggle.result(SkillCheck.judge(current, at + span, span))
+	local now = Workspace:GetServerTimeNow()
+	local shownAt = if drawnAt > 0 then drawnAt else now - SkillCheck.frameLead(FrameTime.get())
+	local touch = UserInputService:GetLastInputType() == Enum.UserInputType.Touch
+	local at, span = SkillCheck.pressWindow(shownAt, previousDrawnAt, now, touch)
+	Net.Fire("SkillCheck", current.id, at, span)
+	Struggle.result(SkillCheck.judgePress(current, at, now, 0, span))
 	struggle = math.min(struggle + 0.3, 1)
 	Struggle.punch()
 	Registry.CameraController.Shake(0.12)
@@ -693,7 +687,6 @@ function GrabController.Start()
 			return
 		end
 		local now = Workspace:GetServerTimeNow()
-		drawnAt = now
 		local escape = (model:GetAttribute("GrabEscape") :: number?) or 0
 		escapeShown += (escape - escapeShown) * math.min(dt * 12, 1)
 		Struggle.set(escapeShown, now)
@@ -704,6 +697,8 @@ function GrabController.Start()
 		local angle = if current then SkillCheck.angleAt(current, now) else nil
 		Struggle.needle(if angle and angle >= 0 and angle <= 360 then angle else nil)
 		if current then
+			previousDrawnAt = drawnAt
+			drawnAt = now
 			Struggle.zone(SkillCheck.zoneStartAt(current, now), current.zoneWidth, current.greatWidth)
 			-- test runs: DevAutoCheck (F8, Start) presses at the white block's middle, so a long test
 			-- run never stalls on a grab; the server still judges the press as any other
@@ -803,6 +798,7 @@ function GrabController.Check(data: SkillCheck.Check)
 	check = data
 	pressed = false
 	drawnAt = 0
+	previousDrawnAt = 0
 	Struggle.zone(data.zoneStart, data.zoneWidth, data.greatWidth)
 	audio("WarnTick", 0.8, 1.2)
 end

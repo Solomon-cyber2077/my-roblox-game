@@ -1274,9 +1274,19 @@ function Hud.mount(gui: ScreenGui)
 						Net.Fire("ReorderItems", order, (state :: any).revision or 0)
 					end)
 				end
-				button.Activated:Connect(function()
+				button.Activated:Connect(function(input: InputObject)
 					if pressedLong then
 						pressedLong = false -- the release that ends a press-and-hold is not a tap
+						return
+					end
+					local character = player.Character
+					if
+						itemId == "Flashbulb"
+						and input.UserInputType == Enum.UserInputType.Touch
+						and character
+						and character:GetAttribute("GrabStyle") ~= nil
+					then
+						Net.Fire("UseGrabFlashbulb")
 						return
 					end
 					-- a click or tap holds a tool; on the one in hand, or on anything that is not a tool,

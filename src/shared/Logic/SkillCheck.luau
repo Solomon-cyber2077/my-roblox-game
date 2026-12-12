@@ -15,12 +15,9 @@
 	  miss   early, late, or no press within one turn: MissCost progress back and MissClock
 	         seconds off the grab's clock
 
-	The victim's client reads the press the moment the key goes down and sends the server time
-	it saw then (the marker is drawn from that same clock). The server judges that instant, but
-	only trusts it within `tolerance` of the press's arrival: never later than it arrived, never
-	more than tolerance before (pressTime). tolerance = LatencyBase + half the victim's
-	round-trip ping, capped at LatencyMax. A press without a time is judged on arrival, looking
-	back the same tolerance (judge).
+	The client stamps a press using the frame it drew, allowing for delayed touch input
+	and slow frames. The server judges the bounded window within PressReach of arrival.
+	A press without a stamp is judged on arrival with a ping-based look-back window.
 
 	Progress reaching Required frees the victim. The grab finishes FinishByStop seconds after
 	it began (less every miss); the first check never comes before FirstDelay, and the finish
@@ -194,37 +191,39 @@ function SkillCheck.pressTime(claimed: any, arrived: number, tolerance: number):
 	return math.clamp(claimed, arrived - tol, arrived)
 end
 
--- Judges a press with the client's claimed press time when it has one (the marker where the
--- player saw it), else on arrival with the look-back window. The claim may reach back by the
--- client's own stamp leads too (FrameLeadMax + TouchLead): without them a phone's honest stamp,
--- ~55-75 ms early, was clamped later than the player saw it, so a hit shown as Good on the phone
--- could land as a Miss here (owner's phone playtest, 11-08). LatencyMax + TouchLead bounds it: capped at
--- LatencyMax alone, a phone on a 100 ms ping had its honest stamp pulled late again (owner's run, 12-04:
--- "i have to click before it reaches the bar").
+-- Clip the time window to the server's acceptance range without shifting it earlier or later.
 function SkillCheck.judgePress(
 	check: Check,
 	claimed: any,
 	arrived: number,
 	tolerance: number,
-	frame: any?
+	window: number?
 ): Result
-	-- a fixed reach (PressReach): the ping-based one swung with phone Wi-Fi spikes (owner's run, 12-04)
-	local reach = C.PressReach
-	local at = SkillCheck.pressTime(claimed, arrived, reach)
+	local at = SkillCheck.pressTime(claimed, arrived, C.PressReach)
 	if at == nil then
 		return SkillCheck.judge(check, arrived, tolerance)
 	end
-	local span = SkillCheck.frameSpan(frame)
-	return SkillCheck.judge(check, math.min(at + span, arrived), span)
+	local span = if window and window == window then math.clamp(window, 0, C.FrameSpanMax) else 0
+	local finish = math.clamp(claimed + span, at, arrived)
+	return SkillCheck.judge(check, finish, finish - at)
 end
 
--- Seconds a press is judged over after its stamp: the length of a slow frame the player pressed during
--- (the marker on screen did not move for that long), 0 for a smooth one, never past FrameSpanMax.
-function SkillCheck.frameSpan(frame: any?): number
-	if type(frame) ~= "number" or frame ~= frame or frame <= C.FrameSpanFrom then
-		return 0
+-- A queued press can arrive before or just after the next render callback runs.
+-- Include the actual gap on either side of the drawn marker, within FrameSpanMax.
+function SkillCheck.pressWindow(
+	drawnAt: number,
+	previousDrawnAt: number,
+	now: number,
+	touch: boolean
+): (number, number)
+	local age = now - drawnAt
+	local step = drawnAt - previousDrawnAt
+	local before = if touch then C.TouchLead else 0
+	if age <= C.FrameSpanFrom and previousDrawnAt > 0 and step > C.FrameSpanFrom then
+		before = math.min(step, C.FrameSpanMax)
 	end
-	return math.min(frame, C.FrameSpanMax)
+	local after = if age > C.FrameSpanFrom then math.min(age, C.FrameSpanMax - before) else 0
+	return drawnAt - before, before + after
 end
 
 -- Progress after a result, and the seconds it takes off the grab's clock.

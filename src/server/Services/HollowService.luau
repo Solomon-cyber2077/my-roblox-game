@@ -2693,9 +2693,8 @@ end
 
 function HollowService.Start()
 	StationService.Cleared:Connect(HollowService.Clear)
-	-- One press for skill check `id`, made at server time `pressedAt` on the victim's screen:
-	-- judged at that instant, trusted within the ping tolerance of its arrival (judgePress).
-	NetService.Handle("SkillCheck", function(player, id: number, pressedAt: number, frame: number?)
+	-- One press for the victim's current check, with the bounded window they pressed in.
+	NetService.Handle("SkillCheck", function(player, id: number, pressedAt: number, window: number?)
 		local hollow = holderOf(player)
 		if hollow == nil or params == nil then
 			return
@@ -2721,7 +2720,7 @@ function HollowService.Start()
 				pressedAt,
 				now,
 				SkillCheck.tolerance(ping),
-				frame
+				window
 			)
 		)
 	end)

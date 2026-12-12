@@ -47,6 +47,15 @@ function InventoryService.Start()
 	end, function(player)
 		return Registry.CrewService.IsAlive(player)
 	end)
+	NetService.Handle("UseGrabFlashbulb", function(player)
+		-- Dropping valuables on a grab can shift the hotbar before the client sees the change.
+		local slot = table.find(InventoryService.Get(player).items, "Flashbulb")
+		if slot then
+			InventoryService.Use(player, slot)
+		end
+	end, function(player)
+		return Registry.CrewService.IsAlive(player) and Registry.HollowService.IsHeld(player)
+	end)
 	NetService.Handle("DropItem", function(player, slot: number)
 		InventoryService.Drop(player, slot)
 	end, function(player)

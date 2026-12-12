@@ -92,6 +92,45 @@ describe("SkillCheck", function()
 		expect(check.greatWidth).toBeLessThan(check.zoneWidth * 0.25)
 	end)
 
+	it("credits a touch on the drawn target and leaves smooth keyboard presses exact", function()
+		local check = still(SkillCheck.new(7, 50, 38, fixed(0.5)))
+		local shown = timeAt(check, check.zoneStart + 2)
+		local now = shown + 0.008
+		local at, span = SkillCheck.pressWindow(shown, shown - 1 / 60, now, true)
+		expect(SkillCheck.judgePress(check, at, now, 0, span)).toBe("Good")
+
+		local early = shown - 0.02
+		at, span = SkillCheck.pressWindow(early, early - 1 / 60, early + 0.008, false)
+		expect(span).toBe(0)
+		expect(SkillCheck.judgePress(check, at, early + 0.008, 0, span)).toBe("Miss")
+	end)
+
+	it("covers the same skipped target whether a queued touch runs before or after rendering", function()
+		local check = still(SkillCheck.new(7, 50, 38, fixed(0.5)))
+		local center = timeAt(check, check.zoneStart + check.zoneWidth / 2)
+		local before = center - 0.073
+		local after = center + 0.073
+		expect(SkillCheck.judge(check, before, 0)).toBe("Miss")
+		expect(SkillCheck.judge(check, after, 0)).toBe("Miss")
+
+		local at, span = SkillCheck.pressWindow(before, before - 1 / 60, after, true)
+		expect(SkillCheck.judgePress(check, at, after, 0, span)).toBe("Great")
+		at, span = SkillCheck.pressWindow(after, before, after + 0.005, true)
+		expect(SkillCheck.judgePress(check, at, after + 0.005, 0, span)).toBe("Great")
+
+		local later = after + 0.03
+		at, span = SkillCheck.pressWindow(later, after, later + 0.005, true)
+		expect(SkillCheck.judgePress(check, at, later + 0.005, 0, span)).toBe("Miss")
+	end)
+
+	it("caps stalled frame windows and clips them at arrival without shifting them back", function()
+		local check = still(SkillCheck.new(7, 50, 38, fixed(0.5)))
+		local late = timeAt(check, check.zoneStart + check.zoneWidth) + 0.04
+		local _, span = SkillCheck.pressWindow(late, late - 0.5, late + 0.005, true)
+		expect(span).toBe(C.FrameSpanMax)
+		expect(SkillCheck.judgePress(check, late, late + 0.01, 0, C.FrameSpanMax)).toBe("Miss")
+	end)
+
 	it("slides the zone along the bar, bouncing off its ends, and judges where it is", function()
 		local right = SkillCheck.new(2, 0, 60, fixed(0.5))
 		local left = SkillCheck.new(3, 0, 60, fixed(0.5))
