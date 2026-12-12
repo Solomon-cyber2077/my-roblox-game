@@ -30,6 +30,20 @@ function Titles.isUnlocked(title: Title, rank: number, visitedHall: boolean): bo
 	return visitedHall and (title.rank == nil or rank >= title.rank)
 end
 
+function Titles.seenKey(id: string): string
+	return "TitleSeen_" .. id
+end
+
+function Titles.isUnread(
+	title: Title,
+	rank: number,
+	visitedHall: boolean,
+	seenHints: { [string]: boolean }?
+): boolean
+	return Titles.isUnlocked(title, rank, visitedHall)
+		and (not seenHints or not seenHints[Titles.seenKey(title.id)])
+end
+
 function Titles.validNameColorIndex(index: any): boolean
 	return type(index) == "number" and index % 1 == 0 and index >= 1 and index <= #Titles.NameColors
 end

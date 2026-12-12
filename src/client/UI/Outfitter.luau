@@ -21,6 +21,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local Cosmetics = require(Shared.Config.Cosmetics)
+local Titles = require(Shared.Config.Titles)
 local Tuning = require(Shared.Config.Tuning)
 local Catalog = require(Shared.Logic.Catalog)
 local LobbyPresence = require(Shared.Logic.LobbyPresence)
@@ -34,7 +35,9 @@ local CosmeticMotion = require(Shared.Visual.CosmeticMotion)
 local Net = require(script.Parent.Parent.Net)
 local Registry = require(script.Parent.Parent.Registry)
 local PlusPin = require(script.Parent.PlusPin)
+local Menu = require(script.Parent.Menu)
 local Modal = require(script.Parent.Modal)
+local Overlay = require(script.Parent.Overlay)
 local Theme = require(script.Parent.Theme)
 local TitleOutfitter = require(script.Parent.TitleOutfitter)
 local Ui = require(script.Parent.Ui)
@@ -322,15 +325,16 @@ function Outfitter.mount(gui: ScreenGui)
 		gift.ZIndex = 34
 		gift.Parent = modal.header
 	elseif Cosmetics.PlusPromptShown and not (read and subscribed == true) then
-		-- an enamelled membership plate: bottle-green lacquer in a gilt rim, a brass medallion
-		-- struck with a cross, the name in bone and a call to join under it
 		local plus = Ui.new("TextButton", {
 			Name = "PlusButton",
-			Text = "",
+			Text = "ROBLOX PLUS",
+			TextColor3 = Theme.Color.bone,
+			FontFace = Theme.Font.display,
+			TextSize = 20,
 			AutoButtonColor = false,
-			Size = UDim2.fromOffset(212, 44),
-			Position = UDim2.new(1, -360, 0, 4),
-			AnchorPoint = Vector2.new(1, 0),
+			Size = UDim2.fromOffset(166, 38),
+			Position = UDim2.fromScale(0.5, 0.5),
+			AnchorPoint = Vector2.new(0.5, 0.5),
 			BackgroundColor3 = Theme.Color.lacquer,
 			BorderSizePixel = 0,
 			ZIndex = 34,
@@ -338,77 +342,9 @@ function Outfitter.mount(gui: ScreenGui)
 		})
 		plus:SetAttribute("Keyed", true)
 		Ui.corner(4).Parent = plus
-		Ui.new("UIGradient", {
-			Rotation = 90,
-			Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(210, 230, 222)),
-				ColorSequenceKeypoint.new(0.12, Color3.new(1, 1, 1)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 130, 126)),
-			}),
-			Parent = plus,
-		})
 		local rim = Ui.stroke(Theme.Color.brass, 2, 0)
-		rim.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		rim.Parent = plus
-		local medal = Ui.new("Frame", {
-			Name = "Medal",
-			Size = UDim2.fromOffset(34, 34),
-			Position = UDim2.new(0, 5, 0.5, 0),
-			AnchorPoint = Vector2.new(0, 0.5),
-			BackgroundColor3 = Theme.Color.brass,
-			BorderSizePixel = 0,
-			ZIndex = 35,
-			Parent = plus,
-		})
-		Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0), Parent = medal })
-		Ui.new("UIGradient", {
-			Rotation = 120,
-			Color = ColorSequence.new(Theme.Color.brassLight, Theme.Color.tarnish),
-			Parent = medal,
-		})
-		Ui.stroke(Theme.Color.inkDeep, 1.5, 0.2).Parent = medal
-		local cross = Ui.text({
-			Text = "+",
-			Font = Theme.Font.display,
-			TextSize = 32,
-			Color = Theme.Color.inkDeep,
-			Size = UDim2.fromScale(1, 1),
-			XAlign = Enum.TextXAlignment.Center,
-		})
-		cross.Position = UDim2.fromOffset(0, -2)
-		cross.ZIndex = 36
-		cross.Parent = medal
-		local name = legible(Ui.text({
-			Text = "ROBLOX PLUS",
-			Font = Theme.Font.display,
-			TextSize = 20,
-			Color = Theme.Color.bone,
-			Position = UDim2.fromOffset(46, 2),
-			Size = UDim2.new(1, -52, 0, 24),
-		}))
-		name.ZIndex = 35
-		name.Parent = plus
-		local sub = legible(Ui.text({
-			Text = "JOIN FOR PERKS",
-			Font = Theme.Font.type,
-			TextSize = 13,
-			Color = Theme.Color.brassLight,
-			Position = UDim2.fromOffset(46, 25),
-			Size = UDim2.new(1, -52, 0, 15),
-		}))
-		sub.ZIndex = 35
-		sub.Parent = plus
-		local shine = Ui.new("Frame", {
-			Size = UDim2.fromScale(1, 1),
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			ZIndex = 37,
-			Parent = plus,
-		})
-		Ui.corner(4).Parent = shine
 		local function lit(on: boolean)
-			Ui.tween(shine, { BackgroundTransparency = if on then 0.88 else 1 })
 			rim.Color = if on then Theme.Color.brassLight else Theme.Color.brass
 		end
 		plus.MouseEnter:Connect(function()
@@ -440,7 +376,46 @@ function Outfitter.mount(gui: ScreenGui)
 	)
 	Ui.list(Enum.FillDirection.Horizontal, 8).Parent = tabs
 	local titlePanel, renderTitles = TitleOutfitter.mount(modal.body, modal.frame)
-	local inLobby = false
+	local player = Players.LocalPlayer
+	local inLobby = LobbyPresence.isPresent(player)
+	local hasUnread = false
+	local titlesTabDot: Frame? = nil
+	local notified: { [string]: boolean } = {}
+
+	local function refreshTitleNotifications()
+		local profile = State.GetPrivate({ "profile" }) or {}
+		local rank = profile.rank or 1
+		local visited = (profile.equippedTitle or "") ~= ""
+		local newCount = 0
+		local newName = ""
+		hasUnread = false
+		for _, title in Titles.List do
+			if Titles.isUnread(title, rank, visited, profile.seenHints) then
+				hasUnread = true
+				if inLobby and not notified[title.id] then
+					notified[title.id] = true
+					newCount += 1
+					newName = title.name
+				end
+			end
+		end
+		if newCount > 0 then
+			Overlay.feed(
+				"Upgrade",
+				if newCount == 1 then `Title earned · {newName}` else `{newCount} titles earned · Outfitter`
+			)
+		end
+		if titlesTabDot then
+			titlesTabDot.Visible = inLobby and hasUnread
+		end
+		Menu.refreshUnread()
+	end
+
+	Menu.add("OUTFITTER", 29, Outfitter.open, function()
+		return inLobby
+	end, function()
+		return hasUnread
+	end)
 
 	local grid = Ui.new("ScrollingFrame", {
 		Size = UDim2.new(0.58, 0, 1, -48),
@@ -1053,6 +1028,7 @@ function Outfitter.mount(gui: ScreenGui)
 	end
 
 	local function renderTabs()
+		titlesTabDot = nil
 		for _, child in tabs:GetChildren() do
 			if child:IsA("GuiButton") then
 				child:Destroy()
@@ -1089,22 +1065,29 @@ function Outfitter.mount(gui: ScreenGui)
 			tab.ZIndex = 34
 			tab:SetAttribute("Inert", category == selectedCategory)
 			tab.Parent = tabs
+			if category == "Titles" then
+				local dot = Ui.unreadDot(tab, 16)
+				dot.Visible = hasUnread
+				titlesTabDot = dot
+			end
 		end
 	end
 
 	modal.onOpen = function()
 		seenOwned, seenWorn = nil, nil
-		inLobby = LobbyPresence.isPresent(Players.LocalPlayer)
+		inLobby = LobbyPresence.isPresent(player)
+		refreshTitleNotifications()
 		renderTabs()
 		renderGrid()
 	end
 	State.Observe("private", { "profile" }, function()
+		refreshTitleNotifications()
 		if modal:isOpen() then
 			renderGrid()
 		end
 	end)
 
-	Players.LocalPlayer.AttributeChanged:Connect(function(name: string)
+	player.AttributeChanged:Connect(function(name: string)
 		if
 			(string.sub(name, 1, 12) == "DevCosmetic_" or (name == "LobbyNameColor" and titlePanel.Visible))
 			and modal:isOpen()
@@ -1114,13 +1097,17 @@ function Outfitter.mount(gui: ScreenGui)
 	end)
 
 	RunService.RenderStepped:Connect(function(dt: number)
-		if modal:isOpen() then
-			local present = LobbyPresence.isPresent(Players.LocalPlayer)
-			if present ~= inLobby then
-				inLobby = present
+		local present = LobbyPresence.isPresent(player)
+		if present ~= inLobby then
+			inLobby = present
+			refreshTitleNotifications()
+			Menu.close()
+			if modal:isOpen() then
 				renderTabs()
 				renderGrid()
 			end
+		end
+		if modal:isOpen() then
 			spin += dt * 0.8
 			if falloff then
 				falloff.ImageTransparency = 0.35 + 0.05 * math.noise(spin * 0.7, 1.7)

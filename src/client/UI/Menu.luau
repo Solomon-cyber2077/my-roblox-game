@@ -21,12 +21,19 @@ local Ui = require(script.Parent.Ui)
 
 local Menu = {}
 
-type Item = { label: string, order: number, onClick: () -> (), shown: (() -> boolean)? }
+type Item = {
+	label: string,
+	order: number,
+	onClick: () -> (),
+	shown: (() -> boolean)?,
+	unread: (() -> boolean)?,
+}
 
 local items: { Item } = {}
 local list: GuiObject? = nil
 local lobbyY = 186
 local rebuild: (() -> ())? = nil
+local paintUnread: (() -> ())? = nil
 local onInvite: (() -> ())? = nil
 local inviteShown: (() -> boolean)? = nil
 
@@ -34,13 +41,25 @@ local WIDTH, ROW, GAP = 150, 34, 4
 local MENU_W, FRIENDS_W, HEIGHT = 90, 38, 36 -- owner, 11-10: a bit larger
 
 -- Adds an entry (callable before or after mount).
-function Menu.add(label: string, order: number, onClick: () -> (), shown: (() -> boolean)?)
-	table.insert(items, { label = label, order = order, onClick = onClick, shown = shown })
+function Menu.add(
+	label: string,
+	order: number,
+	onClick: () -> (),
+	shown: (() -> boolean)?,
+	unread: (() -> boolean)?
+)
+	table.insert(items, { label = label, order = order, onClick = onClick, shown = shown, unread = unread })
 	table.sort(items, function(a, b)
 		return a.order < b.order
 	end)
 	if rebuild then
 		rebuild()
+	end
+end
+
+function Menu.refreshUnread()
+	if paintUnread then
+		paintUnread()
 	end
 end
 
@@ -127,9 +146,10 @@ function Menu.mount(gui: ScreenGui)
 		TextSize = 18,
 		Selectable = true,
 	})
-	open.ZIndex = 20
+	open.ZIndex = 21
 	open:SetAttribute("Wired", true)
 	open.Parent = box
+	local menuDot = Ui.unreadDot(open)
 	local friends = Ui.button("", "Secondary", function()
 		local handler = onInvite
 		if handler then
@@ -169,7 +189,23 @@ function Menu.mount(gui: ScreenGui)
 	list = drop
 	Ui.freeCursor(drop) -- the cursor shows while the dropdown is open
 
+	local entryDots: { [Item]: Frame } = {}
+	local function updateDots()
+		local anyUnread = false
+		for _, item in items do
+			local unread = item.unread ~= nil and item.unread() and (item.shown == nil or item.shown())
+			local dot = entryDots[item]
+			if dot then
+				dot.Visible = unread
+			end
+			anyUnread = anyUnread or unread
+		end
+		menuDot.Visible = anyUnread
+	end
+	paintUnread = updateDots
+
 	local function build()
+		table.clear(entryDots)
 		for _, child in drop:GetChildren() do
 			if child:IsA("TextButton") then
 				child:Destroy()
@@ -190,8 +226,12 @@ function Menu.mount(gui: ScreenGui)
 				entry.ZIndex = 22
 				entry.TextColor3 = Theme.Color.bone
 				entry.Parent = drop
+				if item.unread then
+					entryDots[item] = Ui.unreadDot(entry)
+				end
 			end
 		end
+		updateDots()
 	end
 	rebuild = build
 	local function toggle()

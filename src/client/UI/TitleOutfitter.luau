@@ -11,8 +11,15 @@ local Theme = require(script.Parent.Theme)
 local TitleNameplate = require(script.Parent.TitleNameplate)
 local Ui = require(script.Parent.Ui)
 
-type ProfileView = { rank: number?, equippedTitle: string? }
-type Tile = { button: TextButton, border: UIStroke, status: TextLabel }
+type ProfileView = { rank: number?, equippedTitle: string?, seenHints: { [string]: boolean }? }
+type Tile = {
+	button: TextButton,
+	border: UIStroke,
+	status: TextLabel,
+	name: TextLabel,
+	lock: Frame,
+	dot: Frame,
+}
 
 local BODY = Font.fromEnum(Enum.Font.BuilderSans)
 local MEDIUM = Font.fromEnum(Enum.Font.BuilderSansMedium)
@@ -27,6 +34,45 @@ local HEADER_HEIGHT = 26
 local MIN_TILE_HEIGHT = 49
 
 local TitleOutfitter = {}
+
+local function mountLock(tile: TextButton): Frame
+	local lock = Ui.new("Frame", {
+		Name = "LockedMark",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, -8),
+		Size = UDim2.fromOffset(24, 24),
+		BackgroundTransparency = 1,
+		ZIndex = 34,
+		Parent = tile,
+	})
+	local shackle = Ui.new("Frame", {
+		Position = UDim2.fromOffset(6, 2),
+		Size = UDim2.fromOffset(12, 15),
+		BackgroundTransparency = 1,
+		ZIndex = 34,
+		Parent = lock,
+	})
+	Ui.corner(6).Parent = shackle
+	Ui.stroke(MUTED, 2).Parent = shackle
+	local body = Ui.new("Frame", {
+		Position = UDim2.fromOffset(3, 10),
+		Size = UDim2.fromOffset(18, 13),
+		BackgroundColor3 = MUTED,
+		BorderSizePixel = 0,
+		ZIndex = 35,
+		Parent = lock,
+	})
+	Ui.corner(2).Parent = body
+	Ui.new("Frame", {
+		Position = UDim2.fromOffset(8, 4),
+		Size = UDim2.fromOffset(2, 5),
+		BackgroundColor3 = TILE,
+		BorderSizePixel = 0,
+		ZIndex = 36,
+		Parent = body,
+	})
+	return lock
+end
 
 local function mountPortrait(parent: Frame): (Model?) -> ()
 	local view: ViewportFrame = Ui.new("ViewportFrame", {
@@ -153,6 +199,8 @@ function TitleOutfitter.mount(parent: Frame, modalFrame: ImageLabel): (Frame, (P
 		ZIndex = 32,
 		Parent = collection,
 	})
+	-- The unread dot straddles the first row and rightmost column of the scroller.
+	Ui.padding(5, 5, 1, 1).Parent = list
 	local grid: UIGridLayout = Ui.new("UIGridLayout", {
 		CellPadding = UDim2.fromOffset(GAP, GAP),
 		SortOrder = Enum.SortOrder.LayoutOrder,
@@ -262,15 +310,14 @@ function TitleOutfitter.mount(parent: Frame, modalFrame: ImageLabel): (Frame, (P
 		local visited = equippedId ~= ""
 		local title = selected or Titles.ById[equippedId] or Titles.List[1]
 		selected = title
-		setPreview(player, title)
-
 		local unlocked = Titles.isUnlocked(title, rank, visited)
+		setPreview(player, if unlocked then title else nil)
 		local equipped = equippedId == title.id
 		equip.Visible = unlocked and not equipped
 		requirement.Visible = not equip.Visible
 		requirement.Text = if equipped
 			then "Equipped in the Lobby"
-			elseif title.rank then string.format("Unlocks at crew rank %d", title.rank)
+			elseif title.rank then string.format("Reveals at Crew Rank %d", title.rank)
 			else "Unlocks on first Hall spawn"
 
 		local count = 0
@@ -285,6 +332,11 @@ function TitleOutfitter.mount(parent: Frame, modalFrame: ImageLabel): (Frame, (P
 			foundNext = foundNext or isNext
 			tile.button.BackgroundColor3 = if title == def then SELECTED else TILE
 			tile.border.Color = if title == def then GOLD else EDGE
+			tile.name.Text = if earned then def.name else ""
+			tile.name.TextColor3 = if earned then Color3.fromHex(def.color) else MUTED
+			tile.name.Visible = earned
+			tile.lock.Visible = not earned
+			tile.dot.Visible = earned and Titles.isUnread(def, rank, visited, profile.seenHints)
 			tile.status.TextColor3 = if equippedId == def.id or isNext then PAPER else MUTED
 			tile.status.Text = if equippedId == def.id
 				then "Equipped"
@@ -315,9 +367,8 @@ function TitleOutfitter.mount(parent: Frame, modalFrame: ImageLabel): (Frame, (P
 
 		local label = Ui.text({
 			Name = "TitleName",
-			Text = title.name,
 			Font = MEDIUM,
-			Color = Color3.fromHex(title.color),
+			Color = MUTED,
 			TextSize = 14,
 			Size = UDim2.new(1, -12, 1, -24),
 			Position = UDim2.fromOffset(6, 4),
@@ -338,11 +389,17 @@ function TitleOutfitter.mount(parent: Frame, modalFrame: ImageLabel): (Frame, (P
 		})
 		status.ZIndex = 34
 		status.Parent = tile
+		local lock = mountLock(tile)
+		local dot = Ui.unreadDot(tile, 9)
 		tile.Activated:Connect(function()
 			selected = title
 			render(profile)
+			if dot.Visible then
+				Net.Fire("TitleSeen", title.id)
+			end
 		end)
-		tiles[title.id] = { button = tile, border = border, status = status }
+		tiles[title.id] =
+			{ button = tile, border = border, status = status, name = label, lock = lock, dot = dot }
 	end
 
 	equip.Activated:Connect(function()
@@ -375,10 +432,10 @@ function TitleOutfitter.mount(parent: Frame, modalFrame: ImageLabel): (Frame, (P
 		local width = size.X * collection.Size.X.Scale
 		local columns = if width >= 234 then 3 else 2
 		local rows = math.ceil(#Titles.List / columns)
-		local height = (size.Y - HEADER_HEIGHT - GAP * (rows - 1) - 2) / rows
+		local height = (size.Y - HEADER_HEIGHT - GAP * (rows - 1) - 6) / rows
 		grid.FillDirectionMaxCells = columns
 		grid.CellSize = UDim2.fromOffset(
-			math.floor((width - GAP * (columns - 1) - 5) / columns),
+			math.floor((width - GAP * (columns - 1) - 6) / columns),
 			math.floor(math.clamp(height, MIN_TILE_HEIGHT, 84))
 		)
 	end

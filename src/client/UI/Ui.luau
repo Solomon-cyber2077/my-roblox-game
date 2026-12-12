@@ -193,6 +193,24 @@ function Ui.stroke(color: Color3?, thickness: number?, transparency: number?): U
 	})
 end
 
+function Ui.unreadDot(parent: GuiObject, diameter: number?): Frame
+	local size = diameter or 10
+	local dot = Ui.new("Frame", {
+		Name = "UnreadDot",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -1, 0, 1),
+		Size = UDim2.fromOffset(size, size),
+		BackgroundColor3 = Color3.fromHex("E3534E"),
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = parent.ZIndex + 1,
+		Parent = parent,
+	})
+	Ui.corner(size).Parent = dot
+	Ui.stroke(Theme.Color.inkDeep, 1, 0).Parent = dot
+	return dot
+end
+
 function Ui.padding(top: number, right: number?, bottom: number?, left: number?): UIPadding
 	return Ui.new("UIPadding", {
 		PaddingTop = UDim.new(0, top),

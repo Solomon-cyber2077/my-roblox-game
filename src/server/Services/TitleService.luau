@@ -75,6 +75,20 @@ function TitleService.Start()
 	Players.PlayerRemoving:Connect(function(player)
 		visited[player] = nil
 	end)
+	NetService.Handle("TitleSeen", function(player, id: string)
+		local profile = DataService.GetProfile(player)
+		local title = Titles.ById[id]
+		if
+			profile
+			and title
+			and LobbyPresence.isPresent(player)
+			and Titles.isUnread(title, DataService.Rank(player), visited[player] == true, profile.seenHints)
+		then
+			DataService.Update(player, function(p)
+				p.seenHints[Titles.seenKey(id)] = true
+			end)
+		end
+	end)
 	NetService.Handle("EquipTitle", function(player, id: string)
 		local profile = DataService.GetProfile(player)
 		local title = Titles.ById[id]
@@ -89,6 +103,7 @@ function TitleService.Start()
 		end
 		DataService.Update(player, function(p)
 			p.equippedTitle = id
+			p.seenHints[Titles.seenKey(id)] = true
 		end)
 		player:SetAttribute("LobbyTitle", id)
 	end)

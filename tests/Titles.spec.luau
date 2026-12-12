@@ -18,6 +18,19 @@ describe("Hand titles", function()
 		end
 	end)
 
+	it("only sets an unread dot for an earned title the player has yet to open", function()
+		local first = Titles.List[1]
+		local nextTitle = Titles.List[2]
+		expect(Titles.isUnread(first, 1, false, nil)).toBe(false)
+		expect(Titles.isUnread(first, 1, true, nil)).toBe(true)
+		expect(Titles.isUnread(nextTitle, 1, true, nil)).toBe(false)
+		local seen = { [Titles.seenKey(first.id)] = true }
+		expect(Titles.isUnread(first, 2, true, seen)).toBe(false)
+		expect(Titles.isUnread(nextTitle, 2, true, seen)).toBe(true)
+		seen[Titles.seenKey(nextTitle.id)] = true
+		expect(Titles.isUnread(nextTitle, 2, true, seen)).toBe(false)
+	end)
+
 	it("assigns a distinct permanent color and id to each title", function()
 		local colors = {}
 		for _, title in Titles.List do
