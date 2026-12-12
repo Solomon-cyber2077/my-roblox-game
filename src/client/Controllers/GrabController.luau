@@ -834,8 +834,8 @@ function GrabController.Result(data: { id: number, result: string, progress: num
 end
 
 -- A crewmate is tearing at it.
-function GrabController.Pried(name: string)
-	Struggle.helped(name)
+function GrabController.Pried(helper: Player?)
+	Struggle.helped(helper)
 end
 
 -- Thrown clear as the hold breaks: the push lands once the server lets your body go. One push per

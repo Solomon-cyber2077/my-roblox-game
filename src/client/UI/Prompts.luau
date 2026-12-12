@@ -8,10 +8,12 @@
 	Prompts tagged with an Action attribute open UI on trigger (workshop, shop).
 ]]
 
+local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local TweenService = game:GetService("TweenService")
 
 local Registry = require(script.Parent.Parent.Registry)
+local PlusPin = require(script.Parent.PlusPin)
 local Theme = require(script.Parent.Theme)
 local Session = require(script.Parent.Parent.Session)
 local PromptSightGate = require(script.Parent.PromptSightGate)
@@ -283,6 +285,11 @@ local function build(
 		Size = UDim2.new(1, -textRight, 0, 18),
 	})
 	object.Parent = chip
+	local character = prompt:FindFirstAncestorOfClass("Model")
+	local subject = character and Players:GetPlayerFromCharacter(character)
+	if subject then
+		PlusPin.beside(object, 14)(subject)
+	end
 	local progress = Ui.new("Frame", {
 		Name = "Progress",
 		Size = UDim2.fromOffset(0, 4),

@@ -12,7 +12,7 @@ local DeathCause = require(Shared.Logic.DeathCause)
 local RunLog = require(Shared.Logic.RunLog)
 local Rank = require(Shared.Logic.Rank)
 
-export type CrewMark = { initials: string, name: string, lost: boolean }
+export type CrewMark = { initials: string, name: string, lost: boolean, userId: number? }
 export type Stat = { label: string, value: string }
 export type Data = {
 	serial: string,
@@ -112,6 +112,7 @@ function RunTicketModel.build(input: Input): Data
 	for _, key in keys do
 		local entry = crew[key]
 		table.insert(marks, {
+			userId = tonumber(key),
 			initials = RunTicketModel.initials(entry.name),
 			name = entry.name or "",
 			lost = entry.status == "Eliminated",

@@ -307,7 +307,7 @@ local function onFx(kind: string, data: { [string]: any }?)
 		BoilerGauge.result(d)
 	elseif kind == "Pried" then
 		local helper = Players:GetPlayerByUserId(d.by or 0)
-		Registry.GrabController.Pried(if helper then helper.DisplayName else "Someone")
+		Registry.GrabController.Pried(helper)
 	elseif kind == "Escaped" then
 		if typeof(d.knockback) == "Vector3" then
 			Registry.GrabController.Thrown(d.knockback)

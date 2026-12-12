@@ -11,10 +11,12 @@
 	the NEXT line just above the foot. The foot is left clear for the host's buttons.
 ]]
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local RunTicketModel = require(ReplicatedStorage.Shared.Logic.RunTicketModel)
 
+local PlusPin = require(script.Parent.PlusPin)
 local Theme = require(script.Parent.Theme)
 local Ui = require(script.Parent.Ui)
 
@@ -216,6 +218,12 @@ function RunTicket.build(data: RunTicketModel.Data, z: number, _strike: boolean?
 				chip.Size = UDim2.fromOffset(32, 28)
 				chip.LayoutOrder = order
 				chip.TextXAlignment = Enum.TextXAlignment.Center
+				if mark.userId then
+					local pin = PlusPin.icon(chip, 12)
+					pin.AnchorPoint = Vector2.new(0.5, 0.5)
+					pin.Position = UDim2.fromScale(1, 0.75)
+					PlusPin.subject(pin)(Players:GetPlayerByUserId(mark.userId))
+				end
 				if mark.lost then -- struck through, as a conductor scores off a missing passenger
 					Ui.new("Frame", {
 						Size = UDim2.new(1, 0, 0, 2),

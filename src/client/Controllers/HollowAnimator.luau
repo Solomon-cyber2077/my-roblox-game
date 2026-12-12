@@ -53,6 +53,7 @@ local GrimeLevel = require(Shared.Logic.GrimeLevel)
 local Registry = require(script.Parent.Parent.Registry)
 local HollowPoses = require(script.Parent.Parent.Animation.HollowPoses)
 local HollowCosmetics = require(script.Parent.Parent.Visual.HollowCosmetics)
+local NightPorter = require(script.Parent.Parent.Visual.NightPorter)
 local cosmetics: { [Model]: HollowCosmetics.Handle } = {}
 
 type Pose = HollowPoses.Pose
@@ -912,9 +913,13 @@ local function register(model: Instance)
 	if rig.kind == "Stalker" or rig.kind == "Crawler" then
 		cosmetics[model] = HollowCosmetics.attach(model, root)
 	end
+	local removeOutfit = if rig.kind == "Stalker" then NightPorter.attach(model) else nil
 	local ancestry: RBXScriptConnection? = nil
 	ancestry = model.AncestryChanged:Connect(function()
 		if model.Parent == nil then
+			if removeOutfit then
+				removeOutfit()
+			end
 			local dressing = cosmetics[model]
 			if dressing then
 				HollowCosmetics.destroy(dressing)

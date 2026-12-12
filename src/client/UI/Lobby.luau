@@ -29,6 +29,7 @@ local Session = require(script.Parent.Parent.Session)
 local CarBoarding = require(script.Parent.CarBoarding)
 local Invite = require(script.Parent.Invite)
 local Menu = require(script.Parent.Menu)
+local PlusPin = require(script.Parent.PlusPin)
 local Theme = require(script.Parent.Theme)
 local Ui = require(script.Parent.Ui)
 
@@ -179,6 +180,7 @@ function Lobby.mount(gui: ScreenGui)
 	})
 	nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
 	nameLabel.Parent = card
+	PlusPin.beside(nameLabel, 24)(Session.player)
 	-- the rank number on a square badge, the XP to the next rank beside it
 	local badge = Ui.new("TextLabel", {
 		Name = "RankBadge",

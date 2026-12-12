@@ -32,6 +32,7 @@ local CosmeticMotion = require(Shared.Visual.CosmeticMotion)
 
 local Net = require(script.Parent.Parent.Net)
 local Registry = require(script.Parent.Parent.Registry)
+local PlusPin = require(script.Parent.PlusPin)
 local Modal = require(script.Parent.Modal)
 local Theme = require(script.Parent.Theme)
 local Ui = require(script.Parent.Ui)
@@ -254,12 +255,14 @@ function Outfitter.mount(gui: ScreenGui)
 			heading.ZIndex = 41
 			legible(heading)
 			heading.Parent = panel
-			local entries: { { label: string, pick: () -> () } } = {}
+			PlusPin.beside(heading, 16)(chosen)
+			local entries: { { label: string, player: Player?, pick: () -> () } } = {}
 			if chosen == nil then
 				for _, other in Players:GetPlayers() do
 					if other ~= Players.LocalPlayer then
 						table.insert(entries, {
 							label = other.DisplayName,
+							player = other,
 							pick = function()
 								chosen = other
 								fill()
@@ -298,6 +301,9 @@ function Outfitter.mount(gui: ScreenGui)
 				})
 				row.ZIndex = 41
 				row.Parent = panel
+				if entry.player then
+					PlusPin.beside(row, 16)(entry.player)
+				end
 			end
 		end
 		local gift = Ui.button("GIFT ROBUX", "Secondary", function()

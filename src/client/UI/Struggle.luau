@@ -14,6 +14,7 @@
 
 local UserInputService = game:GetService("UserInputService")
 
+local PlusPin = require(script.Parent.PlusPin)
 local Theme = require(script.Parent.Theme)
 local Ui = require(script.Parent.Ui)
 
@@ -35,6 +36,7 @@ local keyScale: UIScale
 local rootScale: UIScale
 local fill: Frame
 local helpers: TextLabel
+local helperPin: (Player?) -> ()
 local coach: TextLabel? = nil
 local onPress: (() -> ())? = nil
 local verdictUntil = 0
@@ -254,6 +256,7 @@ function Struggle.mount(gui: ScreenGui, press: () -> ())
 	helpers.TextStrokeTransparency = 0.3
 	helpers.ZIndex = 21
 	helpers.Parent = root
+	helperPin = PlusPin.beside(helpers, 16)
 	local hint = Ui.text({
 		Text = "",
 		Font = FONT,
@@ -296,6 +299,7 @@ function Struggle.show(_name: string, _kind: string, crewmates: boolean)
 	title.TextTransparency = 0
 	keyLabel.Text = keyText()
 	helpers.Text = if crewmates then "your crew can pull you free" else ""
+	helperPin(nil)
 	helpers.TextColor3 = BONE
 	rule.Size = UDim2.new(1, 0, 0, 2)
 	verdict.Text = ""
@@ -407,9 +411,11 @@ function Struggle.punch()
 end
 
 -- A crewmate is tearing at it.
-function Struggle.helped(name: string)
+function Struggle.helped(helper: Player?)
+	local name = if helper then helper.DisplayName else "Someone"
 	helpers.Text = `{name} is pulling you free!`
 	helpers.TextColor3 = Theme.Color.go
+	helperPin(helper)
 end
 
 return Struggle

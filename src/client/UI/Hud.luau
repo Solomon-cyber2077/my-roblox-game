@@ -33,6 +33,7 @@ local ItemIcon = require(script.Parent.ItemIcon)
 local Modal = require(script.Parent.Modal)
 local Overlay = require(script.Parent.Overlay)
 local Operators = require(script.Parent.Operators)
+local PlusPin = require(script.Parent.PlusPin)
 local Theme = require(script.Parent.Theme)
 local TouchButtons = require(script.Parent.TouchButtons)
 local Ui = require(script.Parent.Ui)
@@ -950,6 +951,9 @@ function Hud.mount(gui: ScreenGui)
 				Size = UDim2.new(0, 26, 1, 0),
 			})
 			name.Parent = row
+			local pin = PlusPin.icon(row, 14)
+			pin.Position = UDim2.new(0, 27, 0.5, 0)
+			PlusPin.subject(pin)(Players:GetPlayerByUserId(tonumber(item.key) or 0))
 			local pill = Ui.new("TextLabel", {
 				Size = UDim2.fromOffset(56, 16),
 				Position = UDim2.fromScale(1, 0.5),
@@ -1547,6 +1551,7 @@ function Hud.mount(gui: ScreenGui)
 					humanoid.DisplayDistanceType = if hidden
 						then Enum.HumanoidDisplayDistanceType.None
 						else Enum.HumanoidDisplayDistanceType.Viewer
+					PlusPin.overhead(other, humanoid, hidden)
 				end
 			end
 			task.wait(1)

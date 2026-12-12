@@ -15,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 local DeathCause = require(ReplicatedStorage.Shared.Logic.DeathCause)
 local Registry = require(script.Parent.Parent.Registry)
 local Session = require(script.Parent.Parent.Session)
+local PlusPin = require(script.Parent.PlusPin)
 local Theme = require(script.Parent.Theme)
 local Ui = require(script.Parent.Ui)
 local Net = require(script.Parent.Parent.Net)
@@ -27,6 +28,7 @@ local cardLine: TextLabel
 local cardHope: TextLabel
 local bar: ImageLabel
 local barLabel: TextLabel
+local watchPin: (Player?) -> ()
 local arrows: { TextButton } = {}
 local nextTrain: TextButton
 local targetIndex = 1
@@ -50,11 +52,13 @@ local function refreshTarget()
 	local others = aliveOthers()
 	if #others == 0 then
 		barLabel.Text = "NO ONE LEFT TO WATCH"
+		watchPin(nil)
 		Registry.CameraController.SetSpectateTarget(nil)
 		return
 	end
 	targetIndex = (targetIndex - 1) % #others + 1
 	local target = others[targetIndex]
+	watchPin(target)
 	local several = #others > 1
 	-- the key hint only where there are keys; touch players have the arrows
 	local keys = UserInputService:GetLastInputType() ~= Enum.UserInputType.Touch
@@ -180,6 +184,7 @@ function Spectate.mount(gui: ScreenGui)
 		XAlign = Enum.TextXAlignment.Center,
 	})
 	barLabel.Parent = bar
+	watchPin = PlusPin.beside(barLabel, 16)
 	-- tap targets just outside the bar's ends, thumb-sized after the phone scale
 	for _, side in { -1, 1 } do
 		local arrow = Ui.button(if side < 0 then "<" else ">", "Secondary", function()

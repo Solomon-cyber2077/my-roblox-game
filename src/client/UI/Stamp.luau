@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local TicketModel = require(ReplicatedStorage.Shared.Logic.TicketModel)
 
+local PlusPin = require(script.Parent.PlusPin)
 local Theme = require(script.Parent.Theme)
 local Ui = require(script.Parent.Ui)
 
@@ -115,6 +116,9 @@ function Stamp.new(props: Props): Frame
 	local userId = tonumber(props.key)
 	if userId and userId > 0 then
 		headshot(userId, photo)
+		local pin = PlusPin.icon(photo, 13)
+		pin.Position = UDim2.new(1, -6, 1, -4)
+		PlusPin.subject(pin)(Players:GetPlayerByUserId(userId))
 	end
 	if props.mine then
 		local ring = Ui.new("Frame", {

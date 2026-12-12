@@ -13,6 +13,7 @@
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
+local PlusPin = require(script.Parent.PlusPin)
 local Theme = require(script.Parent.Theme)
 local Ui = require(script.Parent.Ui)
 
@@ -35,6 +36,7 @@ local FEED_KINDS: { [string]: Color3 } = {
 
 local feed: Frame
 local alertLabel: TextLabel
+local alertPin: (Player?) -> ()
 local alertScale: UIScale
 local popups: Frame
 local fadeFrame: Frame
@@ -137,6 +139,7 @@ function Overlay.mount(gui: ScreenGui)
 	alertLabel.TextTransparency = 1
 	alertLabel.TextStrokeColor3 = Theme.Color.black
 	alertLabel.Parent = gui
+	alertPin = PlusPin.beside(alertLabel, 24)
 	alertScale = Ui.new("UIScale", { Parent = alertLabel })
 	-- the big centre line is smaller on a phone
 	local function fitAlert()
@@ -483,13 +486,14 @@ local function hideTitle(seconds: number)
 end
 
 -- `size` scales the line (1 = full; the hull breach line is 0.8).
-function Overlay.alert(text: string, color: Color3?, seconds: number?, size: number?)
+function Overlay.alert(text: string, color: Color3?, seconds: number?, size: number?, subject: Player?)
 	if title.Visible then
 		hideTitle(0.25) -- a newer centre line takes the stage
 	end
 	alertToken += 1
 	local token = alertToken
 	alertLabel.Text = text
+	alertPin(subject)
 	alertLabel.TextColor3 = color or Theme.Color.white
 	alertLabel.TextTransparency = 0
 	alertLabel.TextStrokeTransparency = 0.4
@@ -498,6 +502,7 @@ function Overlay.alert(text: string, color: Color3?, seconds: number?, size: num
 	Ui.tween(alertScale, { Scale = s }, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
 	task.delay(seconds or 2.4, function()
 		if token == alertToken then
+			alertPin(nil)
 			Ui.tween(alertLabel, { TextTransparency = 1, TextStrokeTransparency = 1 }, TweenInfo.new(0.5))
 		end
 	end)

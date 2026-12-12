@@ -46,6 +46,7 @@ local TearFeedback = require(Shared.Logic.TearFeedback)
 local FrameTime = require(script.Parent.Parent.FrameTime)
 local Net = require(script.Parent.Parent.Net)
 local Overlay = require(script.Parent.Parent.UI.Overlay)
+local PlusPin = require(script.Parent.Parent.UI.PlusPin)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Trauma = require(script.Parent.Parent.UI.Trauma)
 local Ui = require(script.Parent.Parent.UI.Ui)
@@ -61,6 +62,7 @@ local limbs: { Limb } = {}
 local gui: ScreenGui
 local rescuePanel: Frame
 local rescueTitle: TextLabel
+local rescuePin: (Player?) -> ()
 local rescueTrack: Frame
 local rescueMarker: Frame
 local rescueHint: TextLabel
@@ -185,8 +187,7 @@ local function serverNow(): number
 	return Workspace:GetServerTimeNow()
 end
 
-local function nameOf(userId: number?): string
-	local player = if userId then Players:GetPlayerByUserId(userId) else nil
+local function nameOf(player: Player?): string
 	return if player then player.DisplayName else "A crewmate"
 end
 
@@ -694,7 +695,9 @@ local function startRescue(data: { [string]: any })
 		beats = beats,
 		pressed = {},
 	}
-	rescueTitle.Text = `PULL {string.upper(nameOf(data.victim))} FREE`
+	local patient = Players:GetPlayerByUserId(data.victim)
+	rescueTitle.Text = `PULL {string.upper(nameOf(patient))} FREE`
+	rescuePin(patient)
 	rescueHint.Text = HINT
 	rescueHint.TextColor3 = Theme.Color.boneDim
 	hintUntil = 0
@@ -752,10 +755,13 @@ local function onFx(kind: string, data: any)
 		if data.victim == me then
 			Overlay.alert("HOLD ON. YOUR CREW CAN STILL REACH YOU", Theme.Color.caution, 2)
 		else
+			local patient = Players:GetPlayerByUserId(data.victim)
 			Overlay.alert(
-				`{string.upper(nameOf(data.victim))} IS IN TROUBLE. GET TO THEM!`,
+				`{string.upper(nameOf(patient))} IS IN TROUBLE. GET TO THEM!`,
 				Theme.Color.dangerText,
-				2
+				2,
+				nil,
+				patient
 			)
 		end
 	elseif kind == "RescueStart" and type(data) == "table" then
@@ -930,6 +936,7 @@ local function build()
 		Position = UDim2.fromOffset(0, 8),
 	})
 	rescueTitle.Parent = rescuePanel
+	rescuePin = PlusPin.beside(rescueTitle, 20)
 	rescueTrack = Ui.new("Frame", {
 		Name = "Track",
 		BackgroundColor3 = Theme.Color.steelLight,
