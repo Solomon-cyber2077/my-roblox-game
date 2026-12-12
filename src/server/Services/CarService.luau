@@ -227,6 +227,7 @@ local function teleport(crew: { Player }, index: number, match: CrewQueue.Match?
 		-- ReservedServerAccessCode and ShouldReserveServer are deprecated (still live) and missing from newer
 		-- type definitions, so they are set through an untyped handle
 		local legacy: any = options
+		local lobbyNameColors = Registry.TitleService.ColorsForTransfer(riders)
 		if match then
 			legacy.ReservedServerAccessCode = match.code
 			options:SetTeleportData({
@@ -234,10 +235,16 @@ local function teleport(crew: { Player }, index: number, match: CrewQueue.Match?
 				crew = match.crew,
 				matchId = match.matchId,
 				trace = trace,
+				lobbyNameColors = lobbyNameColors,
 			})
 		else
 			legacy.ShouldReserveServer = true
-			options:SetTeleportData({ carRun = true, crew = userIds, trace = trace })
+			options:SetTeleportData({
+				carRun = true,
+				crew = userIds,
+				trace = trace,
+				lobbyNameColors = lobbyNameColors,
+			})
 		end
 		TeleportService:TeleportAsync(game.PlaceId, riders, options)
 	end)
@@ -424,7 +431,10 @@ local function settleAfterRun()
 				trace
 			)
 			local options = Instance.new("TeleportOptions")
-			options:SetTeleportData({ trace = trace })
+			options:SetTeleportData({
+				trace = trace,
+				lobbyNameColors = Registry.TitleService.ColorsForTransfer(leaving),
+			})
 			task.spawn(pcall, TeleportService.TeleportAsync, TeleportService, game.PlaceId, leaving, options)
 		end
 		task.wait(0.25)
@@ -520,7 +530,10 @@ function CarService.NextTrain(player: Player): boolean
 	)
 	local ok, err = pcall(function()
 		local options = Instance.new("TeleportOptions")
-		options:SetTeleportData({ trace = trace })
+		options:SetTeleportData({
+			trace = trace,
+			lobbyNameColors = Registry.TitleService.ColorsForTransfer({ player }),
+		})
 		TeleportService:TeleportAsync(game.PlaceId, { player }, options)
 	end)
 	if not ok then

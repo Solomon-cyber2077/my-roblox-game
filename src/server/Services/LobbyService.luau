@@ -429,7 +429,9 @@ function LobbyService.Spawn(player: Player)
 		return
 	end
 	aboardAgain[player] = nil
-	Registry.CrewService.LoadCharacterAt(player, LobbyService.SpawnPoint())
+	if Registry.CrewService.LoadCharacterAt(player, LobbyService.SpawnPoint(), true) then
+		Registry.TitleService.EnterLobby(player)
+	end
 end
 
 function LobbyService.LobbyPlayers(): { Player }

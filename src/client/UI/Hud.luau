@@ -34,6 +34,7 @@ local Modal = require(script.Parent.Modal)
 local Overlay = require(script.Parent.Overlay)
 local Operators = require(script.Parent.Operators)
 local PlusPin = require(script.Parent.PlusPin)
+local LobbyNameplates = require(script.Parent.LobbyNameplates)
 local Theme = require(script.Parent.Theme)
 local TouchButtons = require(script.Parent.TouchButtons)
 local Ui = require(script.Parent.Ui)
@@ -1551,22 +1552,7 @@ function Hud.mount(gui: ScreenGui)
 		return Enum.ContextActionResult.Pass
 	end, true, Enum.KeyCode.V, Enum.KeyCode.ButtonY)
 	ContextActionService:SetTitle("LTO_Ping", "PING")
-	-- Creator mode (the Hud setting off) also takes the name tags off every crew member, locally
-	task.spawn(function()
-		while true do
-			local hidden = Players.LocalPlayer:GetAttribute("Hud") == "Hide"
-			for _, other in Players:GetPlayers() do
-				local humanoid = other.Character and other.Character:FindFirstChildOfClass("Humanoid")
-				if humanoid then
-					humanoid.DisplayDistanceType = if hidden
-						then Enum.HumanoidDisplayDistanceType.None
-						else Enum.HumanoidDisplayDistanceType.Viewer
-					PlusPin.overhead(other, humanoid, hidden)
-				end
-			end
-			task.wait(1)
-		end
-	end)
+	LobbyNameplates.mount()
 
 	-- Per-frame clock -------------------------------------------------------------------------
 	local lastPhase = ""

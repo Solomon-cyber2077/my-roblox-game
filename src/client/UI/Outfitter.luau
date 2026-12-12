@@ -23,6 +23,7 @@ local Shared = ReplicatedStorage.Shared
 local Cosmetics = require(Shared.Config.Cosmetics)
 local Tuning = require(Shared.Config.Tuning)
 local Catalog = require(Shared.Logic.Catalog)
+local LobbyPresence = require(Shared.Logic.LobbyPresence)
 local Milestones = require(Shared.Logic.Milestones)
 local Rank = require(Shared.Logic.Rank)
 local Format = require(Shared.Util.Format)
@@ -35,6 +36,7 @@ local Registry = require(script.Parent.Parent.Registry)
 local PlusPin = require(script.Parent.PlusPin)
 local Modal = require(script.Parent.Modal)
 local Theme = require(script.Parent.Theme)
+local TitleOutfitter = require(script.Parent.TitleOutfitter)
 local Ui = require(script.Parent.Ui)
 
 local Outfitter = {}
@@ -437,6 +439,8 @@ function Outfitter.mount(gui: ScreenGui)
 		{ Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, ZIndex = 32, Parent = modal.body }
 	)
 	Ui.list(Enum.FillDirection.Horizontal, 8).Parent = tabs
+	local titlePanel, renderTitles = TitleOutfitter.mount(modal.body, modal.frame)
+	local inLobby = false
 
 	local grid = Ui.new("ScrollingFrame", {
 		Size = UDim2.new(0.58, 0, 1, -48),
@@ -791,6 +795,14 @@ function Outfitter.mount(gui: ScreenGui)
 		end
 		local profile = effectiveProfile(State.GetPrivate({ "profile" }) or {})
 		balance.Text = `{Format.thousands(profile.brass or 0)} BRASS`
+		local showTitles = inLobby and selectedCategory == "Titles"
+		grid.Visible = not showTitles
+		preview.Visible = not showTitles
+		titlePanel.Visible = showTitles
+		if showTitles then
+			renderTitles(profile)
+			return
+		end
 		local specials = Catalog.dailySpecials(today())
 		if TILES.Enabled then
 			local ownedNow: { [string]: boolean } = table.clone(profile.owned or {})
@@ -1045,7 +1057,13 @@ function Outfitter.mount(gui: ScreenGui)
 				child:Destroy()
 			end
 		end
-		for i, category in Cosmetics.ShownCategories do
+		local categories = table.clone(Cosmetics.ShownCategories)
+		if inLobby then
+			table.insert(categories, "Titles")
+		elseif selectedCategory == "Titles" then
+			selectedCategory = "Lantern"
+		end
+		for i, category in categories do
 			local function choose()
 				selectedCategory = category
 				selectedId = nil
@@ -1075,6 +1093,7 @@ function Outfitter.mount(gui: ScreenGui)
 
 	modal.onOpen = function()
 		seenOwned, seenWorn = nil, nil
+		inLobby = LobbyPresence.isPresent(Players.LocalPlayer)
 		renderTabs()
 		renderGrid()
 	end
@@ -1085,13 +1104,22 @@ function Outfitter.mount(gui: ScreenGui)
 	end)
 
 	Players.LocalPlayer.AttributeChanged:Connect(function(name: string)
-		if string.sub(name, 1, 12) == "DevCosmetic_" and modal:isOpen() then
+		if
+			(string.sub(name, 1, 12) == "DevCosmetic_" or (name == "LobbyNameColor" and titlePanel.Visible))
+			and modal:isOpen()
+		then
 			renderGrid()
 		end
 	end)
 
 	RunService.RenderStepped:Connect(function(dt: number)
 		if modal:isOpen() then
+			local present = LobbyPresence.isPresent(Players.LocalPlayer)
+			if present ~= inLobby then
+				inLobby = present
+				renderTabs()
+				renderGrid()
+			end
 			spin += dt * 0.8
 			if falloff then
 				falloff.ImageTransparency = 0.35 + 0.05 * math.noise(spin * 0.7, 1.7)

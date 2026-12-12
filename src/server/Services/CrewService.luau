@@ -198,6 +198,7 @@ local function buildR15(player: Player): Model?
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		humanoid.DisplayName = player.DisplayName
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 		humanoid.BreakJointsOnDeath = false
 	end
 	model:SetAttribute("Procedural", true)
@@ -205,7 +206,7 @@ local function buildR15(player: Player): Model?
 end
 
 -- Loads a fresh character at `cframe`. Yields until the character exists.
-function CrewService.LoadCharacterAt(player: Player, cframe: CFrame)
+function CrewService.LoadCharacterAt(player: Player, cframe: CFrame, inLobby: boolean?): Model?
 	if player.Parent == nil then
 		return
 	end
@@ -223,6 +224,7 @@ function CrewService.LoadCharacterAt(player: Player, cframe: CFrame)
 	end
 	if body then
 		local old = player.Character
+		body:SetAttribute("LobbyCharacter", inLobby == true)
 		body:PivotTo(cframe)
 		player.Character = body
 		body.Parent = Workspace
@@ -250,6 +252,9 @@ function CrewService.LoadCharacterAt(player: Player, cframe: CFrame)
 	CrewService.TagDamage(character, nil) -- a fresh body carries no cause
 	local humanoid = character:WaitForChild("Humanoid", 5) :: Humanoid?
 	character:WaitForChild("HumanoidRootPart", 5)
+	if spawnGeneration[player] ~= generation or player.Character ~= character then
+		return nil
+	end
 	character:PivotTo(cframe)
 	if humanoid then
 		humanoid.MaxHealth = Tuning.Crew.MaxHealth
@@ -260,6 +265,7 @@ function CrewService.LoadCharacterAt(player: Player, cframe: CFrame)
 	end
 	Registry.CosmeticService.Apply(player)
 	character:SetAttribute("SpawnReady", true)
+	return character
 end
 
 local departureResolved = false
@@ -513,6 +519,9 @@ function CrewService.BeginRun(players: { Player })
 	table.clear(pendingJoin)
 	table.clear(cashedOut)
 	for i, player in players do
+		if player.Character then
+			player.Character:SetAttribute("LobbyCharacter", false)
+		end
 		local member: Member = {
 			player = player,
 			status = "Aboard",

@@ -1,7 +1,5 @@
 --!strict
 
-local Players = game:GetService("Players")
-
 local PlusPin = {}
 
 function PlusPin.icon(parent: GuiObject, size: number): ImageLabel
@@ -65,52 +63,6 @@ function PlusPin.beside(label: TextLabel | TextButton, size: number): (Player?) 
 	pin:GetPropertyChangedSignal("Visible"):Connect(align)
 	align()
 	return PlusPin.subject(pin)
-end
-
-local overhead: { [Humanoid]: string } = setmetatable({}, { __mode = "k" }) :: any
-
-function PlusPin.overhead(player: Player, humanoid: Humanoid, hidden: boolean)
-	local character = humanoid.Parent
-	local head = character and character:FindFirstChild("Head")
-	if not head or not head:IsA("BasePart") then
-		return
-	end
-	local tag = head:FindFirstChild("PlusName")
-	if player == Players.LocalPlayer or not player.HasRobloxSubscription then
-		if tag then
-			tag:Destroy()
-			humanoid.DisplayName = overhead[humanoid] or player.DisplayName
-			overhead[humanoid] = nil
-		end
-		return
-	end
-	if not tag then
-		local name = humanoid.DisplayName
-		overhead[humanoid] = name
-		humanoid.DisplayName = " "
-		local billboard = Instance.new("BillboardGui")
-		billboard.Name = "PlusName"
-		billboard.Size = UDim2.fromOffset(230, 26)
-		billboard.StudsOffset = Vector3.new(0, 2, 0)
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.BuilderSans
-		label.Text = if name ~= "" then name else player.DisplayName
-		label.TextSize = 16
-		label.TextColor3 = Color3.new(1, 1, 1)
-		label.TextStrokeTransparency = 0.55
-		label.Parent = billboard
-		PlusPin.beside(label, 16)(player)
-		billboard.Parent = head
-		tag = billboard
-	end
-	if tag and tag:IsA("BillboardGui") then
-		local localCharacter = Players.LocalPlayer.Character
-		local viewer = localCharacter and localCharacter:FindFirstChildOfClass("Humanoid")
-		tag.MaxDistance = if viewer then viewer.NameDisplayDistance else 100
-		tag.Enabled = not hidden and tag.MaxDistance > 0
-	end
 end
 
 return PlusPin

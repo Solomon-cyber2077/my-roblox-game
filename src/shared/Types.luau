@@ -219,6 +219,8 @@ export type Profile = {
 	unlockedTier: number, -- highest opt-in run tier unlocked (Logic/RunTier)
 	owned: { [string]: boolean },
 	equipped: { [string]: string },
+	equippedTitle: string,
+	lastNameColor: number,
 	milestones: { [string]: boolean },
 	stats: { [string]: number },
 	daily: { lastBonusDay: number, charterBrassDay: number, charterBrass: number },
