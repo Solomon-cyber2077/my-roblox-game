@@ -43,7 +43,8 @@ function Crowns.place(template: MeshPart, balls: { BasePart }, frame: CFrame): M
 	local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
 	for _, b in balls do
 		local p = frame:PointToObjectSpace(b.Position)
-		local r = Vector3.one * b.Size.X / 2
+		-- a ball's box, or a block's set square to `frame` (a poplar's column): half its size each way
+		local r = b.Size / 2
 		lo, hi = lo:Min(p - r), hi:Max(p + r)
 	end
 	local mesh = template:Clone()

@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
+local HaulTable = require(Shared.Config.HaulTable)
 local Tuning = require(Shared.Config.Tuning)
 local DeathCause = require(Shared.Logic.DeathCause)
 local Economy = require(Shared.Logic.Economy)
@@ -334,7 +335,9 @@ local function positionTick()
 						publish(member)
 					end
 					if inside then
-						Registry.InventoryService.DepositCargo(player)
+						-- coal, parts, relics and valuables all go in on boarding: no strongbox trip (owner, 12-09:
+						-- "make them transfer like the way coal and scrap does")
+						Registry.HaulService.Bank(player)
 					end
 				end
 			end
@@ -461,6 +464,24 @@ function CrewService.SetLoad(player: Player, load: number)
 	end
 end
 
+-- The valuables a player just banked, for the saloon table (Config/HaulTable) to lay out by stop.
+function CrewService.RecordValuables(player: Player, ids: { string })
+	if not HaulTable.Enabled or #ids == 0 then
+		return
+	end
+	local member = members[player]
+	if member == nil then
+		return
+	end
+	StateService.Update({ "stats" }, function(stats)
+		local s = stats or { coalDelivered = 0, partsDelivered = 0, relics = 0, stationsCleared = 0 }
+		local list = s.valuableIds or {}
+		table.move(ids, 1, #ids, #list + 1, list)
+		s.valuableIds = list
+		return s
+	end)
+end
+
 function CrewService.RecordDeposit(player: Player, receipt: Ledger.Receipt)
 	local member = members[player]
 	if member == nil then
@@ -476,6 +497,11 @@ function CrewService.RecordDeposit(player: Player, receipt: Ledger.Receipt)
 		s.coalDelivered += receipt.coal
 		s.partsDelivered += receipt.parts
 		s.relics += receipt.relics
+		if HaulTable.Enabled and #receipt.relicIds > 0 then -- the saloon table lays out the real relics
+			local ids = s.relicIds or {}
+			table.move(receipt.relicIds, 1, #receipt.relicIds, #ids + 1, ids)
+			s.relicIds = ids
+		end
 		return s
 	end)
 end

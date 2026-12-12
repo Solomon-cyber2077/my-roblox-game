@@ -1,6 +1,6 @@
 --!strict
 --[[
-	The Stoker's cunning approach (code id Brute, Tuning.BruteRemake.Flank): having seen someone, he sometimes
+	The Ember Watcher's cunning approach (code id Brute, Tuning.BruteRemake.Flank): having seen someone, he sometimes
 	doesn't come straight on but swings wide and comes round to their side or back, the shovel lifted so only
 	his footsteps are heard. Pure: positions in, points and verdicts out (Services/HollowService walks him).
 
@@ -16,7 +16,7 @@ local F = Tuning.BruteRemake.Flank
 
 export type Flank = { side: number, leg: number, startedAt: number }
 
-local StokerFlank = {}
+local BruteFlank = {}
 
 -- Points are flat (x, z) pairs on the ground; facings are (x, z) directions.
 export type Point = { x: number, z: number }
@@ -25,18 +25,18 @@ local function len(x: number, z: number): number
 	return math.sqrt(x * x + z * z)
 end
 
-function StokerFlank.tries(distance: number, roll: number): boolean
+function BruteFlank.tries(distance: number, roll: number): boolean
 	return F.Enabled and distance >= F.Min and distance <= F.Max and roll < F.Chance
 end
 
 -- A new flank at `now`; `roll` in 0..1 picks the side he swings out to (-1 left of the line, 1 right).
-function StokerFlank.plan(now: number, roll: number): Flank
+function BruteFlank.plan(now: number, roll: number): Flank
 	return { side = if roll < 0.5 then -1 else 1, leg = 1, startedAt = now }
 end
 
 -- Where he walks now. Leg 1: the bow, out from the middle of the straight line toward his side.
 -- Leg 2: Radius from them, Behind radians round from where they face, on his side.
-function StokerFlank.goal(flank: Flank, own: Point, prey: Point, facing: Point): Point
+function BruteFlank.goal(flank: Flank, own: Point, prey: Point, facing: Point): Point
 	local lx, lz = prey.x - own.x, prey.z - own.z
 	local distance = len(lx, lz)
 	if flank.leg == 1 and distance > 0.1 then
@@ -64,7 +64,7 @@ function StokerFlank.goal(flank: Flank, own: Point, prey: Point, facing: Point):
 end
 
 -- The next leg once he reaches this one's goal (within Arrive studs): leg 1 -> 2; past leg 2, "Round".
-function StokerFlank.advance(flank: Flank, own: Point, goal: Point): string?
+function BruteFlank.advance(flank: Flank, own: Point, goal: Point): string?
 	if len(goal.x - own.x, goal.z - own.z) > F.Arrive then
 		return nil
 	end
@@ -77,7 +77,7 @@ end
 
 -- Why it is over: "Seen" (they face him from inside SeenRange and he is in sight), "Late" (Seconds passed),
 -- or nil.
-function StokerFlank.ends(
+function BruteFlank.ends(
 	flank: Flank,
 	now: number,
 	own: Point,
@@ -102,4 +102,4 @@ function StokerFlank.ends(
 	return nil
 end
 
-return StokerFlank
+return BruteFlank

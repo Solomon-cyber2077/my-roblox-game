@@ -26,17 +26,12 @@ local function holdOut(def, params, kindName: string, finish: number): number
 end
 
 describe("Grab", function()
-	it("turns the Stoker's lift into the slam and pin on a miss, and crushes only from the pin", function()
+	it("turns the Brute's lift into the slam and pin on a miss, and crushes only from the pin", function()
 		local lift = Grabs.ById.Lift
-		if BruteBody.current.lift then
-			expect(lift.opens).toBe(true)
-			expect(lift.onMiss).toBe("Slam")
-			expect(Grabs.ById.Slam.crush).toBe(true)
-			expect(lift.hold.pos[2]).toBeGreaterThan(BruteBody.current.holds.Fist[2]) -- held higher than any other
-		else
-			expect(lift).toBe(nil) -- today's Brute: no lift, no crush
-			expect(Grabs.ById.Slam.crush).toBe(nil)
-		end
+		expect(lift.opens).toBe(true)
+		expect(lift.onMiss).toBe("Slam")
+		expect(Grabs.ById.Slam.crush).toBe(true)
+		expect(lift.hold.pos[2]).toBeGreaterThan(BruteBody.current.holds.Reach[2]) -- held up high
 	end)
 
 	it("never picks a reach-in for an ordinary strike", function()
@@ -53,8 +48,8 @@ describe("Grab", function()
 	it("gives every kind three grabs with distinct ids", function()
 		for _, kind in KINDS do
 			local list = Grabs.Kinds[kind]
-			-- the Brute's fifth is its reach-in; the Stoker (Tuning.BruteRemake) has only his own: lift, pin, reach-in
-			expect(#list).toBe(if kind == "Brute" then (if BruteBody.current.lift then 3 else 5) else 3)
+			-- the Brute's are its lift, pin and reach-in
+			expect(#list).toBe(3)
 			local seen = {}
 			for _, def in list do
 				expect(seen[def.id]).toBe(nil)
@@ -114,8 +109,8 @@ describe("Grab", function()
 
 	it("still hurts: a long hold takes most of a full-health crew member", function()
 		local params = DifficultyModel.params(0.8, Stations.List.Market, 4, nil)
-		-- the block giant's bear hug, or the Stoker's lift when he replaces it
-		local left = holdOut(Grabs.ById.Bearhug or Grabs.ById.Lift, params, "Brute", 9)
+		-- the Brute's lift
+		local left = holdOut(Grabs.ById.Lift, params, "Brute", 9)
 		expect(left).toBeLessThan(Tuning.Crew.MaxHealth / 2)
 		expect(Grab.survivable(50, 30)).toBe(30 - Grab.BiteFloor)
 		expect(Grab.survivable(5, 30)).toBe(5)
@@ -125,10 +120,10 @@ describe("Grab", function()
 	it("makes every Brute strike a face-down slam and pin", function()
 		for seed = 1, 20 do
 			local order = Grab.order("Brute", seed)
-			-- the Stoker opens with his lift (it turns into this pin on a missed press); where there is no
+			-- the Brute opens with his lift (it turns into this pin on a missed press); where there is no
 			-- headroom to lift, the pin stands in
-			expect(#order).toBe(if BruteBody.current.lift then 2 else 1)
-			expect(order[1].id).toBe(if BruteBody.current.lift then "Lift" else "Slam")
+			expect(#order).toBe(2)
+			expect(order[1].id).toBe("Lift")
 			expect(order[#order].id).toBe("Slam")
 		end
 		local slam = Grabs.ById.Slam

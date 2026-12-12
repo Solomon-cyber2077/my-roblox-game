@@ -171,6 +171,11 @@ def bake_export(ob):
     sc.render.bake.use_pass_direct = False; sc.render.bake.use_pass_indirect = False
     sc.render.bake.margin = 4
     bpy.ops.object.bake(type='DIFFUSE')
+    if HAUL:  # the haul sits in the dim saloon: a quarter lighter, or it sinks into the dark table
+        import numpy as np
+        px = np.array(im.pixels[:], dtype=np.float32).reshape(-1, 4)
+        px[:, :3] = np.clip(px[:, :3] * 1.25, 0, 1)
+        im.pixels = px.ravel()
     im.filepath_raw = str(OUT / f'{ob.name}.png'); im.file_format = 'PNG'; im.save()
     # the exported mesh carries just the baked image
     baked = bpy.data.materials.new(f'{ob.name}_baked'); baked.use_nodes = True

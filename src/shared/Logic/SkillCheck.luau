@@ -201,14 +201,30 @@ end
 -- could land as a Miss here (owner's phone playtest, 11-08). LatencyMax + TouchLead bounds it: capped at
 -- LatencyMax alone, a phone on a 100 ms ping had its honest stamp pulled late again (owner's run, 12-04:
 -- "i have to click before it reaches the bar").
-function SkillCheck.judgePress(check: Check, claimed: any, arrived: number, tolerance: number): Result
+function SkillCheck.judgePress(
+	check: Check,
+	claimed: any,
+	arrived: number,
+	tolerance: number,
+	frame: any?
+): Result
 	-- a fixed reach (PressReach): the ping-based one swung with phone Wi-Fi spikes (owner's run, 12-04)
 	local reach = C.PressReach
 	local at = SkillCheck.pressTime(claimed, arrived, reach)
 	if at == nil then
 		return SkillCheck.judge(check, arrived, tolerance)
 	end
-	return SkillCheck.judge(check, at, 0)
+	local span = SkillCheck.frameSpan(frame)
+	return SkillCheck.judge(check, math.min(at + span, arrived), span)
+end
+
+-- Seconds a press is judged over after its stamp: the length of a slow frame the player pressed during
+-- (the marker on screen did not move for that long), 0 for a smooth one, never past FrameSpanMax.
+function SkillCheck.frameSpan(frame: any?): number
+	if type(frame) ~= "number" or frame ~= frame or frame <= C.FrameSpanFrom then
+		return 0
+	end
+	return math.min(frame, C.FrameSpanMax)
 end
 
 -- Progress after a result, and the seconds it takes off the grab's clock.

@@ -66,14 +66,21 @@ end
 -- When each finger went down. A thumb already steering or turning the camera that slides across a button
 -- (or a world chip that walks under it) reaches that button's InputBegan too; only a touch that started there
 -- is a press (owner, 12-01: walking past the workbench while dragging opened it).
-local touchStarts: { [InputObject]: number } = {}
+type TouchStart = { time: number, position: Vector3? }
+local touchStarts: { [InputObject]: TouchStart } = {}
 local frameTime = 1 / 60
 RunService.RenderStepped:Connect(function(dt)
 	frameTime = frameTime + (math.min(dt, 0.5) - frameTime) * 0.3
 end)
 UserInputService.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.Touch and touchStarts[input] == nil then
-		touchStarts[input] = os.clock()
+	if input.UserInputType ~= Enum.UserInputType.Touch then
+		return
+	end
+	local start = touchStarts[input]
+	if start then
+		start.position = start.position or input.Position
+	else
+		touchStarts[input] = { time = os.clock(), position = input.Position }
 	end
 end)
 UserInputService.InputEnded:Connect(function(input)
@@ -89,12 +96,18 @@ function TouchButtons.freshPress(input: InputObject): boolean
 	local started = touchStarts[input]
 	if started == nil then
 		-- the button heard it first, the same frame the finger went down
-		touchStarts[input] = os.clock()
+		touchStarts[input] = { time = os.clock() }
 		return true
 	end
 	-- a slow frame (another player joining, a death, a busy stop) can hold the button's event past
 	-- 0.12 s, which threw real presses away on phones (12-08); allow two frames at the current rate
-	return os.clock() - started < math.max(0.12, 2 * frameTime)
+	return os.clock() - started.time < math.max(0.12, 2 * frameTime)
+end
+
+-- Billboard buttons report the press in button space. The global event records it in screen space.
+function TouchButtons.pressPosition(input: InputObject): Vector3?
+	local start = touchStarts[input]
+	return if start then start.position else nil
 end
 
 -- Whether a screen point (AbsolutePosition space) lies in the thumb zones, where a tap is meant for a control

@@ -587,16 +587,7 @@ function VillageDress.building(plan: any, model: Model, frame: CFrame, base: Bas
 		)
 	end
 
-	-- the shop front: BuildingBuilder's name board over the door is its fascia; a pilaster from the ground
-	-- and a console at each end of the board
-	if style.shop and VillageDress.has("ShopConsole") then
-		local reach = math.min(2 * ox - 4, 26) / 2 + 0.45
-		for _, side in { -1, 1 } do
-			local anchor =
-				onWall(frame, "X", -1, side * reach, Buildings.DoorHeight + 0.2, -oz + Buildings.Wall / 2)
-			VillageDress.place("ShopConsole", model, anchor, Vector3.one, base)
-		end
-	end
+	-- no shop consoles: they bracketed the name board over the door, which is gone (owner 2026-12-11)
 
 	-- the signal cabin's operating floor: the glazed screen round the upper storey's sides and back,
 	-- broken off round the escape window (which keeps its own sash)

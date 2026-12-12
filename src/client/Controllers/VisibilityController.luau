@@ -349,11 +349,11 @@ end
 
 -- The tells now, eased (Logic/Tells): lean strength and direction, flicker, the watch's stutter.
 local tell = { strength = 0, leanX = 0, leanZ = 0, flicker = 0, stutter = 0 }
-local shudderUntil = 0 -- the Stoker's shovel strike made the lantern shudder until then
+local shudderUntil = 0 -- the Ember Watcher's shovel strike made the lantern shudder until then
 local snuffedUntil: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 
--- The Stoker holding someone (Tuning.BruteRemake.Heat): where he stands, or nil.
-local function holdingStoker(): Vector3?
+-- The Ember Watcher holding someone (Tuning.BruteRemake.Heat): where he stands, or nil.
+local function holdingBrute(): Vector3?
 	if not Tuning.BruteRemake.Enabled then
 		return nil
 	end
@@ -371,17 +371,17 @@ end
 
 -- How a lantern carried at `at` fares beside him: 1 burning, falling toward 0.4 as his heat pulls the flame,
 -- 0 snuffed (at rescue distance; it relights Relight seconds after leaving, or when he lets go).
-local function heatOn(owner: Model, at: Vector3, stoker: Vector3?, clock: number): number
+local function heatOn(owner: Model, at: Vector3, brute: Vector3?, clock: number): number
 	local heat = Tuning.BruteRemake.Heat
-	if stoker == nil then
+	if brute == nil then
 		snuffedUntil[owner] = nil
 		return 1
 	end
-	local d = Vector3.new(at.X - stoker.X, 0, at.Z - stoker.Z).Magnitude
+	local d = Vector3.new(at.X - brute.X, 0, at.Z - brute.Z).Magnitude
 	if d <= heat.Snuff then
-		-- the flame goes out with a breath and a sear of the hot wick, once as it goes (Config/Audio StokerSnuff)
+		-- the flame goes out with a breath and a sear of the hot wick, once as it goes (Config/Audio BruteSnuff)
 		if clock >= (snuffedUntil[owner] or 0) and Registry.AudioController then
-			Registry.AudioController.Play("StokerSnuff", at + Vector3.new(0, 2, 0))
+			Registry.AudioController.Play("BruteSnuff", at + Vector3.new(0, 2, 0))
 		end
 		snuffedUntil[owner] = clock + heat.Relight
 	end
@@ -438,7 +438,7 @@ local function updateTells(root: BasePart?, clock: number)
 	end
 end
 
--- The Stoker's shovel strike: the local lantern shudders for `seconds`.
+-- The Ember Watcher's shovel strike: the local lantern shudders for `seconds`.
 function VisibilityController.Shudder(seconds: number)
 	shudderUntil = os.clock() + seconds
 end
@@ -525,7 +525,7 @@ function VisibilityController.Start()
 		local reach = radius * MathX.lerp(1, CHASE.LightRange, look.dim)
 		local simple = performance()
 		local eye = Workspace.CurrentCamera.CFrame.Position
-		local stoker = holdingStoker()
+		local brute = holdingBrute()
 		for _, entry in lanterns do
 			local light = entry.light
 			if light:GetAttribute("PayrollAttached") then
@@ -540,7 +540,7 @@ function VisibilityController.Start()
 			local lens = light.Parent
 			if lens and lens:IsA("BasePart") then
 				local burn = if ownerRoot and ownerRoot:IsA("BasePart")
-					then heatOn(entry.character, ownerRoot.Position, stoker, clock)
+					then heatOn(entry.character, ownerRoot.Position, brute, clock)
 					else 1
 				if clock < shudderUntil and light == ownLantern then
 					burn *= 0.55 + 0.45 * math.abs(math.sin(clock * 31))
@@ -563,7 +563,7 @@ function VisibilityController.Start()
 			and not root.Parent:GetAttribute("PayrollCarriers")
 		then
 			local light = coneFor(root)
-			local burn = heatOn(root.Parent :: Model, root.Position, stoker, clock)
+			local burn = heatOn(root.Parent :: Model, root.Position, brute, clock)
 			light.Enabled = burn > 0
 			light.Color = lanternColor
 			light.Brightness = LAMP.ConeBrightness * burn

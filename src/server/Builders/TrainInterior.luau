@@ -715,18 +715,19 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 			"Saloon seat"
 		)
 		local back = at(x - facing * 1.15, 2.7, zc) * Kit.angles(0, 0, facing * 8)
+		-- the back, its wooden capping rail left off (the train's parts slimmed, owner 12-09: "Seat rails
+		-- and legs"); the velvet runs to the top
 		solid(Vector3.new(0.5, 2.9, BENCH_W), back, C.velvet, M.Fabric)
-		decor(Vector3.new(0.55, 0.15, BENCH_W + 0.08), back * CFrame.new(0, 1.5, 0), C.woodDark, M.Wood)
 		decor(
 			Vector3.new(0.06, 0.78, 1.25),
 			back * CFrame.new(facing * 0.28, 0.9, sitOffset),
 			C.linen,
 			M.Fabric
 		)
-		-- the armrest at the aisle end, on a turned leg
+		-- the arm at the aisle end: one panelled wooden end from the bench up to the armrest, where an
+		-- armrest stood on a turned leg (one part for two, owner 12-09)
 		local az = side * (BENCH_Z - BENCH_W / 2 + 0.15)
-		solid(Vector3.new(1.8, 0.22, 0.28), at(x, 2.25, az), C.woodDark, M.Wood)
-		decor(Vector3.new(0.2, 0.89, 0.2), at(x + facing * 0.68, 1.695, az), C.woodDark, M.Wood)
+		solid(Vector3.new(1.8, 1.11, 0.28), at(x, 1.805, az), C.woodDark, M.Wood)
 	end
 
 	local function bay(x0: number, side: number)
@@ -737,7 +738,6 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 		solid(Vector3.new(1.8, 0.16, 2.5), at(tx, 2.88, side * 4.3), C.polish, M.Wood)
 		post(2.7, 0.3, at(tx, 1.35, side * 3.4), C.brass, M.Metal, true)
 		disc(0.08, 1.0, at(tx, 0.04, side * 3.4), C.brass, M.Metal)
-		decor(Vector3.new(0.6, 0.06, 0.6), at(tx, 2.77, side * 3.4), C.brass, M.Metal)
 		-- its lamp: a brass column under a green glass shade
 		disc(0.08, 0.6, at(tx, 3.0, side * 5.0), C.brass, M.Metal)
 		post(0.8, 0.1, at(tx, 3.44, side * 5.0), C.brass, M.Metal)
@@ -1079,11 +1079,8 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 			return f * CFrame.new(x * S, y * S, z * S)
 		end
 		solid(Vector3.new(2.6, 1.3, 2.4) * S, o(0, 0.95, 0.1), C.velvetGreen, M.Fabric)
-		for _, lx in { -1.05, 1.05 } do
-			for _, lz in { -0.95, 1.05 } do
-				post(0.3 * S, 0.3 * S, o(lx, 0.15, lz), C.woodDark, M.Wood)
-			end
-		end
+		-- a dark wooden plinth under the seat, where four turned feet stood (owner 12-09)
+		solid(Vector3.new(2.4, 0.3, 2.3) * S, o(0, 0.15, 0.05), C.woodDark, M.Wood)
 		seat(Vector3.new(2.0, 0.45, 2.0) * S, o(0, 1.825, -0.05), Kit.shade(C.velvetGreen, 1.12), "Armchair")
 		local back = o(0, 3.0, 1.0) * Kit.angles(8, 0, 0)
 		solid(Vector3.new(2.6, 2.6, 0.6) * S, back, C.velvetGreen, M.Fabric)
@@ -1098,7 +1095,7 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 			)
 		end
 	end
-	armchair(-72.6, -4.0, -90)
+	armchair(-72.6, -3.7, -90) -- 0.3 off the wall: a seated arm reached the lining
 	-- the side table beside it
 	post(2.3, 0.3, at(-71.4, 1.15, -1.7), C.woodDark, M.Wood, true)
 	disc(0.14, 1.4, at(-71.4, 2.37, -1.7), C.polish, M.Wood)
@@ -1347,9 +1344,9 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 	for _, side in { -1, 1 } do
 		solid(Vector3.new(0.6, 1.6, 1.9), at(fx, 2.3, side * 1.95), C.iron, M.Metal)
 	end
-	-- rivets round the plate
-	for i = 0, 9 do
-		local z = -2.6 + i * 0.58
+	-- rivets round the plate, every other one (the train's parts slimmed, owner 12-09)
+	for i = 0, 9, 2 do
+		local z = -2.6 + i * 0.58 + 0.29
 		ball(0.16, at(fx - 0.31, 4.22, z), C.ironLight, M.Metal)
 		ball(0.16, at(fx - 0.31, 0.22, z), C.ironLight, M.Metal)
 	end
@@ -1465,7 +1462,8 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 		{ material = M.Metal, collide = false, shadow = false }
 	)
 	ball(0.26, at(bx - 0.62, 7.0, 2.1), C.brass, M.Metal)
-	local gaugeLamp = Kit.neon(model, Vector3.new(0.3, 0.2, 0.5), at(bx - 0.4, 8.55, 0), C.warm)
+	-- on the backhead's top edge (it floated above and in front of it)
+	local gaugeLamp = Kit.neon(model, Vector3.new(0.3, 0.2, 0.5), at(bx - 0.3, 8.42, 0), C.warm)
 	gaugeLamp.Name = "GaugeLamp"
 	fixtureLight(gaugeLamp, IL.Train.GaugeLamp)
 	-- brass labels on the backhead
@@ -1512,16 +1510,18 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 		PLATE_FONT,
 		1
 	)
-	decor(Vector3.new(0.14, 1.4, 0.14), at(62.2, 4.1, -5.6) * Kit.angles(0, 0, 20), C.ironLight, M.Metal)
+	-- the brake handle, on its quadrant against the cab side (it hung a third of a stud off it)
+	decor(Vector3.new(0.14, 1.4, 0.14), at(62.2, 4.1, -5.86) * Kit.angles(0, 0, 20), C.ironLight, M.Metal)
 	-- the whistle chain from the roof
 	post(1.7, 0.05, at(61.4, 8.45, -2.6), C.iron, M.Metal)
 	post(0.4, 0.14, at(61.4, 7.4, -2.6), C.wood, M.Wood)
-	-- the crew's tip-up seats on the cab sides
+	-- the crew's tip-up seats on the cab sides, sat with your back to the side sheet: facing the boiler,
+	-- the outer arm went through the cab wall (owner's run, 12-09)
 	for _, side in { -1, 1 } do
 		solid(Vector3.new(1.2, 0.5, 0.3), at(61.0, 1.95, side * 5.82), C.woodDark, M.Wood)
 		seat(
 			Vector3.new(1.3, 0.25, 1.2),
-			at(61.0, 2.3, side * 5.15) * Kit.angles(0, -90, 0),
+			at(61.0, 2.3, side * 5.15) * Kit.angles(0, if side > 0 then 0 else 180, 0),
 			C.wood,
 			if side < 0 then "Driver's seat" else "Fireman's seat"
 		)

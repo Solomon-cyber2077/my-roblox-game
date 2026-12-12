@@ -52,6 +52,12 @@ for i, def in Cosmetics.List do
 end
 
 local modal: Modal.Modal
+
+-- lamp-lit text on dark leather gets a soft soot outline so it holds on a small phone screen
+local function legible<T>(label: T): T
+	Ui.stroke(Color3.fromRGB(10, 6, 4), 1.5, 0.35).Parent = label :: any
+	return label
+end
 local selectedCategory = "Lantern"
 local selectedId: string? = nil
 
@@ -200,7 +206,7 @@ function Outfitter.mount(gui: ScreenGui)
 	local balance = Ui.text({
 		Text = "",
 		Font = Theme.Font.display,
-		TextSize = 20,
+		TextSize = 24,
 		Color = Theme.Color.brassLight,
 		Position = UDim2.new(1, -130, 0, 0),
 		AnchorPoint = Vector2.new(1, 0),
@@ -208,6 +214,7 @@ function Outfitter.mount(gui: ScreenGui)
 		XAlign = Enum.TextXAlignment.Right,
 	})
 	balance.ZIndex = 34
+	legible(balance)
 	balance.Parent = modal.header
 
 	-- Roblox Plus: opens Roblox's own subscription prompt (ShopService); not shown to subscribers
@@ -240,11 +247,12 @@ function Outfitter.mount(gui: ScreenGui)
 			local heading = Ui.text({
 				Text = if chosen then `Send Robux to {chosen.DisplayName}` else "Send Robux to",
 				Font = Theme.Font.display,
-				TextSize = 16,
+				TextSize = 18,
 				Color = Theme.Color.brassLight,
 				LayoutOrder = 0,
 			})
 			heading.ZIndex = 41
+			legible(heading)
 			heading.Parent = panel
 			local entries: { { label: string, pick: () -> () } } = {}
 			if chosen == nil then
@@ -260,8 +268,9 @@ function Outfitter.mount(gui: ScreenGui)
 					end
 				end
 				if #entries == 0 then
-					local none =
-						Ui.text({ Text = "No one else is in this server.", TextSize = 14, LayoutOrder = 1 })
+					local none = legible(
+						Ui.text({ Text = "No one else is in this server.", TextSize = 16, LayoutOrder = 1 })
+					)
 					none.ZIndex = 41
 					none.Parent = panel
 				end
@@ -283,8 +292,8 @@ function Outfitter.mount(gui: ScreenGui)
 					break
 				end
 				local row = Ui.button(entry.label, "Secondary", entry.pick, {
-					Size = UDim2.new(1, 0, 0, 30),
-					TextSize = 14,
+					Size = UDim2.new(1, 0, 0, 32),
+					TextSize = 17,
 					LayoutOrder = order,
 				})
 				row.ZIndex = 41
@@ -297,24 +306,123 @@ function Outfitter.mount(gui: ScreenGui)
 			panel.Visible = not panel.Visible
 		end, {
 			Name = "GiftButton",
-			Size = UDim2.fromOffset(150, 34),
-			Position = UDim2.new(1, -360, 0, 9),
+			Size = UDim2.fromOffset(170, 38),
+			Position = UDim2.new(1, -360, 0, 7),
 			AnchorPoint = Vector2.new(1, 0),
-			TextSize = 15,
+			TextSize = 18,
 		})
 		gift.ZIndex = 34
 		gift.Parent = modal.header
 	elseif Cosmetics.PlusPromptShown and not (read and subscribed == true) then
-		local plus = Ui.button("ROBLOX PLUS", "Secondary", function()
-			Net.Fire("PlusPrompt")
-		end, {
+		-- an enamelled membership plate: bottle-green lacquer in a gilt rim, a brass medallion
+		-- struck with a cross, the name in bone and a call to join under it
+		local plus = Ui.new("TextButton", {
 			Name = "PlusButton",
-			Size = UDim2.fromOffset(150, 34),
-			Position = UDim2.new(1, -360, 0, 9),
+			Text = "",
+			AutoButtonColor = false,
+			Size = UDim2.fromOffset(212, 44),
+			Position = UDim2.new(1, -360, 0, 4),
 			AnchorPoint = Vector2.new(1, 0),
-			TextSize = 15,
+			BackgroundColor3 = Theme.Color.lacquer,
+			BorderSizePixel = 0,
+			ZIndex = 34,
+			SelectionImageObject = Ui.new("Frame", { BackgroundTransparency = 1 }),
 		})
-		plus.ZIndex = 34
+		plus:SetAttribute("Keyed", true)
+		Ui.corner(4).Parent = plus
+		Ui.new("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(210, 230, 222)),
+				ColorSequenceKeypoint.new(0.12, Color3.new(1, 1, 1)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 130, 126)),
+			}),
+			Parent = plus,
+		})
+		local rim = Ui.stroke(Theme.Color.brass, 2, 0)
+		rim.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		rim.Parent = plus
+		local medal = Ui.new("Frame", {
+			Name = "Medal",
+			Size = UDim2.fromOffset(34, 34),
+			Position = UDim2.new(0, 5, 0.5, 0),
+			AnchorPoint = Vector2.new(0, 0.5),
+			BackgroundColor3 = Theme.Color.brass,
+			BorderSizePixel = 0,
+			ZIndex = 35,
+			Parent = plus,
+		})
+		Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0), Parent = medal })
+		Ui.new("UIGradient", {
+			Rotation = 120,
+			Color = ColorSequence.new(Theme.Color.brassLight, Theme.Color.tarnish),
+			Parent = medal,
+		})
+		Ui.stroke(Theme.Color.inkDeep, 1.5, 0.2).Parent = medal
+		local cross = Ui.text({
+			Text = "+",
+			Font = Theme.Font.display,
+			TextSize = 32,
+			Color = Theme.Color.inkDeep,
+			Size = UDim2.fromScale(1, 1),
+			XAlign = Enum.TextXAlignment.Center,
+		})
+		cross.Position = UDim2.fromOffset(0, -2)
+		cross.ZIndex = 36
+		cross.Parent = medal
+		local name = legible(Ui.text({
+			Text = "ROBLOX PLUS",
+			Font = Theme.Font.display,
+			TextSize = 20,
+			Color = Theme.Color.bone,
+			Position = UDim2.fromOffset(46, 2),
+			Size = UDim2.new(1, -52, 0, 24),
+		}))
+		name.ZIndex = 35
+		name.Parent = plus
+		local sub = legible(Ui.text({
+			Text = "JOIN FOR PERKS",
+			Font = Theme.Font.type,
+			TextSize = 13,
+			Color = Theme.Color.brassLight,
+			Position = UDim2.fromOffset(46, 25),
+			Size = UDim2.new(1, -52, 0, 15),
+		}))
+		sub.ZIndex = 35
+		sub.Parent = plus
+		local shine = Ui.new("Frame", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ZIndex = 37,
+			Parent = plus,
+		})
+		Ui.corner(4).Parent = shine
+		local function lit(on: boolean)
+			Ui.tween(shine, { BackgroundTransparency = if on then 0.88 else 1 })
+			rim.Color = if on then Theme.Color.brassLight else Theme.Color.brass
+		end
+		plus.MouseEnter:Connect(function()
+			lit(true)
+		end)
+		plus.MouseLeave:Connect(function()
+			lit(false)
+		end)
+		plus.SelectionGained:Connect(function()
+			lit(true)
+		end)
+		plus.SelectionLost:Connect(function()
+			lit(false)
+		end)
+		plus.MouseButton1Down:Connect(function()
+			if Registry.AudioController then
+				Registry.AudioController.Tap("MenuClick")
+			end
+		end)
+		plus.Activated:Connect(function()
+			Net.Fire("PlusPrompt")
+		end)
 		plus.Parent = modal.header
 	end
 
@@ -345,7 +453,7 @@ function Outfitter.mount(gui: ScreenGui)
 				0,
 				TILES.CardHeight
 			)
-			else UDim2.fromOffset(150, 118),
+			else UDim2.fromOffset(150, 124),
 		CellPadding = if TILES.Enabled
 			then UDim2.fromOffset(TILES.Gap, TILES.Gap)
 			else UDim2.fromOffset(10, 10),
@@ -378,49 +486,56 @@ function Outfitter.mount(gui: ScreenGui)
 	local previewName = Ui.text({
 		Text = "",
 		Font = Theme.Font.display,
-		TextSize = 22,
-		Position = UDim2.fromOffset(14, 210),
+		TextSize = 25,
+		Color = Theme.Color.bone,
+		Position = UDim2.fromOffset(14, 208),
 		Size = UDim2.new(1, -28, 0, 26),
 	})
 	previewName.ZIndex = 33
+	previewName.TextScaled = true
+	Ui.new("UITextSizeConstraint", { MaxTextSize = 25, MinTextSize = 16, Parent = previewName })
+	legible(previewName)
 	previewName.Parent = preview
 	local previewOrigin = Ui.text({
 		Text = "",
 		Font = Theme.Font.bodyBold,
-		TextSize = 13,
+		TextSize = 15,
 		Position = UDim2.fromOffset(14, 236),
-		Size = UDim2.new(1, -28, 0, 16),
+		Size = UDim2.new(1, -28, 0, 19),
 	})
 	previewOrigin.ZIndex = 33
+	legible(previewOrigin)
 	previewOrigin.Parent = preview
 	local previewDesc = Ui.text({
 		Text = "",
-		TextSize = 15,
-		Color = Theme.Color.textDim,
-		Position = UDim2.fromOffset(14, 258),
-		Size = UDim2.new(1, -28, 0, 60),
+		TextSize = 16,
+		Color = Theme.Color.white,
+		Position = UDim2.fromOffset(14, 259),
+		Size = UDim2.new(1, -28, 0, 62),
 		Wrapped = true,
 		YAlign = Enum.TextYAlignment.Top,
 	})
 	previewDesc.ZIndex = 33
+	legible(previewDesc)
 	previewDesc.Parent = preview
 	local previewUnlock = Ui.text({
 		Text = "",
 		Font = Theme.Font.type,
-		TextSize = 14,
+		TextSize = 16,
 		Color = Theme.Color.brassLight,
-		Position = UDim2.fromOffset(14, 318),
+		Position = UDim2.fromOffset(14, 322),
 		Size = UDim2.new(1, -28, 0, 54),
 		Wrapped = true,
 		YAlign = Enum.TextYAlignment.Top,
 	})
 	previewUnlock.ZIndex = 33
+	legible(previewUnlock)
 	previewUnlock.Parent = preview
 	local action = Ui.button("", "Primary", nil, {
 		Size = UDim2.new(1, -28, 0, 44),
 		Position = UDim2.new(0, 14, 1, -14),
 		AnchorPoint = Vector2.new(0, 1),
-		TextSize = 20,
+		TextSize = 22,
 	})
 	action.ZIndex = 34
 	action.Parent = preview
@@ -629,7 +744,7 @@ function Outfitter.mount(gui: ScreenGui)
 		setPreview(def)
 		previewName.Text = string.upper(def.name)
 		previewOrigin.Text = string.upper(def.origin or "")
-		previewOrigin.TextColor3 = Theme.Color.boneDim
+		previewOrigin.TextColor3 = Theme.Color.brass
 		previewDesc.Text = def.description
 		local unlockText = if canUse(profile.owned or {}, def.id)
 			then "In your locker"
@@ -735,7 +850,7 @@ function Outfitter.mount(gui: ScreenGui)
 			)
 			outline.Parent = cardButton
 			-- The thumbnail sits in lamplight above the printed stock.
-			local labelHeight = if TILES.Enabled then TILES.LabelHeight else 56
+			local labelHeight = if TILES.Enabled then TILES.LabelHeight else 62
 			if TILES.Enabled then
 				-- the thing stands in a dark wooden case, in a pool of lamplight
 				Ui.new("ImageLabel", {
@@ -847,12 +962,12 @@ function Outfitter.mount(gui: ScreenGui)
 			local title = Ui.text({
 				Text = def.name,
 				Font = Theme.Font.display,
-				TextSize = if TILES.Enabled then 18 else 16,
+				TextSize = 18,
 				Color = Theme.Color.ink,
 				Position = if TILES.Enabled
 					then UDim2.fromOffset(STOCK_INSET, 26)
-					else UDim2.fromOffset(14, 4),
-				Size = UDim2.new(1, if TILES.Enabled then -24 else -20, 0, if TILES.Enabled then 22 else 20),
+					else UDim2.fromOffset(10, 3),
+				Size = UDim2.new(1, if TILES.Enabled then -24 else -16, 0, 22),
 			})
 			title.TextTruncate = Enum.TextTruncate.AtEnd
 			title.ZIndex = 35
@@ -862,7 +977,7 @@ function Outfitter.mount(gui: ScreenGui)
 				-- on the selected card's teal label, plain ink reads better than gold
 				tagText, tagColor = "EQUIPPED", if selected then Theme.Color.ink else Theme.Color.goldInk
 			elseif owned then
-				tagText, tagColor = "OWNED", Theme.Color.inkSoft
+				tagText, tagColor = "OWNED", Theme.Color.ink
 			elseif def.brass then
 				local price = Catalog.brassPrice(def.id, today()) or def.brass
 				tagText = `{Format.thousands(price)} BRASS`
@@ -886,23 +1001,23 @@ function Outfitter.mount(gui: ScreenGui)
 			local tag = Ui.text({
 				Text = tagText,
 				Font = Theme.Font.bodyBold,
-				TextSize = if TILES.Enabled then 16 else 13,
+				TextSize = if TILES.Enabled then 16 else 15,
 				Color = tagColor,
 				Position = if TILES.Enabled
 					then UDim2.new(0, STOCK_INSET, 1, -29)
-					else UDim2.new(0, 14, 1, -22),
-				Size = UDim2.new(1, if TILES.Enabled then -84 else -20, 0, if TILES.Enabled then 20 else 18),
+					else UDim2.new(0, 10, 1, -22),
+				Size = UDim2.new(1, if TILES.Enabled then -84 else -16, 0, if TILES.Enabled then 20 else 19),
 			})
 			tag.ZIndex = 35
 			tag.Parent = label
 			if not TILES.Enabled then
 				local origin = Ui.text({
 					Text = string.upper(def.origin or ""),
-					Font = Theme.Font.body,
-					TextSize = 12,
+					Font = Theme.Font.bodyBold,
+					TextSize = 13,
 					Color = Theme.Color.inkSoft,
-					Position = UDim2.fromOffset(14, 22),
-					Size = UDim2.new(1, -20, 0, 14),
+					Position = UDim2.fromOffset(10, 24),
+					Size = UDim2.new(1, -16, 0, 16),
 				})
 				origin.ZIndex = 35
 				origin.Parent = label
@@ -936,7 +1051,7 @@ function Outfitter.mount(gui: ScreenGui)
 				string.upper(category),
 				if category == selectedCategory then "Paper" else "Secondary",
 				if TILES.Enabled then nil else choose,
-				{ Size = UDim2.fromOffset(120, 34), LayoutOrder = i, TextSize = 16 }
+				{ Size = UDim2.fromOffset(124, 36), LayoutOrder = i, TextSize = 19 }
 			)
 			if TILES.Enabled then
 				tab.Activated:Connect(function()

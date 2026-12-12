@@ -303,28 +303,10 @@ function BuildingBuilder.build(
 		block(Vector3.new(3, 2.6, 2.4), at(ox * 0.4, top + 1.3, oz * 0.4), rgb(110, 110, 112), M.Metal) -- a water tank
 	end
 
-	-- the name over the front door
-	local sign = block(
-		Vector3.new(math.min(2 * ox - 4, 26), 2.6, 0.3),
-		at(0, Buildings.DoorHeight + 1.9, -oz - 0.15),
-		Kit.shade(trim, 0.5),
-		M.Wood,
-		false
-	)
-	sign.Name = "NameBoard" -- left off a stop laid out by its town plan (StationBuilder)
-	-- the name in sign-writer's cream on the fascia, worn by the weather and flaked to the wood
-	Lettering.paint(sign, Enum.NormalId.Front, string.upper(def.name), {
-		font = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold),
-		canvas = Vector2.new(1000, 100),
-		light = 0.6,
-		color = rgb(236, 220, 180),
-		ground = Kit.shade(trim, 0.5),
-		bare = Kit.shade(trim, 0.25),
-		wear = 0.45,
-		box = { x = 0.03, y = 0.1, w = 0.94, h = 0.8 },
-	})
+	-- no name board over the front door (owner 2026-12-11: the dark board above every doorway comes off, "I dont
+	-- want to see it anywhere")
 	if def.dateStone then
-		-- a dressed stone tablet beside the board, its lettering cut and darkened by the weather
+		-- a dressed stone tablet beside the door, its lettering cut and darkened by the weather
 		local tx = math.min(2 * ox - 4, 26) / 2 + 4.5
 		local tablet: BasePart = block(
 			Vector3.new(6.4, 2.4, 0.4),
@@ -340,7 +322,7 @@ function BuildingBuilder.build(
 			M.Limestone,
 			false
 		)
-		tablet.Name = "DateStone" -- left off with the name board (StationBuilder)
+		tablet.Name = "DateStone" -- left off a stop laid out by its town plan (StationBuilder)
 		Lettering.engrave(tablet, Enum.NormalId.Front, def.dateStone, {
 			font = Font.new(Font.fromEnum(Enum.Font.Bodoni).Family, Enum.FontWeight.Bold),
 			canvas = Vector2.new(350, 110),
@@ -562,7 +544,7 @@ function BuildingBuilder.build(
 				false
 			)
 			pane.Transparency = 0.55
-			-- remade: a Hollow outside sees whoever stands behind the glass (and a Stoker reaches in)
+			-- remade: a Hollow outside sees whoever stands behind the glass (and an Ember Watcher reaches in)
 			pane.CanQuery = not remade
 			table.insert(glass, pane)
 			local mullion = detail(

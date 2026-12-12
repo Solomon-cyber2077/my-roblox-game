@@ -160,7 +160,7 @@ builders.Signal = function(b: Build)
 		Kit.block(
 			b.model,
 			Vector3.new(0.05, 0.42, 0.05),
-			b.frame * CFrame.new(side * 0.15, -0.25, 0.16),
+			b.frame * CFrame.new(side * 0.15, -0.25, 0),
 			b.body,
 			METAL
 		)
@@ -241,6 +241,7 @@ end
 builders.Hooded = function(b: Build)
 	local diamond = Kit.angles(0, 45, 0)
 	grip(b, 0.24, 0.08, b.trim)
+	Kit.post(b.model, 0.1, 0.05, b.frame * CFrame.new(0, -0.07, 0), b.trim, METAL) -- hanger: grip to hood
 	drum(b, -0.14, 0.1, 0.14)
 	for step, size in { 0.18, 0.32, 0.46, 0.62 } do
 		Kit.block(
@@ -291,6 +292,7 @@ end
 -- A glass globe in a gilt cage: a crown gallery above it, a black enamel band below.
 builders.Globe = function(b: Build)
 	grip(b, 0.28, 0.09, b.trim)
+	Kit.post(b.model, 0.17, 0.06, b.frame * CFrame.new(0, -0.1, 0), b.trim, METAL) -- stem: grip to gallery
 	drum(b, -0.2, 0.4, 0.1, b.trim)
 	drum(b, -0.3, 0.64, 0.06, b.trim)
 	for i = 1, 5 do
@@ -352,8 +354,16 @@ end
 builders.Roundhouse = function(b: Build)
 	local k = 1.3 -- built a size up so it reads beside the taller lamps
 	grip(b, 0.12 * k, 0.06 * k, b.trim)
-	Kit.post(b.model, 0.5 * k, 0.04 * k, b.frame * CFrame.new(0, -0.3 * k, 0.36 * k), b.trim, METAL)
-	Kit.post(b.model, 0.04 * k, 0.38 * k, b.frame * CFrame.new(0, -0.22 * k, 0.08 * k), b.body, METAL) -- the hood
+	-- the D handle: up the back from the reservoir, then forward over the top to the grip
+	Kit.post(b.model, 0.6 * k, 0.04 * k, b.frame * CFrame.new(0, -0.3 * k, 0.36 * k), b.trim, METAL)
+	Kit.block(
+		b.model,
+		Vector3.new(0.04 * k, 0.04 * k, 0.4 * k),
+		b.frame * CFrame.new(0, 0, 0.18 * k),
+		b.trim,
+		METAL
+	)
+	Kit.post(b.model, 0.04 * k, 0.38 * k, b.frame * CFrame.new(0, -0.25 * k, 0.08 * k), b.body, METAL) -- the hood
 	local chimney =
 		Kit.post(b.model, 0.22 * k, 0.24 * k, b.frame * CFrame.new(0, -0.38 * k, 0.08 * k), b.body)
 	lens(b, chimney, 6, 0.08, 0.3)
@@ -361,7 +371,7 @@ builders.Roundhouse = function(b: Build)
 	Kit.block(
 		b.model,
 		Vector3.new(0.08 * k, 0.08 * k, 0.3 * k),
-		b.frame * CFrame.new(0, -0.56 * k, -0.44 * k) * CFrame.Angles(math.rad(20), 0, 0),
+		b.frame * CFrame.new(0, -0.56 * k, -0.4 * k) * CFrame.Angles(math.rad(20), 0, 0),
 		b.body,
 		METAL
 	) -- the spout

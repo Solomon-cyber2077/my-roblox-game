@@ -215,7 +215,10 @@ for _, e in entries do
 			if target then
 				local found = byName[target]
 				if not found then
-					table.insert(unresolved, `{loc}: require(...{target}) - no module named '{target}' in {PROJECT} tree`)
+					table.insert(
+						unresolved,
+						`{loc}: require(...{target}) - no module named '{target}' in {PROJECT} tree`
+					)
 				elseif startsWithAny(e.inst, CLIENT_ROOTS) then
 					local allServer = true
 					for _, f in found do
@@ -224,7 +227,10 @@ for _, e in entries do
 						end
 					end
 					if allServer then
-						table.insert(unresolved, `{loc}: client code requires server-only module {found[1].inst}`)
+						table.insert(
+							unresolved,
+							`{loc}: client code requires server-only module {found[1].inst}`
+						)
 					end
 				end
 			end
@@ -235,7 +241,8 @@ for _, e in entries do
 		if slash and not commands[slash] then
 			commands[slash] = loc
 		end
-		local ck = line:match("[Cc]ommands%.([%w_]+)%s*=") or line:match("[Cc]ommands%[[\"']([%w_]+)[\"']%]%s*=")
+		local ck = line:match("[Cc]ommands%.([%w_]+)%s*=")
+			or line:match("[Cc]ommands%[[\"']([%w_]+)[\"']%]%s*=")
 		if ck and not commands[ck] then
 			commands[ck] = loc
 		end
@@ -285,7 +292,16 @@ local function remoteLines(filter)
 			if #rec.declared > 0 then
 				table.insert(parts, `declared {firstN(rec.declared, 1)}`)
 			end
-			for _, role in { "fires C>S", "invokes C>S", "handled on server", "fires S>C", "handled on client", "used by" } do
+			for _, role in
+				{
+					"fires C>S",
+					"invokes C>S",
+					"handled on server",
+					"fires S>C",
+					"handled on client",
+					"used by",
+				}
+			do
 				if rec[role] then
 					table.insert(parts, `{role}: {firstN(rec[role], 3)}`)
 				end
@@ -371,5 +387,7 @@ else
 		table.insert(out, `- {u}`)
 	end
 	fs.writeFile(OUT, table.concat(out, "\n") .. "\n")
-	print(`wrote {OUT}: {#entries} scripts, {#sortedKeys(remotes)} remotes, {#sortedKeys(commands)} commands, {#unresolved} unresolved requires`)
+	print(
+		`wrote {OUT}: {#entries} scripts, {#sortedKeys(remotes)} remotes, {#sortedKeys(commands)} commands, {#unresolved} unresolved requires`
+	)
 end

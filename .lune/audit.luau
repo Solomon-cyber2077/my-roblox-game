@@ -599,7 +599,8 @@ table.insert(targets, {
 			end
 			return base
 		end
-		for _, kind in HollowBuilder.Kinds do
+		-- the Brute, the Ember Watcher, has its own poses and its own check (lune run ember)
+		for _, kind in { "Stalker", "Crawler" } do
 			local rig = HollowPoses.rigOf(HollowBuilder.build(CFrame.new(), kind))
 			for _, def in Grabs.Kinds[kind] do
 				for t = 0.1, 4, 0.15 do

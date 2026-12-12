@@ -18,6 +18,8 @@ export type Def = {
 	warning: string,
 	cue: string,
 	breaks: number?,
+	clearOfEnd: number?, -- seconds: the event is over at least this long before the doors close
+	relief: { [string]: number }?,
 }
 
 local Events: { [string]: Def } = {
@@ -29,15 +31,28 @@ local Events: { [string]: Def } = {
 		warning = "Hollows are moving. Get near a lamp!",
 		cue = "HollowScream",
 	},
-	-- the boiler strains: two steam leaks burst once the train is moving again (leaks only burst
-	-- while it runs: TrainService.OpenBreach)
+	-- the boiler in the Last Light strains during the stop (owner, 12-10): someone bleeds it at the
+	-- firebox with a ring check (TrainService.StrainBegin, UI/BoilerGauge) before `duration` runs out,
+	-- or two steam leaks burst once the train is moving (TrainService.OpenBreach). Never in the
+	-- stop's last 30 seconds
 	Breakdown = {
 		weight = 1,
-		duration = 6,
+		duration = 30,
 		title = "BOILER STRAIN",
-		warning = "The boiler is straining. It will burst once we're moving!",
+		warning = "The boiler is straining! Bleed it at the firebox in the Last Light.",
 		cue = "SteamLeak",
 		breaks = 2,
+		clearOfEnd = 30,
+		relief = table.freeze({
+			Hits = 3, -- hits on the dial to ease it; a miss costs one back
+			Sweep = 1.6, -- seconds for the needle's one turn
+			Zone = 46, -- degrees of the zone
+			ZoneFrom = 70, -- where the zone may start, degrees from the top
+			ZoneTo = 290,
+			AfterHit = 0.35, -- seconds before the next check
+			AfterMiss = 0.8,
+			Reach = 8, -- studs from the firebox
+		}),
 	},
 }
 for _, def in Events do

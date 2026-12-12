@@ -57,6 +57,13 @@ local GAIN = 4
 local TRICKLE_BUDGET = 600 -- instances a prebuilt stop sends per batch (trickleIn)
 local TRICKLE_GAP = 0.1 -- seconds between batches: ~6,000 a second, so a 30,000-instance stop takes ~5 s of a ~35 s cruise
 local DOCK_SLACK = 0.02 -- studs a docked station may sit off its spot before the motor nudges it back
+-- A server hitch (or physics slowed under load) leaves the station behind its timetable. The catch-up
+-- grew with the gap and the last of it was a jump onto the dock: the train "slingshotted" into the stop
+-- (owner's runs, 12-08 and 12-09, Gallowgate). Now the catch-up is capped, and a station still short at
+-- the timetable's end rolls in the rest of the way, for at most ARRIVE_GRACE seconds, before it docks.
+local CATCH_UP = 30 -- studs per second the correction may add to the timetable's speed, at most
+local ARRIVE_GRACE = 4 -- seconds a late station may keep rolling in after its arrival time
+local ARRIVE_CLOSE = 0.5 -- studs from the dock that count as arrived
 
 local active: Active? = nil
 
@@ -113,19 +120,25 @@ local function step()
 	local t = now() - station.modeStartedAt
 	local current = station.prismatic.CurrentPosition
 	if station.mode == "Arriving" then
-		if t >= Tuning.Run.ArrivalSeconds then
+		local late = t - Tuning.Run.ArrivalSeconds
+		if late >= 0 and (math.abs(current) <= ARRIVE_CLOSE or late >= ARRIVE_GRACE) then
 			anchorAt(station, DOCKED_ROOT)
 			station.mode = "Docked"
+		elseif late >= 0 then
+			-- late: roll in the last stretch, no faster than the catch-up cap
+			station.prismatic.Velocity = math.clamp(-GAIN * current, -CATCH_UP, CATCH_UP)
 		else
 			local target = Motion.arrivalOffset(t)
-			station.prismatic.Velocity = Motion.arrivalVelocity(t) + GAIN * (target - current)
+			station.prismatic.Velocity = Motion.arrivalVelocity(t)
+				+ math.clamp(GAIN * (target - current), -CATCH_UP, CATCH_UP)
 		end
 	elseif station.mode == "Docked" then
 		-- hold at the docked spot (offset 0); a still station is left at rest so it can sleep
 		station.prismatic.Velocity = if math.abs(current) > DOCK_SLACK then -GAIN * current else 0
 	elseif station.mode == "Departing" then
 		local target = Motion.departureOffset(t, station.accel)
-		station.prismatic.Velocity = Motion.departureVelocity(t, station.accel) + GAIN * (target - current)
+		station.prismatic.Velocity = Motion.departureVelocity(t, station.accel)
+			+ math.clamp(GAIN * (target - current), -CATCH_UP, CATCH_UP)
 	end
 end
 

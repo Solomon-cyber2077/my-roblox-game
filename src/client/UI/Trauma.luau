@@ -11,7 +11,7 @@
 	              and slowly settles and you gasp for breath, for Tuning.Trauma.AdrenalineSeconds
 	  death       in its grip: the tunnel shuts to black-red, holds while the elimination card is
 	              up, then opens so a dead player can watch the crew (Logic/Grab.deathTunnel)
-	  pinned      the Stoker pins you (Config/Grabs Lift -> Slam): thin red capillaries branch in from every
+	  pinned      the Ember Watcher pins you (Config/Grabs Lift -> Slam): thin red capillaries branch in from every
 	              edge like the veins of a bloodshot eye and stay while it holds you, over a short red tint
 	              (UI only; nothing is drawn in the world)
 	  torn        an arm comes away (InjuryController): the view whites out for an instant, the
@@ -19,9 +19,9 @@
 	              swims, veins crack in from that side; it ebbs over the shock (Config/Injury Tear)
 
 	look        the grab remake (Tuning.GrabLook, Logic/GrabLook), set by GrabController for the Stalker and
-	              the Stoker: no heartbeat throb, and each Hollow its own screen. Cold (the Stalker): pale fog
+	              the Ember Watcher: no heartbeat throb, and each Hollow its own screen. Cold (the Stalker): pale fog
 	              creeping in like breath on glass, the colour going blue-grey, frost-pale cracks at a bite.
-	              Heat (the Stoker): soot at the edges, ember sparks drifting up, a slow orange flare with his
+	              Heat (the Ember Watcher): soot at the edges, ember sparks drifting up, a slow orange flare with his
 	              ember light, soot-dark cracks. The hold shapes it: by the throat the dark closes top and
 	              bottom like eyelids; in his ribs it squeezes in from the sides at every squeeze. Each grab's
 	              variant leans it to one side and sets how fast it closes. Phones: no edge dark or fog, as
@@ -75,7 +75,7 @@ local EDGE_SPECS = {
 local layer: Frame
 local edges: { { frame: Frame, horizontal: boolean, side: number } } = {}
 local veins: Frame
-local pinned = false -- the Stoker has you pinned: every vein is the eye kind, and they stay
+local pinned = false -- the Ember Watcher has you pinned: every vein is the eye kind, and they stay
 local gui: ScreenGui? = nil
 local black: Frame -- the solo crush's cut to black
 local grade: ColorCorrectionEffect? = nil
@@ -126,7 +126,7 @@ local SEEP_ALPHA = 0.42 -- each ring at its thickest (PC)
 local SEEP_COLOR = Color3.fromRGB(46, 70, 112) -- a deep blue that tints the view rather than whitening it
 local PHONE_HAZE = Color3.fromRGB(196, 206, 222) -- phones keep a pale haze at the rim only
 local hazeLayers: { ImageLabel } = {}
-local underglow: Frame -- the Stoker's firebox heat rising from below
+local underglow: Frame -- the Ember Watcher's firebox heat rising from below
 local UNDERGLOW = Color3.fromRGB(255, 138, 62)
 
 local function effects(): (ColorCorrectionEffect, BlurEffect)
@@ -381,7 +381,7 @@ local function step(dt: number)
 			if edge.side ~= 0 and lean ~= 0 then
 				weight *= if edge.side == lean then 1.4 else 0.7
 			end
-			-- the Stoker's soot stays near the rim (owner 2026-11-22: "goes to close to the center")
+			-- the Ember Watcher's soot stays near the rim (owner 2026-11-22: "goes to close to the center")
 			local lookReach = if look == "Heat" then 0.1 else 0.15
 			local r = (lookReach * closed + 0.08 * hit) * weight + 0.5 * dead
 			local a = math.clamp(
@@ -408,7 +408,7 @@ local function step(dt: number)
 	layer.Visible = alpha > 0.005 or shock > 0.005 or #veins:GetChildren() > 0 or #specks > 0
 
 	stepSpecks(dt, lookOn)
-	-- the Stoker's heat breathing up from the bottom of the screen with his firebox (softer on phones)
+	-- the Ember Watcher's heat breathing up from the bottom of the screen with his firebox (softer on phones)
 	local glow = 0
 	if look == "Heat" then
 		local breath = 0.5 + 0.5 * math.sin(os.clock() * 2.1 + flarePhase)
@@ -452,7 +452,7 @@ local function step(dt: number)
 				:Lerp(PIN_TINT, pinTint)
 		end
 		g.Enabled = true
-		-- a faint heat shimmer on the Stoker's breath (scaled by the setting's blur)
+		-- a faint heat shimmer on the Ember Watcher's breath (scaled by the setting's blur)
 		local shimmer = if look == "Heat" then 1.2 * flare * closed else 0
 		b.Size = (T.StressBlur * closed + T.HitBlur * hit + shimmer) * tier.blur
 			+ T.TornBlur * (0.35 * shock + flash)
@@ -651,7 +651,7 @@ local function clearEye(fade: number)
 	end
 end
 
--- The Stoker pinned you: the grab's veins turn red, dense and eye-shaped and stay; a short red tint.
+-- The Ember Watcher pinned you: the grab's veins turn red, dense and eye-shaped and stay; a short red tint.
 function Trauma.pinned()
 	pinned = true
 	for k = 1, 26 do

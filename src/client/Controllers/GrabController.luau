@@ -30,11 +30,11 @@
 	the K unstick key).
 
 	Your own "Pull free" prompt is the crew's, not yours: it is hidden on this client.
-	The grab remake (Tuning.GrabLook, Logic/GrabLook; off by default): for the Stalker and the Stoker the
+	The grab remake (Tuning.GrabLook, Logic/GrabLook; off by default): for the Stalker and the Ember Watcher the
 	screen is the Hollow's own (UI/Trauma look), the heartbeat is gone, the world muffles under the Hollow's
 	own sound in your ear, and each hold moves the camera its own way: lifted by the throat you look up at it
 	from under its arm; pressed into its ribs the view is crushed in close and lurches at each squeeze;
-	dragged by the ankle you are low to the ground looking back the way you came; the Stoker's lift raises
+	dragged by the ankle you are low to the ground looking back the way you came; the Ember Watcher's lift raises
 	you as the ground falls away, his slam drops you hard in a puff of ash, and his reach-in hauls you in
 	short hard jolts. Each grab also rolls a variant (the dark's lean, how fast it closes, a shudder, a slow
 	roll or sparse kicks), never the one the grab before had.
@@ -111,7 +111,6 @@ local saved: Saved? = nil
 local eyeOffset = Vector3.new(0, 4, 10)
 local holder: Model? = nil -- the Hollow holding you, kept for the view after it lets go
 local hiddenParts: { [BasePart]: number } = {} -- your own parts hidden for the first-person grab view, with their old modifier
-local faceLight: Attachment? = nil -- the Stoker's face light while he holds you (Tuning.BruteRemake.FaceLight)
 
 local function audio(cue: string, gain: number?, pitch: number?)
 	if Registry.AudioController then
@@ -154,8 +153,10 @@ local function press()
 	if UserInputService:GetLastInputType() == Enum.UserInputType.Touch then
 		at -= Difficulty.SkillCheck.TouchLead
 	end
-	Net.Fire("SkillCheck", current.id, at)
-	Struggle.result(SkillCheck.judge(current, at, 0))
+	-- a slow frame: the marker skipped from one picture to the next, so the press counts over that span
+	local span = SkillCheck.frameSpan(FrameTime.last())
+	Net.Fire("SkillCheck", current.id, at, FrameTime.last())
+	Struggle.result(SkillCheck.judge(current, at + span, span))
 	struggle = math.min(struggle + 0.3, 1)
 	Struggle.punch()
 	Registry.CameraController.Shake(0.12)
@@ -182,39 +183,6 @@ local function holderHead(model: Model): Vector3?
 		end
 	end
 	return nil
-end
-
--- A faint cool light in front of the Stoker's face, on your screen only, so his hollow sockets read
--- from the grab camera. Gone when the grab ends.
-local function lightFace(model: Model, kind: string)
-	local def = Tuning.BruteRemake.FaceLight
-	if kind ~= "Brute" or not Tuning.BruteRemake.Enabled or not def.Enabled or faceLight then
-		return
-	end
-	local link = model:FindFirstChild("GrabbedBy")
-	local hollow = if link and link:IsA("ObjectValue") then link.Value else nil
-	local head = hollow and hollow:FindFirstChild("Head")
-	if not (head and head:IsA("BasePart")) then
-		return
-	end
-	local spot = Instance.new("Attachment")
-	spot.Name = "GrabFaceLight"
-	spot.Position = Vector3.new(0, 0, -def.Ahead)
-	local light = Instance.new("PointLight")
-	light.Range = def.Range
-	light.Brightness = def.Brightness
-	light.Color = Color3.fromRGB(def.Color[1], def.Color[2], def.Color[3])
-	light.Shadows = false
-	light.Parent = spot
-	spot.Parent = head
-	faceLight = spot
-end
-
-local function unlightFace()
-	if faceLight then
-		faceLight:Destroy()
-		faceLight = nil
-	end
 end
 
 local function hidePry(model: Model)
@@ -291,7 +259,7 @@ local function shaped(eye: Vector3, target: Vector3, body: BasePart, dt: number)
 end
 
 -- The colour of the flash round the screen at the seize and at each bite: today's dark red, or with the
--- grab remake the Hollow's own (a cold grey-blue for the Stalker, a burnt ember for the Stoker). The seize
+-- grab remake the Hollow's own (a cold grey-blue for the Stalker, a burnt ember for the Ember Watcher). The seize
 -- can arrive before the hold starts, so the look is read from the GrabKind already on your character.
 local function pulseColor(): Color3
 	local own = character()
@@ -455,6 +423,16 @@ local function unlock()
 					end)
 				end
 				holder = nil
+				-- every escape faces the view toward the train: freed players were left looking away
+				-- from it (owner, 12-10). The camera sits behind you on the far side from the train.
+				local train = Workspace:FindFirstChild("Train")
+				if train and train:IsA("Model") then
+					local toTrain = (train:GetPivot().Position - root.Position) * Vector3.new(1, 0, 1)
+					if toTrain.Magnitude > 0.1 then
+						eye = root.Position - toTrain.Unit * 9 + Vector3.yAxis * 3.5
+						look = root.Position + Vector3.yAxis * 1.5 + toTrain.Unit * 6
+					end
+				end
 				camera.CFrame = CFrame.lookAt(eye, look)
 				camera.Focus = CFrame.new(look)
 			end
@@ -475,7 +453,7 @@ end
 local function begin(model: Model, style: string)
 	local def = Grabs.ById[style]
 	local kind = (model:GetAttribute("GrabKind") :: string?) or "Stalker"
-	local fresh = not held -- false: the hold changed while it has you (the Stoker's lift to his slam)
+	local fresh = not held -- false: the hold changed while it has you (the Ember Watcher's lift to his slam)
 	held = true
 	struggle = 0.6
 	escapeShown = 0
@@ -515,7 +493,7 @@ local function begin(model: Model, style: string)
 		if lookMove == "Drop" then
 			Trauma.puff()
 			Registry.CameraController.Shake(1.1)
-			audio("StokerDrag1", 0.9, 0.9)
+			audio("BruteDrag1", 0.9, 0.9)
 		end
 	end)
 	local crew = Registry.StateController.Get({ "crew" }) or {}
@@ -542,21 +520,14 @@ local function begin(model: Model, style: string)
 		lock(model)
 	end)
 	hidePry(model)
-	safely("face light", function()
-		lightFace(model, kind)
-	end)
 	task.delay(0.1, function()
 		if held then
 			hidePry(model)
-			safely("face light", function()
-				lightFace(model, kind)
-			end)
 		end
 	end)
 end
 
 local function finish(model: Model)
-	safely("face light", unlightFace)
 	if lookKind or lookMove then
 		lookKind, lookMove, variant = nil, nil, nil
 		-- the frozen wine fades back to blood once the screen has cleared (after the death tunnel if it got you)
@@ -743,7 +714,7 @@ function GrabController.Start()
 				end
 			end
 		end
-		-- the Stoker's pin: the check fades out over its second stage (Logic/Grab.pinFade)
+		-- the Ember Watcher's pin: the check fades out over its second stage (Logic/Grab.pinFade)
 		local fadeFrom = model:GetAttribute("PinFadeFrom") :: number?
 		local fadeTo = model:GetAttribute("PinFadeTo") :: number?
 		Struggle.fade(if fadeFrom and fadeTo then Grab.pinFade(now, fadeFrom, fadeTo) else 0)
@@ -791,11 +762,11 @@ function GrabController.Bite(damage: number?)
 		Registry.CameraController.Shake(0.4)
 	elseif lookMove == "Dragged" then
 		kick = 1
-		audio("StokerDragGrit", 0.5, 1.35) -- dragged over the grit
+		audio("BruteDragGrit", 0.5, 1.35) -- dragged over the grit
 	end
 end
 
--- The Stoker pinned you (his lift turned into a pin on a missed press).
+-- The Ember Watcher pinned you (his lift turned into a pin on a missed press).
 function GrabController.Pinned()
 	Registry.CameraController.Shake(1.2)
 	Trauma.pinned()

@@ -136,6 +136,8 @@ export type RunStats = {
 	partsDelivered: number,
 	relics: number,
 	stationsCleared: number,
+	relicIds: { string }?, -- every relic banked this run, in order (only kept while Config/HaulTable is on)
+	valuableIds: { string }?, -- every valuable banked this run, in order (same)
 }
 
 -- How one stop ended for the run: departed with the crew aboard, or the run ended there.
@@ -150,7 +152,14 @@ export type CashOutOffer = {
 }
 
 -- What the crew brought aboard and lost over one stop (since the previous stop resolved).
-export type StopHaul = { coal: number, parts: number, relics: number, downs: number }
+export type StopHaul = {
+	coal: number,
+	parts: number,
+	relics: number,
+	downs: number,
+	relicIds: { string }?, -- which relics, in banked order (only kept while Config/HaulTable is on)
+	valuableIds: { string }?, -- which valuables, in banked order (same)
+}
 
 -- RunSummary.haul: recovered physical objects, credited once through existing Crew Rank.
 export type HaulReceipt = { valuables: { string }, trophies: { string }, xp: number }

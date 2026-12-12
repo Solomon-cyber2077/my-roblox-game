@@ -97,13 +97,29 @@ function RunLog.resolve(entry: Entry, outcome: Types.StopOutcome, closeCalls: { 
 end
 
 -- The difference between two snapshots of the run's counters, never negative.
+-- Which relics went in since `before` rides along when the counters carry them.
 function RunLog.haul(before: Haul, now: Haul): Haul
-	return {
+	local out: Haul = {
 		coal = math.max(now.coal - before.coal, 0),
 		parts = math.max(now.parts - before.parts, 0),
 		relics = math.max(now.relics - before.relics, 0),
 		downs = math.max(now.downs - before.downs, 0),
 	}
+	local ids = now.relicIds
+	if ids then
+		local from = if before.relicIds then #before.relicIds + 1 else 1
+		if from <= #ids then
+			out.relicIds = table.move(ids, from, #ids, 1, {})
+		end
+	end
+	local valuables = now.valuableIds
+	if valuables then
+		local from = if before.valuableIds then #before.valuableIds + 1 else 1
+		if from <= #valuables then
+			out.valuableIds = table.move(valuables, from, #valuables, 1, {})
+		end
+	end
+	return out
 end
 
 local function count(parts: { string }, n: number, word: string)

@@ -79,7 +79,7 @@ end
 
 -- The kind's grabs in the order this Hollow tries them: each one has a favourite.
 -- A kind with a pin (the Brute) uses only its pins.
--- The Stoker's pin stage from the moment he pinned you (server time): when the check starts to fade and
+-- The Ember Watcher's pin stage from the moment he pinned you (server time): when the check starts to fade and
 -- when it is gone (the death begins then).
 function Grab.pinStage(pinnedAt: number): (number, number)
 	local P = Tuning.Grab.PinStage
@@ -109,7 +109,7 @@ function Grab.order(kindName: string, seed: number): { Grabs.Def }
 		end
 	end
 	if #opening > 0 then
-		-- the Stoker opens with his lift; under a low roof, where there is no room to lift, his pin instead
+		-- the Ember Watcher opens with his lift; under a low roof, where there is no room to lift, his pin instead
 		for _, def in list do
 			if def.pin then
 				table.insert(opening, def)

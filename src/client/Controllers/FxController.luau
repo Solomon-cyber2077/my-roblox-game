@@ -20,6 +20,7 @@ local Registry = require(script.Parent.Parent.Registry)
 local Session = require(script.Parent.Parent.Session)
 local Hud = require(script.Parent.Parent.UI.Hud)
 local Overlay = require(script.Parent.Parent.UI.Overlay)
+local BoilerGauge = require(script.Parent.Parent.UI.BoilerGauge)
 local Spectate = require(script.Parent.Parent.UI.Spectate)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
@@ -259,10 +260,10 @@ local function onFx(kind: string, data: { [string]: any }?)
 	elseif kind == "Grabbed" then
 		Registry.GrabController.Seized()
 	elseif kind == "ShovelStrike" then
-		-- the Stoker's blade driven flat into the ground: a rush of air and ash dims the screen for a moment
+		-- the Ember Watcher's blade driven flat into the ground: a rush of air and ash dims the screen for a moment
 		-- (flat, no vignette) and the lantern shudders, for crewmates within reach of it; it lands like a
-		-- firebox door slammed (Config/Audio StokerStrike)
-		audio("StokerStrike", d.position)
+		-- firebox door slammed (Config/Audio BruteStrike)
+		audio("BruteStrike", d.position)
 		local character = Players.LocalPlayer.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if
@@ -276,20 +277,20 @@ local function onFx(kind: string, data: { [string]: any }?)
 	elseif kind == "Veins" then
 		Registry.GrabController.Pinned()
 	elseif kind == "Pinned" or kind == "Crush" then
-		-- the Stoker: his pin lands, or his shovel comes down (the crunch where it lands, for everyone near)
+		-- the Ember Watcher: his pin lands, or his shovel comes down (the crunch where it lands, for everyone near)
 		local victim = Players:GetPlayerByUserId(tonumber(d.victim) or 0)
 		local character = victim and victim.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local at = if root then root.Position else nil
 		if kind == "Pinned" then
-			audio("StokerPin", at)
+			audio("BrutePin", at)
 		else
 			local landsIn = tonumber(d.landsIn) or 0.55
 			if victim == Players.LocalPlayer then
 				Registry.GrabController.Crushed(landsIn)
 			end
 			task.delay(landsIn, function()
-				audio("StokerCrunch", at)
+				audio("BruteCrunch", at)
 			end)
 		end
 	elseif kind == "Bite" then
@@ -300,6 +301,10 @@ local function onFx(kind: string, data: { [string]: any }?)
 		Registry.GrabController.Check(d)
 	elseif kind == "SkillResult" then
 		Registry.GrabController.Result(d)
+	elseif kind == "BoilerCheck" then
+		BoilerGauge.show(d)
+	elseif kind == "BoilerResult" then
+		BoilerGauge.result(d)
 	elseif kind == "Pried" then
 		local helper = Players:GetPlayerByUserId(d.by or 0)
 		Registry.GrabController.Pried(if helper then helper.DisplayName else "Someone")

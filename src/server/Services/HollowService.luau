@@ -62,7 +62,8 @@ local Grab = require(Shared.Logic.Grab)
 local Injury = require(Shared.Logic.Injury)
 local InjuryConfig = require(Shared.Config.Injury)
 local ReachIn = require(Shared.Logic.ReachIn)
-local StokerFlank = require(Shared.Logic.StokerFlank)
+local BruteFlank = require(Shared.Logic.BruteFlank)
+local EmberWatcher = require(Shared.Config.EmberWatcher)
 local Rescue = require(Shared.Logic.Rescue)
 local SkillCheck = require(Shared.Logic.SkillCheck)
 local Sighting = require(Shared.Logic.Sighting)
@@ -105,8 +106,8 @@ type Hold = {
 	humanoid: Humanoid,
 	frame: CFrame, -- where the victim's root is held
 	base: CFrame, -- the Hollow's frame when it seized them (a grab that turns into another is placed from it)
-	slamAt: number?, -- os.clock() a later grab began driving the body from `slamFrom` (the Stoker's pin)
-	crushAt: number?, -- os.clock() the Stoker's shovel lands and finishes them
+	slamAt: number?, -- os.clock() a later grab began driving the body from `slamFrom` (the Ember Watcher's pin)
+	crushAt: number?, -- os.clock() the Ember Watcher's shovel lands and finishes them
 	pinnedAt: number?, -- server time he pinned them: the skill check's fast, fading second stage
 	pinMisses: number?, -- misses since the pin
 	struck: boolean?, -- his one shovel strike for crewmates at a distance has been made
@@ -148,6 +149,7 @@ type Hollow = {
 	stunnedUntil: number,
 	reelUntil: number,
 	wanderUntil: number,
+	prowlGoal: Vector3?, -- the patrol leg it is walking, followed every think (prowl)
 	home: Vector3, -- where it spawned: a Surge's patrol widens out from here
 	lastPosition: Vector3,
 	stuckSince: number,
@@ -177,7 +179,7 @@ type Hollow = {
 	door: BasePart?, -- the shut door it is forcing
 	sighting: SightingRun?, -- stop 1's scripted sighting: never hunts, strikes or grabs
 	reach: ReachRun?, -- the giant Brute's reach-in at the building its prey is in (Logic/ReachIn)
-	flank: StokerFlank.Flank?, -- the Stoker coming round to their side or back, shovel lifted (Logic/StokerFlank)
+	flank: BruteFlank.Flank?, -- the Ember Watcher coming round to their side or back, shovel lifted (Logic/BruteFlank)
 	flankTried: { [Player]: number }, -- when he last tried coming round on each prey
 }
 
@@ -241,7 +243,7 @@ local T = Difficulty.Tutorial
 local safeLights: { BasePart } = {} -- parts tagged SafeLight
 local lightScale = 0 -- the tutorial tier's safeLightScale; 0 past the tutorial
 local bruteDue = false -- this stop rolled the giant Brute's late return and it hasn't come yet
-local stokerStop = false -- this stop rolled it at all (stays true after he comes: the Flashbulb boost)
+local bruteStop = false -- this stop rolled it at all (stays true after he comes: the Flashbulb boost)
 local offTrainAt: { [Player]: number } = {} -- os.clock() each player first stood off the train this stop
 -- the first run's teaching grab at its stop: pending until the teaching Hollow has come and gone
 local scripted: { pending: boolean, hollow: Hollow? } = { pending = false, hollow = nil }
@@ -324,7 +326,7 @@ local function setState(hollow: Hollow, state: string)
 	hollow.stateAt = os.clock()
 	if state ~= "Hunt" then
 		hollow.model:SetAttribute("Intent", nil) -- the committed approach ends with the hunt
-		-- and so does the Stoker's coming round (Logic/StokerFlank): the shovel goes back down
+		-- and so does the Ember Watcher's coming round (Logic/BruteFlank): the shovel goes back down
 		hollow.flank = nil
 		hollow.model:SetAttribute("ShovelUp", nil)
 	end
@@ -683,14 +685,14 @@ local function release(hollow: Hollow, why: string)
 		NetService.FireAll(
 			"Notify",
 			"Crew",
-			`{hold.victim.DisplayName} fought free of a {Tuning.HollowNames[hollow.kind] or hollow.kind}!`
+			`{hold.victim.DisplayName} fought free of {EmberWatcher.withArticle(hollow.kind)}!`
 		)
 	elseif why == "Escaped" then
 		setState(hollow, "Recover")
 		NetService.FireAll(
 			"Notify",
 			"Crew",
-			`{hold.victim.DisplayName} fought free of a {Tuning.HollowNames[hollow.kind] or hollow.kind}!`
+			`{hold.victim.DisplayName} fought free of {EmberWatcher.withArticle(hollow.kind)}!`
 		)
 	elseif why == "Rescued" then
 		-- the crew tore them loose: it reels with what it kept
@@ -793,7 +795,7 @@ local function seize(hollow: Hollow, target: Player, through: { def: Grabs.Def, 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Pull free"
 	prompt.ObjectText = if def.pin
-		then `{target.DisplayName} (pinned by the {Tuning.HollowNames.Brute})`
+		then `{target.DisplayName} (pinned by the {EmberWatcher.displayName("Brute")})`
 		else target.DisplayName
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = 11
@@ -869,9 +871,9 @@ local function seize(hollow: Hollow, target: Player, through: { def: Grabs.Def, 
 end
 
 -- Applies one skill-check result to the hold: progress, the clock, the next check.
--- The Stoker's lift turns into his pin on the first missed press: slammed down under the burnt hand, and
+-- The Ember Watcher's lift turns into his pin on the first missed press: slammed down under his claw, and
 -- the victim's screen starts to bleed in at the edges (UI/Veins; no blood in the world).
--- Nobody else alive in the crew: the Stoker's shovel finishes a lone player (black at the impact); with
+-- Nobody else alive in the crew: the Ember Watcher's shovel finishes a lone player (black at the impact); with
 -- crewmates it is the ordinary kill, like every other Hollow.
 local function soloHold(hold: Hold): boolean
 	for _, ally in Registry.CrewService.AlivePlayers() do
@@ -896,7 +898,8 @@ local function pinHold(hollow: Hollow, final: boolean?)
 	hollow.model:SetAttribute("GrabStyle", def.id)
 	hollow.model:SetAttribute("GrabAt", serverNow())
 	if hold.prompt then
-		hold.prompt.ObjectText = `{hold.victim.DisplayName} (pinned by the {Tuning.HollowNames.Brute})`
+		hold.prompt.ObjectText =
+			`{hold.victim.DisplayName} (pinned by the {EmberWatcher.displayName("Brute")})`
 	end
 	NetService.Fire("Fx", hold.victim, "Veins", { at = serverNow() })
 	if not final then
@@ -1105,7 +1108,9 @@ function rescueTick(hollow: Hollow)
 		NetService.FireAll(
 			"Notify",
 			"Crew",
-			`{if rescuer then rescuer.DisplayName else "The crew"} tore {victim.DisplayName} free of a {Tuning.HollowNames[hollow.kind] or hollow.kind}!`
+			`{if rescuer then rescuer.DisplayName else "The crew"} tore {victim.DisplayName} free of {EmberWatcher.withArticle(
+				hollow.kind
+			)}!`
 		)
 	elseif phase == "Failed" then
 		endRescue(hold, session)
@@ -1383,20 +1388,38 @@ local function surgePatrolPoint(hollow: Hollow, clock: number): Vector3?
 	return StationService.ToWorld(x, 3 + StationService.Ground(x, z), z)
 end
 
+-- A patrol leg is walked to its end: the leg's path is followed on every think. It was set once per
+-- leg, while the path was still being worked out, so the Hollow walked straight at the point (into a
+-- wall) or only to the path's first bend and stood there till the next leg: the Stalker "being idle"
+-- (owner's runs, 12-08 and 12-09).
 local function prowl(hollow: Hollow, clock: number)
 	if clock >= hollow.wanderUntil then
 		local surge = clock < alertUntil
 		local point = if surge then surgePatrolPoint(hollow, clock) else wanderPoint()
 		local hold = rng:NextNumber(3, 6)
 		if point then
-			moveToward(hollow, spaced(hollow, point), false)
-			if surge then
-				-- walk the whole leg before turning, so the patrol actually widens
-				local speed = math.max(1, hollow.humanoid.WalkSpeed)
-				hold = math.clamp((point - hollow.root.Position).Magnitude / speed, 3, 14)
-			end
+			hollow.prowlGoal = spaced(hollow, point)
+			hollow.path = nil -- a fresh path to the new leg, not the old chase's
+			hollow.pathAt = 0
+			-- walk the whole leg before turning (a surge's patrol widens; a wander doesn't stop short)
+			local speed = math.max(1, hollow.humanoid.WalkSpeed)
+			hold = math.clamp((point - hollow.root.Position).Magnitude / speed, 3, if surge then 14 else 12)
+		else
+			hollow.prowlGoal = nil
+			hold = 1 -- no point found: try again soon rather than stand
 		end
 		hollow.wanderUntil = clock + hold
+	end
+	local goal = hollow.prowlGoal
+	if goal then
+		local position = hollow.root.Position
+		if Vector3.new(goal.X - position.X, 0, goal.Z - position.Z).Magnitude < 3 then
+			hollow.prowlGoal = nil
+			-- arrived: a short look round, then the next leg
+			hollow.wanderUntil = math.min(hollow.wanderUntil, clock + rng:NextNumber(0.8, 2))
+		else
+			moveToward(hollow, goal, false)
+		end
 	end
 end
 
@@ -1607,7 +1630,7 @@ local function strikeAttempt(hollow: Hollow, target: Player, targetRoot: BasePar
 	setState(hollow, "Windup")
 end
 
--- The Stoker's flank is over: the shovel comes down onto the ground again.
+-- The Ember Watcher's flank is over: the shovel comes down onto the ground again.
 local function endFlank(hollow: Hollow)
 	if hollow.flank then
 		hollow.flank = nil
@@ -1616,8 +1639,8 @@ local function endFlank(hollow: Hollow)
 end
 
 --[[
-	The Stoker, having seen prey in the open, sometimes swings wide and comes round to their side or back with
-	the shovel lifted (Logic/StokerFlank): true while he is doing that, false when he comes on as usual.
+	The Ember Watcher, having seen prey in the open, sometimes swings wide and comes round to their side or back with
+	the shovel lifted (Logic/BruteFlank): true while he is doing that, false when he comes on as usual.
 ]]
 local function flank(
 	hollow: Hollow,
@@ -1637,28 +1660,28 @@ local function flank(
 			return false
 		end
 		hollow.flankTried[prey] = clock
-		if not StokerFlank.tries(distance, rng:NextNumber()) then
+		if not BruteFlank.tries(distance, rng:NextNumber()) then
 			return false
 		end
-		run = StokerFlank.plan(clock, rng:NextNumber())
+		run = BruteFlank.plan(clock, rng:NextNumber())
 		hollow.flank = run
 		hollow.model:SetAttribute("ShovelUp", true)
 	end
-	local current = run :: StokerFlank.Flank
+	local current = run :: BruteFlank.Flank
 	local position = hollow.root.Position
 	local own = { x = position.X, z = position.Z }
 	local at = { x = preyRoot.Position.X, z = preyRoot.Position.Z }
 	local look = preyRoot.CFrame.LookVector
 	local facing = { x = look.X, z = look.Z }
-	if StokerFlank.ends(current, clock, own, at, facing, visible) then
+	if BruteFlank.ends(current, clock, own, at, facing, visible) then
 		endFlank(hollow)
 		return false
 	end
-	if StokerFlank.advance(current, own, StokerFlank.goal(current, own, at, facing)) == "Round" then
+	if BruteFlank.advance(current, own, BruteFlank.goal(current, own, at, facing)) == "Round" then
 		endFlank(hollow)
 		return false
 	end
-	local goal = StokerFlank.goal(current, own, at, facing)
+	local goal = BruteFlank.goal(current, own, at, facing)
 	hollow.humanoid.WalkSpeed = chase * Tuning.BruteRemake.Flank.Pace
 	moveToward(hollow, spaced(hollow, Vector3.new(goal.x, position.Y, goal.z)), false)
 	return true
@@ -2167,8 +2190,11 @@ local function think(hollow: Hollow)
 		prowl(hollow, clock)
 	end
 
-	-- stuck on a corner (or wedged against another Hollow): sidestep
-	if (position - hollow.lastPosition).Magnitude < 0.4 and hollow.state == "Hunt" then
+	-- stuck on a corner (or wedged against another Hollow): sidestep, hunting or walking a patrol leg
+	if
+		(position - hollow.lastPosition).Magnitude < 0.4
+		and (hollow.state == "Hunt" or (hollow.state == "Prowl" and hollow.prowlGoal ~= nil))
+	then
 		if clock - hollow.stuckSince > 1.2 then
 			local side = hollow.root.CFrame.RightVector * (if rng:NextNumber() > 0.5 then 8 else -8)
 			hollow.humanoid:MoveTo(position + side)
@@ -2301,6 +2327,7 @@ local function add(at: CFrame, kind: string, state: string, emerge: string?): Ho
 		stunnedUntil = 0,
 		reelUntil = 0,
 		wanderUntil = 0,
+		prowlGoal = nil,
 		home = at.Position,
 		lastPosition = at.Position,
 		stuckSince = os.clock(),
@@ -2665,7 +2692,7 @@ function HollowService.Start()
 	StationService.Cleared:Connect(HollowService.Clear)
 	-- One press for skill check `id`, made at server time `pressedAt` on the victim's screen:
 	-- judged at that instant, trusted within the ping tolerance of its arrival (judgePress).
-	NetService.Handle("SkillCheck", function(player, id: number, pressedAt: number)
+	NetService.Handle("SkillCheck", function(player, id: number, pressedAt: number, frame: number?)
 		local hollow = holderOf(player)
 		if hollow == nil or params == nil then
 			return
@@ -2686,7 +2713,13 @@ function HollowService.Start()
 		end)
 		judgeCheck(
 			hollow,
-			SkillCheck.judgePress(hold.check :: SkillCheck.Check, pressedAt, now, SkillCheck.tolerance(ping))
+			SkillCheck.judgePress(
+				hold.check :: SkillCheck.Check,
+				pressedAt,
+				now,
+				SkillCheck.tolerance(ping),
+				frame
+			)
 		)
 	end)
 	-- A rescuer's press for one beat, made at server time `pressedAt` on their screen (Logic/Rescue).
@@ -2772,7 +2805,7 @@ function HollowService.Configure(hazards: Types.HazardParams)
 			hazards.tutorial,
 			hazards.difficulty
 		)
-	stokerStop = bruteDue
+	bruteStop = bruteDue
 end
 
 -- Retain planned sleepers and fill larger buildings with distinct, clear interior spots.
@@ -2997,10 +3030,10 @@ function HollowService.LetGo()
 end
 
 -- Studio: a Hollow of `kind` appears in front of `player` and seizes them at once.
--- Whether the Stoker comes to this stop (his late return was rolled for it): LootService drops more
+-- Whether the Ember Watcher comes to this stop (his late return was rolled for it): LootService drops more
 -- Flashbulbs then.
-function HollowService.StokerDue(): boolean
-	return stokerStop
+function HollowService.BruteDue(): boolean
+	return bruteStop
 end
 
 function HollowService.DevGrab(player: Player, kind: string?): boolean

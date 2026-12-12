@@ -21,7 +21,11 @@ for _, p in built.model:GetDescendants() do
 		local c = { cf:GetComponents() }
 		local attrs = {}
 		for k, v in p:GetAttributes() do
-			attrs[k] = if typeof(v) == "string" or typeof(v) == "number" or typeof(v) == "boolean" then v else tostring(v)
+			attrs[k] = if typeof(v) == "string"
+					or typeof(v) == "number"
+					or typeof(v) == "boolean"
+				then v
+				else tostring(v)
 		end
 		local shape = "Block"
 		if p.ClassName == "Part" then
@@ -39,7 +43,11 @@ for _, p in built.model:GetDescendants() do
 			shape = shape,
 			size = { p.Size.X, p.Size.Y, p.Size.Z },
 			cf = c,
-			color = { math.floor(p.Color.R * 255 + 0.5), math.floor(p.Color.G * 255 + 0.5), math.floor(p.Color.B * 255 + 0.5) },
+			color = {
+				math.floor(p.Color.R * 255 + 0.5),
+				math.floor(p.Color.G * 255 + 0.5),
+				math.floor(p.Color.B * 255 + 0.5),
+			},
 			material = p.Material.Name,
 			transparency = p.Transparency,
 			collide = p.CanCollide,

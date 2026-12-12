@@ -113,10 +113,9 @@ function ToolBelt.mount(gui: ScreenGui)
 			if slot == nil then
 				return
 			end
-			if Hud.handSlot and Hud.handSlot() == slot then
-				Net.Fire("UseItem", slot)
-			elseif Hud.hold then
-				Hud.hold(slot)
+			-- the tool in hand is put away; using it is a tap on the world (owner, 12-10: hold anything or nothing)
+			if Hud.hold then
+				Hud.hold(if Hud.handSlot and Hud.handSlot() == slot then nil else slot)
 			end
 		end)
 	end
@@ -178,10 +177,8 @@ function ToolBelt.mount(gui: ScreenGui)
 		end
 		local def = Items[inv.items[slot]]
 		if i == 1 and def and def.kind == "Tool" then
-			if Hud.handSlot and Hud.handSlot() == slot then
-				Net.Fire("UseItem", slot)
-			elseif Hud.hold then
-				Hud.hold(slot)
+			if Hud.hold then
+				Hud.hold(if Hud.handSlot and Hud.handSlot() == slot then nil else slot)
 			end
 			close()
 		elseif i == 2 and slot > 1 then
@@ -318,7 +315,7 @@ function ToolBelt.mount(gui: ScreenGui)
 			b.Size = UDim2.fromOffset(r.w / s, r.h / s)
 			b.Visible = selected ~= nil
 		end
-		actions[1].Text = if def and def.kind == "Tool" and hand == selected then "USE" else "HOLD"
+		actions[1].Text = if def and def.kind == "Tool" and hand == selected then "PUT AWAY" else "HOLD"
 		actions[1].Visible = def ~= nil and def.kind == "Tool"
 		actions[2].Visible = selected ~= nil and (selected :: number) > 1
 		-- the server only takes a drop off the train at an open stop (InventoryService.Drop); anywhere

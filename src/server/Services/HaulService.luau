@@ -166,12 +166,17 @@ local function deposit(player: Player)
 	end
 	Registry.InventoryService.DepositCargo(player, true) -- relics go in with the valuables
 	local inventory: { items: { string } } = Registry.InventoryService.Get(player)
+	local banked: { string } = {}
 	for _, id in table.clone(inventory.items) do
 		if Items[id] and Items[id].kind == "Valuable" and Registry.InventoryService.Consume(player, id) then
 			table.insert(valuables, id)
+			table.insert(banked, id)
 		end
 	end
-	Builder.stack(stores, valuables)
+	if #banked > 0 then
+		Builder.stack(stores, valuables)
+		Registry.CrewService.RecordValuables(player, banked)
+	end
 end
 local function deliver(player: Player)
 	local state, c = tracking, crate
@@ -424,9 +429,18 @@ local function step(dt: number)
 		end
 	end
 end
+-- Banks everything a player brings aboard (CrewService, on boarding): coal, parts, relics and valuables,
+-- the way coal and scrap always went in. The strongbox has no deposit tag now (owner, 12-09: "i see no
+-- reason for the valuables to need people to place them in a box").
+function Service.Bank(player: Player)
+	if settled then
+		Registry.InventoryService.DepositCargo(player)
+		return
+	end
+	deposit(player)
+end
 function Service.Init()
 	stores, box, marker = Builder.stores(Registry.TrainService.Model(), Registry.TrainService.Origin())
-	prompt(box, "Deposit valuables", deposit)
 	if H.Payroll then
 		prompt(marker, "Deliver sealed payroll", deliver)
 	else

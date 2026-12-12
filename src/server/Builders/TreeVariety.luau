@@ -21,6 +21,8 @@ local Shared = ReplicatedStorage.Shared
 local Kit = require(Shared.Visual.Kit)
 local StationPlans = require(Shared.Config.StationPlans)
 local TownDetail = require(script.Parent.TownDetail)
+local TreeCrowns = require(script.Parent.TreeCrowns)
+local Crowns = require(Shared.Visual.Crowns)
 
 local rgb = Color3.fromRGB
 local M = Enum.Material
@@ -468,24 +470,29 @@ function TreeVariety.build(parent: Instance, frame: CFrame, variant: number, rng
 					)
 				end
 			elseif name == "Poplar" then
+				-- the column, solid (it was a see-through block: owner's run, 12-09, "the trees with leaves
+				-- ... are transparent"), swapped for the poplar crown mesh once it loads
 				local tall = sh * 0.8
-				Kit.block(
-					parent,
-					Vector3.new(radius * 1.4 + 2, tall, radius * 1.4 + 2),
-					stemCf * CFrame.new(0, sh * 0.25 + tall / 2, 0),
-					sp.cloud :: Color3,
-					{ material = M.Fabric, collide = false, transparency = sp.cloudAlpha, shadow = false }
-				)
-			elseif name == "Beech" then
-				-- the beech alone keeps a mass: the dead copper leaves it holds all winter
-				local size = radius * 2 + (if form == 1 then 1 else 3)
-				local alpha = (sp.cloudAlpha or 0.4) + (if form == 3 then 0.15 else 0)
-				Kit.ball(parent, size, CFrame.new(mid + Vector3.new(0, 1, 0)), sp.cloud :: Color3, {
-					material = M.Fabric,
+				local wide = radius * 1.4 + 2
+				local column = stemCf * CFrame.new(0, sh * 0.25 + tall / 2, 0)
+				local mass = Kit.block(parent, Vector3.new(wide, tall, wide), column, sp.cloud :: Color3, {
+					material = M.LeafyGrass,
 					collide = false,
-					transparency = alpha,
 					shadow = false,
 				})
+				TreeCrowns.swap({ mass }, column, "crown_poplar")
+			elseif name == "Beech" then
+				-- the beech alone keeps a mass: the dead copper leaves it holds all winter, solid like the
+				-- other stations' crowns (it was 55-70% see-through: owner's run, 12-09); the old tree's is
+				-- thinner by being smaller, not by being clear
+				local size = (radius * 2 + (if form == 1 then 1 else 3)) * (if form == 3 then 0.8 else 1)
+				local at = CFrame.new(mid + Vector3.new(0, 1, 0))
+				local ball = Kit.ball(parent, size, at, sp.cloud :: Color3, {
+					material = M.LeafyGrass,
+					collide = false,
+					shadow = false,
+				})
+				TreeCrowns.swap({ ball }, at, Crowns.oak(at))
 			end
 		end
 	end

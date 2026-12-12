@@ -12,7 +12,7 @@
 	lying  the victim is on the ground (the room check uses a body lying down)
 	name   what the struggle prompt calls it
 	pin    a slam and pin: the Hollow uses only its pins, which tick at Tuning.Grab.Pin
-	opens  the kind's only opening grab while it exists (the Stoker's Lift)
+	opens  the kind's only opening grab while it exists (the Brute's Lift)
 	onMiss the grab it turns into on the victim's first missed skill check (the Lift pins: Slam)
 	crush  when the clock runs out and no rescue saves them, the shovel comes down (implied: camera,
 	       sound and body, nothing torn; HollowService.finishHold)
@@ -115,34 +115,20 @@ local Grabs: { [string]: { Def } } = {
 			lying = false,
 		},
 	},
-	-- the stoker: he closes his fist on you, pins you under the shovel, or crushes you
-	-- against the embers in his chest
+	-- the Ember Watcher: his left claw lifts you first; a missed press pins you under it; the clock running
+	-- out brings his right claw down; through a door or window he reaches in
 	Brute = {
 		{
-			id = "Fist",
-			area = "LeftArm",
-			name = "CAUGHT IN ITS FIST",
-			hold = { pos = BRUTE.Fist, up = STANDING, face = TOWARD },
+			id = "Lift",
+			area = "Torso",
+			name = "", -- grab titles are not shown on screen
+			hold = { pos = BRUTE.Lift, up = STANDING, face = TOWARD },
 			bite = 1.2,
 			lying = false,
+			opens = true,
+			onMiss = "Slam",
 		},
-		{
-			id = "Shovel",
-			area = "Torso",
-			name = "UNDER THE SHOVEL",
-			hold = { pos = BRUTE.Shovel, up = AWAY, face = UP },
-			bite = 1.0,
-			lying = true,
-		},
-		{
-			id = "Bearhug",
-			area = "Torso",
-			name = "HELD TO THE EMBERS",
-			hold = { pos = BRUTE.Bearhug, up = STANDING, face = TOWARD },
-			bite = 1.3,
-			lying = false,
-		},
-		-- what it does now: slams you face down and pins you under the shovel blade
+		-- the Lift turned into a pin: face down under his claw
 		{
 			id = "Slam",
 			area = "RightLeg",
@@ -151,9 +137,10 @@ local Grabs: { [string]: { Def } } = {
 			bite = Tuning.Grab.Pin.Tick,
 			lying = true,
 			pin = true,
+			crush = true,
 		},
-		-- through a door or window: it bends at the hips and back, braces on the frame, reaches in with its
-		-- fist and hauls you out by the collar
+		-- through a door or window: he bends at the hips and back, braces on the frame, reaches in and hauls
+		-- you out
 		{
 			id = "Reach",
 			area = "Head",
@@ -165,34 +152,6 @@ local Grabs: { [string]: { Def } } = {
 		},
 	},
 }
-
--- the Stoker (the 12-stud remake, Tuning.BruteRemake): his burnt left hand lifts you first; a missed press
--- pins you under it; the clock running out brings the shovel down
-if BruteBody.current.lift then
-	-- his grabs are only his own: the lift, the pin and the reach-in. The block giant's fist, shovel pin and
-	-- bear hug never open for him (Logic/Grab.order), so they are dropped rather than kept as unused poses
-	local own = {}
-	for _, def in Grabs.Brute do
-		if def.id == "Slam" then
-			def.crush = true
-		end
-		if def.id ~= "Fist" and def.id ~= "Shovel" and def.id ~= "Bearhug" then
-			table.insert(own, def)
-		end
-	end
-	Grabs.Brute = own
-	local lift: Def = {
-		id = "Lift",
-		area = "Torso",
-		name = "", -- grab titles are not shown on screen
-		hold = { pos = BRUTE.Lift, up = STANDING, face = TOWARD },
-		bite = 1.2,
-		lying = false,
-		opens = true,
-		onMiss = "Slam",
-	}
-	table.insert(Grabs.Brute, 1, lift)
-end
 
 local ById: { [string]: Def } = {}
 for _, list in Grabs do

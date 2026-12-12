@@ -23,39 +23,56 @@
 	that lands is a grab (Config/Grabs): the Hollow holds its victim in one of three ways
 	and squeezes, bites or yanks on the grab's rhythm. Heads twitch at random, held for a
 	beat and released. Poses are smoothed so a state change never pops, and the effects
-	(dust, trails, sounds, shockwaves, the Brute's embers) hang off state changes.
+	(dust, trails, sounds) hang off state changes.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local HollowMotion = require(Shared.Logic.HollowMotion)
 local Footsteps = require(Shared.Logic.Footsteps)
-local StokerSound = require(Shared.Logic.StokerSound)
+local BruteSound = require(Shared.Logic.BruteSound)
 local Audio = require(Shared.Config.Audio)
 local AudioPriority = require(Shared.Config.AudioPriority)
 local Foley = require(Shared.Config.Foley)
 local Grabs = require(Shared.Config.Grabs)
+local Grab = require(Shared.Logic.Grab)
+local Difficulty = require(Shared.Config.Difficulty)
+local BruteBody = require(Shared.Config.BruteBody)
+local EmberWatcher = require(Shared.Config.EmberWatcher)
+local EmberRig = require(Shared.Config.EmberRig)
+local EmberPoses = require(Shared.Logic.EmberPoses)
+local EmberDrive = require(Shared.Logic.EmberDrive)
 local Tuning = require(Shared.Config.Tuning)
-local STOKER = Tuning.BruteRemake.Enabled -- the 12-stud remake's behaviour (Config/BruteBody Giant)
 local Safe = require(Shared.Util.Safe)
 local GrimeLevel = require(Shared.Logic.GrimeLevel)
 
 local Registry = require(script.Parent.Parent.Registry)
 local HollowPoses = require(script.Parent.Parent.Animation.HollowPoses)
 local HollowCosmetics = require(script.Parent.Parent.Visual.HollowCosmetics)
-local StokerSockets = require(script.Parent.Parent.Visual.StokerSockets)
-local StokerSocketMode = require(Shared.Logic.StokerSockets)
-local StokerMotion = require(Shared.Logic.StokerMotion)
-local StationFog = require(script.Parent.Parent.Scenery.StationFog)
-local StationSnow = require(script.Parent.Parent.Scenery.StationSnow)
 local cosmetics: { [Model]: HollowCosmetics.Handle } = {}
 
 type Pose = HollowPoses.Pose
+
+-- the Ember Watcher's rig on this client (Config/EmberWatcher): his bones, how they move, his flame
+type Ember = {
+	rigRoot: BasePart,
+	bones: { [string]: Bone },
+	drive: EmberDrive.Drive,
+	wick: Attachment?,
+	light: PointLight?,
+	flame: BasePart?,
+	faceWeld: Weld?,
+	wait: number, -- seconds since his bones last moved (far away they move FarRate times a second)
+	grabAt: number?, -- the hold he has (a pin restarts its clock)
+	escape: number, -- the victim's GrabEscape last frame
+	joltAt: number?, -- when a tear last landed (the clock)
+	strikeAt: number?, -- the swing at crewmates he last aimed
+	strikeDir: Vector3?,
+}
 
 type Rig = {
 	model: Model,
@@ -78,21 +95,9 @@ type Rig = {
 	slammed: boolean,
 	lungeAt: number,
 	bites: number, -- bites of the current hold already sounded
-	embers: PointLight?,
-	flareAt: number?, -- os.clock() of the last bite: the embers flare and settle
 	quietStep: boolean, -- a stalking Hollow sounds every other footfall
 	breath: Sound?, -- its stalk breath
-	stepCount: number, -- the Stoker's footfalls so far (his takes in turn)
-	dragCount: number, -- his shovel drags so far
-	breathAt: number?, -- the time his bellows breathing was last checked
-	crackle: Sound?, -- the ember crackle on his body
-	sockets: StokerSockets.Handle?, -- what breathes out of his hollow eye sockets (Visual/StokerSockets)
-	socketAt: number, -- when the sockets last looked round for snow and fog
-	stillFor: number, -- the Stoker: seconds he has stood still (Logic/StokerMotion)
-	unfold: number, -- 0 stooped .. 1 drawn up to his full height, standing still
-	lastTarget: number?, -- the prey he last had (the Target attribute)
-	lostAt: number?, -- when he lost them: his head keeps turning past a neck's limit
-	lostSide: number,
+	stepCount: number, -- the Brute's footfalls so far (his takes in turn)
 	heardEpoch: number, -- HealthController.StopEpoch when its breath was last counted
 	frozenAt: number?, -- clock when a look froze it, nil while it moves
 	intent: boolean, -- its replicated Intent last frame (the hush starts on the rising edge)
@@ -104,6 +109,8 @@ type Rig = {
 	blendAt: number,
 	blendFor: number,
 	snap: boolean, -- the next frame jumps straight to the target
+	ember: Ember?, -- the Ember Watcher's rig, once it has arrived
+	emberTry: number, -- clock when his rig was last looked for
 }
 
 local HollowAnimator = {}
@@ -176,31 +183,6 @@ local function burst(position: Vector3, color: Color3, count: number, speed: num
 	task.delay(2.5, function()
 		part:Destroy()
 	end)
-end
-
-local function shockwave(position: Vector3)
-	local ring = Instance.new("Part")
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Anchored = true
-	ring.CanCollide = false
-	ring.CanQuery = false
-	ring.CanTouch = false
-	ring.CastShadow = false
-	ring.Material = Enum.Material.SmoothPlastic
-	ring.Color = Color3.fromRGB(70, 60, 52)
-	ring.Transparency = 0.35
-	ring.Size = Vector3.new(0.3, 2, 2)
-	ring.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.pi / 2)
-	ring.Parent = fxFolder
-	TweenService:Create(
-		ring,
-		TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.new(0.3, 26, 26), Transparency = 1 }
-	):Play()
-	task.delay(0.5, function()
-		ring:Destroy()
-	end)
-	burst(position, Color3.fromRGB(64, 58, 52), 26, 14, 3.5, 2)
 end
 
 local function setTrails(rig: Rig, on: boolean)
@@ -340,7 +322,7 @@ local function onState(rig: Rig, state: string)
 	end
 end
 
--- A bite, squeeze or yank of a hold: the sound of it, and the Brute's embers flaring.
+-- A bite, squeeze or yank of a hold: the sound of it.
 local function onBite(rig: Rig, def: Grabs.Def)
 	local position = rig.root.Position
 	if rig.kind == "Brute" then
@@ -350,16 +332,9 @@ local function onBite(rig: Rig, def: Grabs.Def)
 	else
 		audio("HollowSwipe", position, 0.8, 0.75)
 	end
-	if rig.embers and STOKER then
-		rig.flareAt = os.clock() -- the breath loop flares it (below)
-	elseif rig.embers then
-		local embers = rig.embers :: PointLight
-		embers.Brightness = 3.2
-		TweenService:Create(embers, TweenInfo.new(0.5), { Brightness = 1.1 }):Play()
-	end
 end
 
--- The ground under the Stoker's feet, as the crew's steps read it (Logic/Footsteps): gravel when
+-- The ground under the Brute's feet, as the crew's steps read it (Logic/Footsteps): gravel when
 -- nothing is found.
 local groundRay = RaycastParams.new()
 groundRay.FilterType = Enum.RaycastFilterType.Exclude
@@ -385,59 +360,21 @@ local function surfaceUnder(rig: Rig): Footsteps.Surface
 	})
 end
 
--- The embers crackling in the Stoker's burns: a loop on his body, heard only close (Config/Audio
--- StokerEmbers, Tuning.BruteRemake.Sound EmberNear..EmberReach), in the Steps group so it never
--- ducks the mix.
-local function emberCrackle(rig: Rig)
-	if rig.crackle then
-		return
-	end
-	local cue = Audio.StokerEmbers
-	local S = Tuning.BruteRemake.Sound
-	local made = Instance.new("Sound")
-	made.Name = "EmberCrackle"
-	made.SoundId = `rbxassetid://{cue.id}`
-	made.Looped = true
-	made.Volume = cue.volume
-	made.PlaybackSpeed = 0.9 + (rig.seed % 20) / 100
-	made.RollOffMode = Enum.RollOffMode.Linear
-	made.RollOffMinDistance = S.EmberNear
-	made.RollOffMaxDistance = S.EmberReach
-	made.SoundGroup = if Registry.AudioController then Registry.AudioController.Group("Steps") else nil
-	made.Parent = rig.root
-	made.TimePosition = (rig.seed % 30)
-	made:Play()
-	rig.crackle = made
-end
-
 local STALK_NOISE = 0.25 -- share of a stalking Hollow's footfalls that also creak or skip a pebble
 -- A foot comes down (Logic/HollowMotion.plants): the Brute shakes the ground, the Stalker's step is
 -- soft, the Crawler's a skitter.
 local function plantStep(rig: Rig, speed: number, foot: string)
 	local position = rig.root.Position
-	if rig.kind == "Brute" and STOKER then
-		-- the Stoker's own steps (Logic/StokerSound): a heel and its thud over the ground's crunch, the
-		-- burnt left leg heavier; on the shovel-arm step the blade drags, now and then shedding rust
+	if rig.kind == "Brute" then
+		-- the Brute's own steps (Logic/BruteSound): a heel and its thud over the ground's crunch, the
+		-- left leg heavier
 		rig.stepCount += 1
 		local at = ground(rig)
-		local step = StokerSound.step(foot, surfaceUnder(rig), rig.stepCount, math.random())
+		local step = BruteSound.step(foot, surfaceUnder(rig), rig.stepCount, math.random())
 		audio(step.heel, at, step.gain, step.pitch)
-		audio("StokerThud", at, step.thud, step.pitch)
+		audio("BruteThud", at, step.thud, step.pitch)
 		audio(step.ground, at, 1, step.pitch)
 		shakeNear(position, 16, 0.25 * step.gain)
-		-- coming round on someone (Logic/StokerFlank) he carries the shovel off the ground: only his steps
-		if StokerSound.drags(foot) and not rig.model:GetAttribute("ShovelUp") then
-			rig.dragCount += 1
-			local blade = at + rig.root.CFrame.RightVector * 3
-			local drag, gain, rust = StokerSound.drag(rig.dragCount, rig.state, math.random())
-			audio(drag, blade, gain, 1 + (math.random() * 2 - 1) * Tuning.BruteRemake.Sound.Jitter)
-			if rust then
-				audio(rust, blade, 1, 0.9 + math.random() * 0.2)
-			end
-		end
-	elseif rig.kind == "Brute" then
-		audio("HollowStep", position, 1, 0.9 + rig.stepSide * 0.08)
-		shakeNear(position, 16, 0.25)
 	elseif rig.kind == "Crawler" then
 		audio(if speed > 10 then "HollowScrabble" else "HollowStep", position, 0.3, 1.9)
 	else
@@ -463,6 +400,236 @@ local LOOKS = { Stalk = true, Hunt = true, Windup = true }
 local SECONDARY = { Prowl = true, Stalk = true, Hunt = true, Windup = true, Recover = true, Repelled = true }
 
 -- Frame ------------------------------------------------------------------------------------------
+
+-- The Ember Watcher ---------------------------------------------------------------------------------------
+
+local emberRig: EmberPoses.Rig? = nil -- the same skeleton for every Ember Watcher (Config/EmberRig)
+local function emberSkeleton(): EmberPoses.Rig
+	if emberRig == nil then
+		local body = BruteBody.current
+		emberRig = EmberPoses.rig(EmberRig.bones, body.hip + body.root[2] / 2)
+	end
+	return emberRig :: EmberPoses.Rig
+end
+
+-- His rig, once every bone has arrived on this client; nil until then.
+local function emberAttach(rig: Rig): Ember?
+	local model = rig.model
+	local rigRoot = model:FindFirstChild("EmberRoot")
+	if not (rigRoot and rigRoot:IsA("BasePart")) then
+		return nil
+	end
+	local bones: { [string]: Bone } = {}
+	for _, d in rigRoot:GetDescendants() do
+		if d:IsA("Bone") then
+			bones[d.Name] = d
+		end
+	end
+	for _, bone in EmberRig.bones do
+		if not bones[bone.name] then
+			return nil
+		end
+	end
+	local wick = rigRoot:FindFirstChild("Wick") :: Attachment?
+	local face = model:FindFirstChild("Head")
+	return {
+		rigRoot = rigRoot,
+		bones = bones,
+		drive = EmberDrive.new(emberSkeleton(), rig.seed),
+		wick = wick,
+		light = if wick then wick:FindFirstChildOfClass("PointLight") else nil,
+		flame = model:FindFirstChild("EW_Flame") :: BasePart?,
+		faceWeld = if face then face:FindFirstChild("FaceWeld") :: Weld? else nil,
+		wait = 0,
+		grabAt = nil,
+		escape = 0,
+		joltAt = nil,
+		strikeAt = nil,
+		strikeDir = nil,
+	}
+end
+
+local WICK = CFrame.new(EmberWatcher.Flame.Wick[1], EmberWatcher.Flame.Wick[2], EmberWatcher.Flame.Wick[3])
+local FACE = CFrame.new(0, 1, 0)
+
+-- One frame of the Ember Watcher: his body from Logic/EmberDrive written into his bones, his footfalls, the
+-- sounds of his hold, and his flame kept at the wick of his animated head, flickering.
+local function animateEmber(
+	rig: Rig,
+	ember: Ember,
+	dt: number,
+	now: number,
+	clock: number,
+	state: string,
+	elapsed: number,
+	stunned: boolean,
+	coiled: boolean,
+	windup: number,
+	full: boolean,
+	distance: number
+)
+	local model = rig.model
+	local performance = Players.LocalPlayer:GetAttribute("GraphicsQuality") == "Performance"
+	ember.wait += dt
+	local rate = if distance > EmberWatcher.FarBeyond
+		then EmberWatcher.FarRate
+		elseif performance and distance > EmberWatcher.MidBeyond then EmberWatcher.MidRate
+		else nil
+	if rate and ember.wait < 1 / rate then
+		return
+	end
+	local step = ember.wait
+	ember.wait = 0
+
+	-- a hold: its id, how long it has gone on, its squeeze, and a sound on every bite
+	local grabId = if state == "Grab" then model:GetAttribute("GrabStyle") :: string? else nil
+	local grabAt = (model:GetAttribute("GrabAt") :: number?) or now
+	local grabTime = now - grabAt
+	local def = if grabId then Grabs.ById[grabId] else nil
+	local squeeze = 0
+	local hold: Vector3? = nil
+	-- the victim: where they really are (hauled in, slammed down), how far they have torn free, their pin
+	local held: Vector3? = nil
+	local escape = 0
+	local pinFade: number? = nil
+	if def then
+		local victimId = model:GetAttribute("GrabVictim")
+		local victim = if typeof(victimId) == "number" then Players:GetPlayerByUserId(victimId) else nil
+		local character = victim and victim.Character
+		local victimRoot = character and character:FindFirstChild("HumanoidRootPart")
+		if victimRoot and victimRoot:IsA("BasePart") then
+			held = rig.root.CFrame:PointToObjectSpace(victimRoot.Position)
+		end
+		if character then
+			escape = (character:GetAttribute("GrabEscape") :: number?) or 0
+			local from = character:GetAttribute("PinFadeFrom") :: number?
+			local to = character:GetAttribute("PinFadeTo") :: number?
+			if from and to and to > from then
+				pinFade = math.clamp((now - from) / (to - from), 0, 1)
+			end
+		end
+		if escape > ember.escape + 1e-3 and (ember.joltAt == nil or clock - ember.joltAt > 0.3) then
+			ember.joltAt = clock
+		end
+		-- a pin restarts the hold's clock: its bites count again from there
+		if ember.grabAt ~= grabAt then
+			ember.grabAt = grabAt
+			rig.bites = 0
+		end
+	else
+		ember.grabAt = nil
+		ember.joltAt = nil
+	end
+	ember.escape = escape
+	if def then
+		squeeze = Grab.squeeze(def, grabTime)
+		hold = Vector3.new(def.hold.pos[1], def.hold.pos[2], def.hold.pos[3])
+		if grabTime > Tuning.Grab.Settle then
+			local bites = math.floor((grabTime - Tuning.Grab.Settle) / def.bite)
+			if bites > rig.bites then
+				rig.bites = bites
+				onBite(rig, def)
+			end
+		end
+	end
+
+	local targetId = model:GetAttribute("Target")
+	local prey = if typeof(targetId) == "number" then Players:GetPlayerByUserId(targetId) else nil
+	local preyRoot = prey and prey.Character and prey.Character:FindFirstChild("HumanoidRootPart")
+	local target = if preyRoot and preyRoot:IsA("BasePart") then preyRoot.Position else nil
+	local coatBeyond = if performance
+		then EmberWatcher.CoatBeyond.Performance
+		else EmberWatcher.CoatBeyond.Quality
+	local crushAt = model:GetAttribute("Crush") :: number?
+	local strikeAt = model:GetAttribute("ShovelStrike") :: number?
+	-- his swing at crewmates coming: aimed at the nearest of them (other than the one he holds) when it begins
+	if strikeAt and strikeAt ~= ember.strikeAt then
+		ember.strikeAt = strikeAt
+		ember.strikeDir = nil
+		local victimId = model:GetAttribute("GrabVictim")
+		local best = math.huge
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local other = character and character:FindFirstChild("HumanoidRootPart")
+			if player.UserId ~= victimId and other and other:IsA("BasePart") then
+				local at = rig.root.CFrame:PointToObjectSpace(other.Position)
+				local flat = Vector3.new(at.X, 0, at.Z)
+				if flat.Magnitude > 0.5 and flat.Magnitude < best then
+					best = flat.Magnitude
+					ember.strikeDir = flat.Unit
+				end
+			end
+		end
+	end
+
+	local drive = ember.drive
+	local before = drive.phase
+	local pose = EmberDrive.step(drive, step, {
+		clock = clock,
+		now = now,
+		root = rig.root.CFrame,
+		velocity = rig.root.AssemblyLinearVelocity,
+		state = state,
+		elapsed = elapsed,
+		target = target,
+		emerge = model:GetAttribute("Emerge") :: string?,
+		windup = windup,
+		stunned = stunned,
+		coil = coiled,
+		grab = grabId,
+		hold = hold,
+		grabTime = grabTime,
+		squeeze = squeeze,
+		crush = if grabId and crushAt then now - crushAt else nil,
+		strike = if grabId and strikeAt then now - strikeAt else nil,
+		coat = full and distance <= coatBeyond,
+		recoverSeconds = H.RecoverSeconds,
+		stumbleFrom = Tuning.HollowMotion.StumbleFrom,
+		emergeSeconds = H.EmergeSeconds,
+		staggerSeconds = Difficulty.PostGrab.StaggerSeconds,
+		held = held,
+		escape = escape,
+		jolt = if ember.joltAt then clock - ember.joltAt else nil,
+		strikeDir = ember.strikeDir,
+		tell = model:GetAttribute("ReachTell") :: string?,
+		pinFade = pinFade,
+		slamSeconds = Tuning.Grab.Pin.SlamSeconds,
+		crushSeconds = Tuning.Grab.Crush.Seconds,
+	})
+	-- his feet on the ground: on each heel strike, his heavy steps (Logic/BruteSound)
+	if drive.speed > 1.5 and state ~= "Grab" and state ~= "Emerge" and state ~= "Dormant" then
+		for _, foot in HollowMotion.plants("Brute", before, drive.phase) do
+			plantStep(rig, drive.speed, foot)
+		end
+	end
+	for name, bone in ember.bones do
+		local value = pose[name]
+		if value then
+			bone.Transform = value
+		end
+	end
+
+	-- the flame: its light and the grab camera's face follow his animated head; a little flicker
+	local head = EmberPoses.frameOf(drive.rig, pose, "Head")
+	if ember.wick then
+		ember.wick.CFrame = head * WICK
+	end
+	if ember.faceWeld then
+		ember.faceWeld.C0 = head * FACE
+	end
+	local F = EmberWatcher.Flame
+	local flicker = math.sin(clock * 7.3 + rig.seed) * 0.5
+		+ math.sin(clock * 13.7 + rig.seed * 2) * 0.3
+		+ math.sin(clock * 23.1 + rig.seed * 3) * 0.2
+	if ember.light then
+		ember.light.Brightness = F.Brightness * (1 + F.Flicker * flicker)
+		ember.light.Range = F.Range * (1 + F.Flicker * 0.35 * flicker)
+	end
+	if ember.flame then
+		local k = 0.85 + 0.15 * flicker
+		ember.flame.Color = Color3.fromRGB(F.Neon[1], F.Neon[2] * k, F.Neon[3] * k * k)
+	end
+end
 
 local function animate(
 	rig: Rig,
@@ -540,6 +707,20 @@ local function animate(
 		HollowCosmetics.update(dressing, position, grime, state, animationSpeed)
 		neckOffset, jawOffset = HollowCosmetics.offsets(dressing, clock, state, animationSpeed, stunned)
 	end
+	-- the Ember Watcher has his own body (Logic/EmberDrive); until his rig arrives he stands as bound
+	if model:GetAttribute("Body") == "Ember" then
+		if rig.ember == nil and clock - rig.emberTry > 0.5 then
+			rig.emberTry = clock
+			rig.ember = emberAttach(rig)
+		end
+		local ember = rig.ember
+		if ember then
+			local eye = Workspace.CurrentCamera
+			local distance = (rig.root.Position - (if eye then eye.CFrame.Position else rig.root.Position)).Magnitude
+			animateEmber(rig, ember, dt, now, clock, state, elapsed, stunned, coiled, windup, full, distance)
+		end
+		return
+	end
 	local before = rig.phase
 	rig.phase += dt * HollowPoses.cadence(rig.kind, animationSpeed)
 	-- steps sound on the plants (no timer): every other plant while stalking, none while frozen
@@ -577,59 +758,6 @@ local function animate(
 		end
 	end
 
-	-- the Stoker's embers breathe like a bellows, brighten while he holds someone and flare on every bite
-	if STOKER and rig.embers then
-		local rate = StokerSound.breathRate(state)
-		local breath = 0.5 + 0.5 * math.sin(now * rate + rig.seed)
-		-- a bellows stroke at each turn of that breathing (out on the brightest), and the embers crackling
-		-- on his body; quiet while he holds someone (the hold has its own sounds)
-		-- standing still and drawn up, he goes quiet: no bellows, the crackle fades out, the embers dim
-		local hush = rig.unfold
-		if rig.crackle then
-			rig.crackle.Volume = Audio.StokerEmbers.volume * (1 - hush)
-		end
-		if rig.breathAt and state ~= "Grab" and hush < 0.5 then
-			for _, stroke in StokerSound.breaths(rig.breathAt, now, rate, rig.seed) do
-				audio(
-					if stroke == "Out" then "StokerBellowsOut" else "StokerBellowsIn",
-					rig.root.Position,
-					1,
-					0.95 + math.random() * 0.1
-				)
-			end
-		end
-		rig.breathAt = now
-		emberCrackle(rig)
-		-- his hollow sockets breathe out what is round him: frost in the snow, fog by the fog bank, else embers
-		local sockets = rig.sockets
-		if sockets and clock - rig.socketAt > 0.5 then
-			rig.socketAt = clock
-			local gap, archetype = StationFog.gap(rig.root.Position)
-			local atmosphere = Registry.AtmosphereController
-			local mode = StokerSocketMode.mode(
-				if atmosphere then atmosphere.Weather("Snow") else 0,
-				archetype ~= nil and StationSnow.snowy(archetype),
-				gap
-			)
-			StokerSockets.set(sockets, mode)
-		end
-		local flare = if rig.flareAt then math.max(0, 1 - (clock - rig.flareAt) / 0.6) else 0
-		local held = if state == "Grab" then 0.7 else 0
-		-- his embers flare brighter as the lanterns coming at him weaken (Tuning.BruteRemake.Heat)
-		if state == "Grab" then
-			local mine = Players.LocalPlayer.Character
-			local mineRoot = mine and mine:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if mineRoot then
-				local heat = Tuning.BruteRemake.Heat
-				local d = (mineRoot.Position - rig.root.Position).Magnitude
-				held += 1.4 * math.clamp((heat.Pull - d) / (heat.Pull - heat.Snuff), 0, 1)
-			end
-		end
-		local glow = (0.8 + 0.7 * breath) * (1 - (1 - Tuning.BruteRemake.Uncanny.EmberHush) * hush)
-		local light = rig.embers :: PointLight
-		light.Brightness = glow + held + 2.2 * flare
-	end
-
 	-- random head twitches: snap, hold, release
 	if not dressing and clock >= rig.twitchNext then
 		local twitchAngle = Tuning.HollowMotion.TwitchAngle
@@ -655,12 +783,6 @@ local function animate(
 		windup = windup,
 		grab = grabId,
 		grabTime = grabTime,
-		strike = if grabId and model:GetAttribute("ShovelStrike")
-			then now - (model:GetAttribute("ShovelStrike") :: number)
-			else nil,
-		crush = if grabId and model:GetAttribute("Crush")
-			then now - (model:GetAttribute("Crush") :: number)
-			else nil,
 		grime = grime,
 		coil = coiled,
 		frozen = frozen,
@@ -668,42 +790,9 @@ local function animate(
 			then HollowMotion.frozenTilt(rig.kind, clock - rig.frozenAt, rig.seed)
 			else nil,
 	})
-	if
-		state == "Recover"
-		and rig.kind == "Brute"
-		and elapsed < 0.3
-		and not rig.slammed
-		and elapsed > 0.12
-	then
-		rig.slammed = true
-		local at = rig.root.Position + rig.root.CFrame.LookVector * 4
-		shockwave(at - Vector3.new(0, rig.root.Size.Y / 2 + 3.6, 0))
-		audio("HollowSlam", at)
-		shakeNear(at, 30, 1)
-	end
 	if twitching then
 		target.Neck = (target.Neck or I) * rig.twitch
 	end
-	-- the Stoker coming round on someone (Logic/StokerFlank): the shovel arm bent to carry the blade off the
-	-- ground, and he walks a little lower and more carefully; the rig eases into it like any pose
-	if rig.kind == "Brute" and STOKER and model:GetAttribute("ShovelUp") and not grabId then
-		target.RElbow = (target.RElbow or I) * CFrame.Angles(0.55, 0, 0)
-		target.RShoulder = (target.RShoulder or I) * CFrame.Angles(-0.12, 0, 0)
-		target.Neck = (target.Neck or I) * CFrame.Angles(0.12, 0, 0)
-	end
-	-- the dead left arm: held stiff and bent, no walk swing, until a grab or its windup needs it
-	if
-		rig.kind == "Brute"
-		and STOKER
-		and Tuning.BruteRemake.Uncanny.DeadClaw
-		and not grabId
-		and state ~= "Windup"
-	then
-		target.LShoulder = I
-		target.LElbow = CFrame.Angles(Tuning.BruteRemake.Uncanny.DeadElbow, 0, 0)
-		target.LWrist = I
-	end
-
 	-- attention and weight: the head follows its prey (or scans), the torso leans into its speed
 	if full and SECONDARY[state] and not stunned then
 		local goal = 0
@@ -730,49 +819,6 @@ local function animate(
 		rig.lean = 0
 	end
 	rig.lastVelocity = velocity
-
-	-- the Stoker's uncanny weight (Tuning.BruteRemake.Uncanny): stooped as he walks, unfolding to his full height
-	-- when he stands; his head level and steady over the stomping body, drifting slowly on its own; losing his
-	-- prey, the head turns on past a neck's limit and the shoulders come round after it
-	if STOKER and rig.kind == "Brute" and (state == "Hunt" or state == "Prowl") and not grabId then
-		local U = Tuning.BruteRemake.Uncanny
-		rig.stillFor = StokerMotion.still(rig.stillFor, Vector3.new(velocity.X, 0, velocity.Z).Magnitude, dt)
-		rig.unfold = StokerMotion.unfold(rig.unfold, rig.stillFor, dt)
-		local targetId = model:GetAttribute("Target")
-		if rig.lastTarget ~= nil and targetId == nil then
-			rig.lostAt = clock
-			rig.lostSide = if rig.aim < 0 then -1 else 1
-		elseif targetId ~= nil then
-			rig.lostAt = nil
-		end
-		rig.lastTarget = targetId :: number?
-		local over = if rig.lostAt then StokerMotion.overturn(clock - rig.lostAt, rig.lostSide) else nil
-		if over == nil then
-			rig.lostAt = nil
-		end
-		local fold = 1 - rig.unfold
-		local waist = (target.Waist or I) * A(-U.Stoop * fold, 0, 0)
-		if over then
-			waist = A(0, over * U.ShoulderShare, 0) * waist
-		end
-		target.Waist = waist
-		target.LKnee = (target.LKnee or I) * A(-U.Knee * fold, 0, 0)
-		target.RKnee = (target.RKnee or I) * A(-U.Knee * fold, 0, 0)
-		local chain = (target.RootJoint or I) * waist
-		local drift = A(
-			math.sin(clock * 0.37 + rig.seed) * 0.03,
-			math.sin(clock * 0.23 + rig.seed * 2) * 0.05,
-			math.sin(clock * 0.31 + rig.seed * 3) * 0.04
-		)
-		target.Neck = CFrame.new(0, -chain.Position.Y * U.Steady, 0)
-			* chain.Rotation:Inverse()
-			* A(0, rig.aim + (over or 0), 0)
-			* A(-U.Gaze, 0, 0)
-			* drift
-	elseif rig.kind == "Brute" then
-		rig.stillFor = 0
-		rig.unfold = StokerMotion.unfold(rig.unfold, 0, dt)
-	end
 
 	-- a blended change eases out over its BlendSeconds; a snap jumps; otherwise smooth toward the
 	-- target, fast through strikes and grabs
@@ -822,7 +868,6 @@ local function register(model: Instance)
 			motors[descendant.Name] = descendant
 		end
 	end
-	local chest = model:FindFirstChild("Chest")
 	local seed = (model:GetAttribute("Seed") :: number?) or math.random(1, 1e6)
 	local rig: Rig = {
 		model = model,
@@ -846,20 +891,9 @@ local function register(model: Instance)
 		slammed = false,
 		lungeAt = (model:GetAttribute("LungeAt") :: number?) or 0,
 		bites = 0,
-		embers = if chest then chest:FindFirstChild("EmberGlow") :: PointLight? else nil,
 		quietStep = false,
 		breath = nil,
 		stepCount = 0,
-		dragCount = 0,
-		breathAt = nil,
-		crackle = nil,
-		sockets = nil,
-		socketAt = 0,
-		stillFor = 0,
-		unfold = 0,
-		lastTarget = nil,
-		lostAt = nil,
-		lostSide = 1,
 		frozenAt = nil,
 		intent = false,
 		aim = 0,
@@ -870,14 +904,10 @@ local function register(model: Instance)
 		blendAt = 0,
 		blendFor = 0,
 		snap = true,
+		ember = nil,
+		emberTry = 0,
 	}
 	makeTrails(rig)
-	if STOKER and rig.kind == "Brute" then
-		local head = model:FindFirstChild("Head") :: BasePart?
-		if head then
-			rig.sockets = StokerSockets.attach(head)
-		end
-	end
 	rigs[model] = rig
 	if rig.kind == "Stalker" or rig.kind == "Crawler" then
 		cosmetics[model] = HollowCosmetics.attach(model, root)

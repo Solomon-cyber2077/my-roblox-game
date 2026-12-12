@@ -273,7 +273,7 @@ function Struggle.mount(gui: ScreenGui, press: () -> ())
 	end
 end
 
--- The Stoker's pin stage: the check thins away (0 clear, 1 gone). Call after `set` each frame.
+-- The Ember Watcher's pin stage: the check thins away (0 clear, 1 gone). Call after `set` each frame.
 function Struggle.fade(alpha: number)
 	local a = math.clamp(alpha, 0, 1)
 	for _, f in fadeBase do

@@ -220,7 +220,8 @@ local Cues: { [string]: Cue } = {
 	TrainRun = { id = 9120247081, volume = 1.74, loop = true, mix = "Ambience" },
 	Wind = { id = 9113286969, volume = 7.95, loop = true, mix = "Outdoor" },
 	StationEerie = { id = 9125440141, volume = 10, loop = true, mix = "Outdoor" },
-	DepotHall = { id = 9114872503, volume = 3.29, loop = true, mix = "Ambience" },
+	-- the hall's bed: our own dark industrial room loop (owner passed 12-10), replaces the stock ambience
+	DepotHall = { id = 98791894764749, volume = 1.41, loop = true, mix = "Ambience" },
 	-- people waiting in the hall, under the hall's own bed and the piano (owner 11-07, life pass): a large,
 	-- reverberant crowd with footsteps and a far door (Pro Sound Effects, asset 9112823809)
 	HallMurmur = { id = 9112823809, volume = 0.55, loop = true, mix = "Ambience" },
@@ -299,9 +300,9 @@ local Cues: { [string]: Cue } = {
 	},
 	LimbSnap = { id = 9113542363, volume = 1.45, spatial = true, rollOff = 110, mix = "Cues" }, -- Bone Cracks 10
 	LimbThud = { id = 9113570506, volume = 1.82, maxSeconds = 0.5, pitch = 0.55, mix = "Feedback" },
-	-- the Stoker's shovel coming down (Config/Grabs crush): the Bone Cracks 10 take low and short over a
+	-- the Ember Watcher's shovel coming down (Config/Grabs crush): the Bone Cracks 10 take low and short over a
 	-- deep wood-and-ground blow; the same licensed takes as LimbSnap and HollowSlam, nothing new uploaded
-	StokerCrunch = {
+	BruteCrunch = {
 		id = 9113542363,
 		start = 0.09,
 		volume = 1.9,
@@ -310,9 +311,9 @@ local Cues: { [string]: Cue } = {
 		spatial = true,
 		rollOff = 120,
 		mix = "Cues",
-		with = "StokerCrunchBlow",
+		with = "BruteCrunchBlow",
 	},
-	StokerCrunchBlow = {
+	BruteCrunchBlow = {
 		id = 9120900308,
 		start = 0.45,
 		volume = 1.4,
@@ -320,10 +321,10 @@ local Cues: { [string]: Cue } = {
 		spatial = true,
 		rollOff = 160,
 		mix = "Cues",
-		with = "StokerCrunchBlade",
+		with = "BruteCrunchBlade",
 	},
 	-- the blade biting into the ground under it ("Rock Impacts Deep Crunchy Hits 9", Pro Sound Effects)
-	StokerCrunchBlade = {
+	BruteCrunchBlade = {
 		id = 9118633682,
 		volume = 1.2,
 		pitch = 0.7,
@@ -704,14 +705,14 @@ local Cues: { [string]: Cue } = {
 		maxSeconds = 0.8,
 		mix = "Steps",
 	},
-	-- The Stoker (code id Brute) while Tuning.BruteRemake is on: his own steps, shovel, breath and embers
-	-- (Logic/StokerSound picks them, HollowAnimator plays them). Every take is Pro Sound Effects from Roblox's
+	-- The Brute, the Ember Watcher: his steps, the hold's drag, his strike, the snuffed lanterns and the pin
+	-- (Logic/BruteSound picks his steps, HollowAnimator plays them). Every take is Pro Sound Effects from Roblox's
 	-- licensed library, cut and pitched here; nothing of our own is uploaded for him.
-	-- Start offsets measured in Studio (an AudioAnalyzer over each take, 2026-11-18): drag, bellows, wheeze,
+	-- Start offsets measured in Studio (an AudioAnalyzer over each take, 2026-11-18): drag,
 	-- snow, sear, pin, strike and crunch open on silence, so each starts just before its sound does.
-	-- A heel on every footfall: the stiff burnt left leg lands lower and harder than the right ("Foot Stomp
+	-- A heel on every footfall: the left leg lands lower and harder than the right ("Foot Stomp
 	-- 3" and "4", hard floor), with the deep thud under it ("Boomy Footsteps Giant", short and low)
-	StokerHeelL = {
+	BruteHeelL = {
 		id = 9114523345,
 		volume = 1.7,
 		pitch = 0.6,
@@ -721,7 +722,7 @@ local Cues: { [string]: Cue } = {
 		mix = "Cues",
 		voices = 2,
 	},
-	StokerHeelR = {
+	BruteHeelR = {
 		id = 9114523358,
 		volume = 1.35,
 		pitch = 0.7,
@@ -731,7 +732,7 @@ local Cues: { [string]: Cue } = {
 		mix = "Cues",
 		voices = 2,
 	},
-	StokerThud = {
+	BruteThud = {
 		id = 9125404769,
 		volume = 0.8,
 		pitch = 0.8,
@@ -744,7 +745,7 @@ local Cues: { [string]: Cue } = {
 	-- the ground under the heel (Logic/Footsteps surfaces): gravel crunch ("Rocks Dirt Impacts In Ground"
 	-- 46, 34), boards ("Body Fall Wood 1"), grit on stone (the same set, 35), deep snow under a heavy
 	-- two-legged walker ("Dragon Footsteps" 18, 5)
-	StokerGroundGravel1 = {
+	BruteGroundGravel1 = {
 		id = 9118688017,
 		volume = 1.2,
 		pitch = 0.8,
@@ -754,7 +755,7 @@ local Cues: { [string]: Cue } = {
 		mix = "Cues",
 		voices = 2,
 	},
-	StokerGroundGravel2 = {
+	BruteGroundGravel2 = {
 		id = 9118687051,
 		volume = 1.2,
 		pitch = 0.8,
@@ -764,7 +765,7 @@ local Cues: { [string]: Cue } = {
 		mix = "Cues",
 		voices = 2,
 	},
-	StokerGroundPlank = {
+	BruteGroundPlank = {
 		id = 9113481039,
 		volume = 0.9,
 		pitch = 0.75,
@@ -774,7 +775,7 @@ local Cues: { [string]: Cue } = {
 		mix = "Cues",
 		voices = 2,
 	},
-	StokerGroundStone = {
+	BruteGroundStone = {
 		id = 9118687058,
 		volume = 0.7,
 		maxSeconds = 0.4,
@@ -783,7 +784,7 @@ local Cues: { [string]: Cue } = {
 		mix = "Cues",
 		voices = 2,
 	},
-	StokerGroundSnow1 = {
+	BruteGroundSnow1 = {
 		id = 9114166137,
 		start = 0.15,
 		volume = 3,
@@ -794,7 +795,7 @@ local Cues: { [string]: Cue } = {
 		mix = "Cues",
 		voices = 2,
 	},
-	StokerGroundSnow2 = {
+	BruteGroundSnow2 = {
 		id = 9114165461,
 		start = 0.15,
 		volume = 3,
@@ -805,10 +806,9 @@ local Cues: { [string]: Cue } = {
 		mix = "Cues",
 		voices = 2,
 	},
-	-- the shovel blade dragged on his right (shovel-arm) step: iron over ground ("Metal Scrape Dragging
-	-- Drain Pipe Concrete" 1, 3, 2), low and heavy, over the grit it pushes ("Gravel Shovel And Scrape 1");
-	-- it carries further than his steps, so he is heard before he is seen
-	StokerDrag1 = {
+	-- iron scraped over ground ("Metal Scrape Dragging Drain Pipe Concrete" 1), low and heavy, over the grit
+	-- it pushes ("Gravel Shovel And Scrape 1"): the held player dragged (GrabController)
+	BruteDrag1 = {
 		id = 9116816549,
 		start = 0.28,
 		volume = 1.1,
@@ -818,33 +818,9 @@ local Cues: { [string]: Cue } = {
 		rollOff = 150,
 		mix = "Cues",
 		voices = 2,
-		with = "StokerDragGrit",
+		with = "BruteDragGrit",
 	},
-	StokerDrag2 = {
-		id = 9116816810,
-		start = 0.28,
-		volume = 1.1,
-		pitch = 0.62,
-		maxSeconds = 1.3,
-		spatial = true,
-		rollOff = 150,
-		mix = "Cues",
-		voices = 2,
-		with = "StokerDragGrit",
-	},
-	StokerDrag3 = {
-		id = 9116816796,
-		start = 0.21,
-		volume = 1.1,
-		pitch = 0.62,
-		maxSeconds = 1.3,
-		spatial = true,
-		rollOff = 150,
-		mix = "Cues",
-		voices = 2,
-		with = "StokerDragGrit",
-	},
-	StokerDragGrit = {
+	BruteDragGrit = {
 		id = 9114657970,
 		start = 0.07,
 		volume = 0.9,
@@ -855,81 +831,10 @@ local Cues: { [string]: Cue } = {
 		mix = "Cues",
 		voices = 2,
 	},
-	-- now and then dry rust cracks off the blade ("Rust Crumbles" 6, 7, 8: heavily rusted sheet metal
-	-- breaking apart); a close detail, it does not carry
-	StokerRust1 = {
-		id = 9118760944,
-		volume = 1.4,
-		maxSeconds = 1.6,
-		spatial = true,
-		rollOff = 45,
-		mix = "Cues",
-		voices = 1,
-		gap = 0.8,
-	},
-	StokerRust2 = {
-		id = 9118760943,
-		volume = 1.4,
-		maxSeconds = 1.6,
-		spatial = true,
-		rollOff = 45,
-		mix = "Cues",
-		voices = 1,
-		gap = 0.8,
-	},
-	StokerRust3 = {
-		id = 9118761068,
-		volume = 1.4,
-		maxSeconds = 1.6,
-		spatial = true,
-		rollOff = 45,
-		mix = "Cues",
-		voices = 1,
-		gap = 0.8,
-	},
-	-- his breath is a bellows working a firebox: a leather bellows pumps ("Bellows Mechanical Pumping" 1
-	-- out, 15 in), the out-stroke on the embers' brightest with a slowed, strained wheeze under it
-	-- ("Wheezing Strained Breathing 1"); faster on the hunt (Tuning.BruteRemake.Sound.BreathRate)
-	StokerBellowsOut = {
-		id = 9113419331,
-		start = 0.66,
-		volume = 1.5,
-		pitch = 0.7,
-		maxSeconds = 1.4,
-		spatial = true,
-		rollOff = 60,
-		mix = "Cues",
-		voices = 2,
-		with = "StokerWheeze",
-	},
-	StokerBellowsIn = {
-		id = 9113420116,
-		volume = 1,
-		pitch = 0.7,
-		maxSeconds = 1.2,
-		spatial = true,
-		rollOff = 50,
-		mix = "Cues",
-		voices = 2,
-	},
-	StokerWheeze = {
-		id = 9120658787,
-		start = 0.11,
-		volume = 0.8,
-		pitch = 0.5,
-		maxSeconds = 1.6,
-		spatial = true,
-		rollOff = 50,
-		mix = "Cues",
-		voices = 2,
-	},
-	-- the embers in his burns crackle close to him, a loop on his body ("Fireplace Constant Burning Flame
-	-- 4"); in the Steps group so it never ducks the mix, heard only within Tuning.BruteRemake.Sound.EmberReach
-	StokerEmbers = { id = 9112780462, volume = 0.55, loop = true, mix = "Steps" },
 	-- the shovel strike at a crewmate (FxController ShovelStrike): the blade driven flat into the ground
 	-- lands like a firebox door slammed ("Stove Doors 8", a 1920s stove's iron door), over the ground
 	-- breaking ("Rock Impacts Deep Crunchy Hits 11", chopping into earth) and the old slam under it
-	StokerStrike = {
+	BruteStrike = {
 		id = 9119645362,
 		start = 1.36,
 		volume = 1.8,
@@ -938,9 +843,9 @@ local Cues: { [string]: Cue } = {
 		spatial = true,
 		rollOff = 180,
 		mix = "Cues",
-		with = "StokerStrikeGround",
+		with = "BruteStrikeGround",
 	},
-	StokerStrikeGround = {
+	BruteStrikeGround = {
 		id = 9118633669,
 		volume = 1.5,
 		pitch = 0.75,
@@ -952,7 +857,7 @@ local Cues: { [string]: Cue } = {
 	},
 	-- a lantern snuffed by his heat (VisibilityController): the flame pulled out in one breath ("Candles
 	-- Blow Out 1", low) with a short sear of the hot wick ("Sizzle Short And Explosive Sear 4", quiet)
-	StokerSnuff = {
+	BruteSnuff = {
 		id = 9113702967,
 		volume = 1.6,
 		pitch = 0.6,
@@ -961,9 +866,9 @@ local Cues: { [string]: Cue } = {
 		rollOff = 40,
 		mix = "Cues",
 		gap = 0.3,
-		with = "StokerSnuffSear",
+		with = "BruteSnuffSear",
 	},
-	StokerSnuffSear = {
+	BruteSnuffSear = {
 		id = 9119165650,
 		start = 0.19,
 		volume = 0.7,
@@ -974,7 +879,7 @@ local Cues: { [string]: Cue } = {
 		mix = "Cues",
 	},
 	-- his pin lands (FxController Pinned): a body slammed into dirt ("Body Fall Dirt 1") over the old slam
-	StokerPin = {
+	BrutePin = {
 		id = 9113469691,
 		start = 0.47,
 		volume = 1.7,
@@ -1116,6 +1021,10 @@ local Cues: { [string]: Cue } = {
 		mix = "Feedback",
 		gap = 0.25,
 	},
+	-- laying a hand on something out at a stop (UI/Prompts): a search, a pickup, a patch or a tap on its tag
+	-- starts with a gloved grab, not the menus' typewriter key (owner, 12-09). Pro Sound Effects (Roblox's
+	-- library): "Scrapbook, Leather Bound, Grabs and Handling", its first grab. Owner passed it (12-09: "passes")
+	FieldTouch = { id = 9118834343, volume = 2.5, maxSeconds = 0.3, mix = "Feedback", gap = 0.15 },
 	-- a window opening and closing (UI/Modal): card handled ("Paper Movement Cu Handling 14")
 	ModalOpen = {
 		id = 9125722939,

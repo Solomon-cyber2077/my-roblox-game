@@ -1,7 +1,7 @@
 --!strict
 --[[
-	The Hollows' bodies in motion, as pure CFrame math (no services): HollowAnimator plays
-	it on every client, and the audit poses rigs headless to check where the hands land.
+	The Stalker's and the Crawler's bodies in motion, as pure CFrame math (no services): HollowAnimator
+	plays it on every client (the Brute, the Ember Watcher, has its own: Logic/EmberPoses), and the audit poses rigs headless to check where the hands land.
 
 	A pose maps joint names to Motor6D.Transform values. Everything is worked out in the
 	Hollow's root frame: the root part at the origin, -Z ahead, the ground at rig.ground.
@@ -10,7 +10,7 @@
 	           limb bone's length
 	  reach    two-bone IK: a hand or foot set down at a point, its elbow or knee bent
 	           toward a pole. The Crawler walks on it; every kind grabs with it
-	  pose     the whole body for a state: gaits (the Stalker's limp, the Brute's stomp,
+	  pose     the whole body for a state: gaits (the Stalker's limp,
 	           the Crawler's spider walk on planted hands and feet), sleeping, emerging,
 	           the windup and the strike, cowering, reeling, and three grabs per kind
 	           (Config/Grabs), each squeezing on the grab's own rhythm
@@ -25,7 +25,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Grabs = require(Shared.Config.Grabs)
-local BruteBody = require(Shared.Config.BruteBody)
 local Difficulty = require(Shared.Config.Difficulty)
 local Tuning = require(Shared.Config.Tuning)
 local Grab = require(Shared.Logic.Grab)
@@ -55,12 +54,10 @@ export type Input = {
 	windup: number, -- seconds the windup takes for this kind
 	grab: string?, -- the grab's id while holding someone
 	grabTime: number, -- seconds into the hold
-	grime: number?, -- shared stop progression; original Brute silhouette stays unchanged
+	grime: number?, -- shared stop progression
 	coil: boolean?, -- Hunt with Intent or the first-strike warning: the coil pose
 	frozen: boolean?, -- Stalk under a look: still, swaying and breathing
 	tilt: number?, -- frozen, the head's slow roll to one side (Logic/HollowMotion.frozenTilt)
-	crush: number?, -- seconds since the Stoker's shovel began to come down (Config/Grabs crush)
-	strike: number?, -- seconds since his one shovel strike at crewmates coming (Tuning.BruteRemake.Heat)
 }
 
 local HollowPoses = {}
@@ -244,16 +241,7 @@ local CONTACTS: { [string]: { [string]: Vector3 } } = {
 	Pin = { L = Vector3.new(1.8, 0.7, 0.6), R = Vector3.new(-1.8, 0.7, 0.6) },
 	Latch = { L = Vector3.new(-0.5, -2.7, 0.75), R = Vector3.new(0.5, -2.7, 0.75) },
 	Ride = { L = Vector3.new(-0.7, 0.4, -0.8), R = Vector3.new(0.7, 0.4, -0.8) },
-	Fist = { L = Vector3.new(0, 0.35, -1.0) },
-	Shovel = { R = Vector3.new(0, 0.3, -2.9) },
-	Slam = { R = Vector3.new(0, 0.3, 2.9) }, -- face down: the blade on their back
-	Bearhug = { L = Vector3.new(0.8, 0.25, 0.8), R = Vector3.new(-0.8, 0.25, 0.8) },
-	Reach = { L = Vector3.new(0, 0.7, -0.9) }, -- by the collar
-	Lift = { L = Vector3.new(0, 0.35, -1.0) }, -- the Stoker's burnt hand round their chest, held up high
-	PinL = { L = Vector3.new(0, 0.3, 1.0) }, -- the same hand flat on their back, pressing them down
 }
--- how far the Brute's poses move: its skeleton (Config/BruteBody) is 1.26 times the Block build's as a giant
-local BS = BruteBody.current.scale
 HollowPoses.Contacts = CONTACTS
 
 local function stalkerGrab(rig: Rig, out: Pose, def: Grabs.Def, t: number, now: number, seed: number)
@@ -343,159 +331,6 @@ local function stalkerGrab(rig: Rig, out: Pose, def: Grabs.Def, t: number, now: 
 			"Arm",
 			Vector3.new(-2.1, rig.ground + 0.5, -2.4),
 			Vector3.new(-0.7, 0.3, 0.5),
-			LEVEL
-		)
-	end
-end
-
--- The Stoker's shovel driven flat into the ground once, over his hold: up, then down hard (0.6 s).
-local function shovelStrike(out: Pose, strike: number?)
-	if strike == nil or strike < 0 or strike > 0.6 then
-		return
-	end
-	local u = strike / 0.6
-	local lift = if u < 0.45 then smooth(u / 0.45) else 1 - smooth((u - 0.45) / 0.2)
-	out.RShoulder = A(-0.2 - 2.2 * lift, 0, 0.3)
-	out.RElbow = A(-0.4 * lift, 0, 0)
-end
-
-local function bruteGrab(
-	rig: Rig,
-	out: Pose,
-	def: Grabs.Def,
-	t: number,
-	now: number,
-	seed: number,
-	crush: number?,
-	strike: number?
-)
-	local v = HollowPoses.holdFrame(def)
-	local k = Grab.squeeze(def, t)
-	local c = CONTACTS[def.id]
-	local heave = math.sin(now * 2.4 + seed) * 0.04
-	if def.id == "Lift" then
-		-- the Stoker: hoisted high in the burnt left hand, leaning back under the weight, looking up at them
-		out.RootJoint = CFrame.new(0, 0.1 * BS, 0.15 * BS) * A(0.12, 0, -0.06)
-		out.Waist = A(0.18 + heave, 0.3, 0)
-		out.LHip, out.RHip = A(0.15, 0, -0.12), A(-0.2, 0, 0.1)
-		out.LKnee, out.RKnee = A(-0.25, 0, 0), A(-0.3, 0, 0)
-		out.Neck = A(-0.3 - 0.1 * k, 0.35, 0)
-		out.Jaw = A(-0.4 - 0.5 * k, 0, 0)
-		HollowPoses.reach(rig, out, "L", "Arm", v * CONTACTS.Lift.L, Vector3.new(-0.8, -0.6, 0.4), LEVEL)
-		-- the shovel hangs from the other hand, its blade on the ground
-		out.RShoulder = A(0.15, 0, 0.22)
-		out.RElbow = A(0.35, 0, 0)
-		shovelStrike(out, strike)
-	elseif def.crush then
-		-- pinned under the burnt hand while the shovel climbs over its shoulder; when the clock runs out it
-		-- comes down (crush: seconds into the swing). Implied only: the blade lands, nothing is shown
-		-- down on one knee over them: a giant has to kneel to press a body on the ground
-		local lean = 0.25 * k
-		out.RootJoint = CFrame.new(0, (-2.3 - lean) * BS, -0.4 * BS) * A(-0.35, 0, 0.08)
-		out.Waist = A(-0.75 - 0.15 * k, 0.18, 0)
-		out.LHip, out.RHip = A(1.4, 0, -0.25), A(0.6, 0, 0.25)
-		out.LKnee, out.RKnee = A(-2.2, 0, 0), A(-1.2, 0, 0)
-		out.Neck = A(0.3, 0.1, 0)
-		out.Jaw = A(-0.25 - 0.5 * k, 0, 0)
-		HollowPoses.reach(rig, out, "L", "Arm", v * CONTACTS.PinL.L, Vector3.new(-0.8, 0.3, 0.4), LEVEL)
-		local raised = math.min(t / 1.6, 1)
-		local swing = if crush then clamp01(crush / Tuning.Grab.Crush.Seconds) else 0
-		local up = -0.4 - 2.4 * smooth(raised)
-		out.RShoulder = A(up + (-0.95 - up) * swing * swing, 0, 0.25)
-		out.RElbow = A(-0.5 * raised * (1 - swing), 0, 0)
-		if swing >= 1 then
-			out.Waist *= A(-0.18, 0, 0) -- its weight behind the blow
-		end
-		if crush == nil then
-			shovelStrike(out, strike)
-		end
-	elseif def.id == "Fist" then
-		-- lifts them in its fist to its face and closes its hand
-		out.RootJoint = CFrame.new(0, -0.2 * BS, 0.2 * BS) * A(0.05, 0, 0.05)
-		out.Waist = A(0.1 + heave, 0.25, 0)
-		out.LHip, out.RHip = A(0.2, 0, -0.1), A(-0.15, 0, 0.1)
-		out.LKnee, out.RKnee = A(-0.3, 0, 0), A(-0.2, 0, 0)
-		out.Neck = A(-0.1 - 0.15 * k, 0.35, 0)
-		out.Jaw = A(-0.35 - 0.6 * k, 0, 0)
-		HollowPoses.reach(
-			rig,
-			out,
-			"L",
-			"Arm",
-			v * c.L + Vector3.new(0, 0.5 * BS, 0),
-			Vector3.new(-0.8, -0.6, 0.4),
-			LEVEL
-		)
-		-- the shovel arm hangs heavy at its side
-		out.RShoulder = A(0.15 - 0.1 * k, 0, 0.22)
-		out.RElbow = A(0.35, 0, 0)
-	elseif def.id == "Shovel" or def.id == "Slam" then
-		-- pins them under the shovel blade and leans its weight on it
-		local lean = 0.35 * k
-		out.RootJoint = CFrame.new(0, (-1.1 - lean) * BS, -0.2 * BS) * A(-0.2, 0, -0.08)
-		out.Waist = A(-0.55 - 0.25 * k, -0.15, 0)
-		out.LHip, out.RHip = A(0.7, 0, -0.25), A(0.2, 0, 0.25)
-		out.LKnee, out.RKnee = A(-1.1, 0, 0), A(-0.5, 0, 0)
-		out.Neck = A(0.25, -0.1, 0)
-		out.Jaw = A(-0.25 - 0.55 * k, 0, 0)
-		HollowPoses.reach(
-			rig,
-			out,
-			"R",
-			"Arm",
-			v * c.R - Vector3.new(0, 0.3 * k * BS, 0),
-			Vector3.new(0.8, 0.3, 0.4),
-			LEVEL
-		)
-		-- the fist balled on its knee, pounding the ground on the beat
-		HollowPoses.reach(
-			rig,
-			out,
-			"L",
-			"Arm",
-			Vector3.new(-2.6 * BS, rig.ground + (1.4 + 1.6 * (1 - k)) * BS, -3.4 * BS),
-			Vector3.new(-0.8, 0.2, 0.5),
-			LEVEL
-		)
-	elseif def.id == "Reach" then
-		-- in through a door or window: bent at the hips and back the way a man reaches for something
-		-- low, knees soft, head up to watch them, hauling them out a little on every beat
-		local haul = 0.25 * k
-		out.RootJoint = CFrame.new(0, -0.7 * BS, (0.55 + haul) * BS) * A(-0.5 + 0.1 * k, 0, 0.04)
-		out.Waist = A(-0.65 + 0.15 * k + heave, 0.05, 0)
-		out.LHip, out.RHip = A(0.62, 0, -0.12), A(0.5, 0, 0.12)
-		out.LKnee, out.RKnee = A(-0.45, 0, 0), A(-0.35, 0, 0)
-		out.Neck = A(0.6, 0.05, 0)
-		out.Jaw = A(-0.3 - 0.5 * k, 0, 0)
-		HollowPoses.reach(rig, out, "L", "Arm", v * c.L, Vector3.new(-1, -0.3, 0.3), LEVEL)
-		-- the shovel hand braced high on the frame above the opening
-		out.RShoulder = A(-2.6, 0, 0.12)
-		out.RElbow = A(-0.3, 0, 0)
-	else
-		-- crushes them to the embers in its chest, roaring over their head
-		out.RootJoint = CFrame.new(0, -0.3 * BS, 0.15 * BS) * A(0.12 + 0.08 * k, 0, 0)
-		out.Waist = A(-0.05 + heave, 0, 0)
-		out.LHip, out.RHip = A(0.25, 0, -0.15), A(0.2, 0, 0.15)
-		out.LKnee, out.RKnee = A(-0.45, 0, 0), A(-0.4, 0, 0)
-		out.Neck = A(0.25 + 0.2 * k, 0, 0)
-		out.Jaw = A(-0.5 - 0.5 * k, 0, 0)
-		local inward = 0.3 * k
-		HollowPoses.reach(
-			rig,
-			out,
-			"L",
-			"Arm",
-			v * (c.L + Vector3.new(inward, 0, 0)),
-			Vector3.new(-1, 0, -0.2),
-			LEVEL
-		)
-		HollowPoses.reach(
-			rig,
-			out,
-			"R",
-			"Arm",
-			v * (c.R - Vector3.new(inward, 0, 0)),
-			Vector3.new(1, 0, -0.2),
 			LEVEL
 		)
 	end
@@ -759,7 +594,7 @@ local function crawlerGrab(rig: Rig, out: Pose, def: Grabs.Def, t: number, now: 
 	end
 end
 
--- The bipeds (the Stalker and the Brute) --------------------------------------------------------------
+-- The biped (the Stalker) --------------------------------------------------------------
 
 local function stalkerGait(
 	rig: Rig,
@@ -814,48 +649,8 @@ local function stalkerGait(
 	end
 end
 
-local function bruteGait(out: Pose, p: number, stride: number, hunt: boolean, now: number, seed: number)
-	local l, r = math.sin(p), math.sin(p + math.pi)
-	out.LHip = A(l * 0.45 * stride, 0, -0.05)
-	out.RHip = A(r * 0.45 * stride, 0, 0.05)
-	out.LKnee = A(-math.max(0, math.cos(p)) * 0.8 * stride - 0.1, 0, 0)
-	out.RKnee = A(-math.max(0, math.cos(p + math.pi)) * 0.8 * stride - 0.1, 0, 0)
-	out.RootJoint = CFrame.new(0, -math.abs(l) * 0.25 * stride * BS, 0)
-		* A(0, l * 0.1 * stride, l * 0.12 * stride)
-	out.Waist = A((if hunt then -0.25 else 0) + math.sin(now * 1.2 + seed) * 0.03, -l * 0.15 * stride, 0)
-	-- the fist swings; the shovel arm hangs heavy and scrapes
-	out.LShoulder = A(-r * 0.5 * stride, 0, -0.2)
-	out.RShoulder = A(-l * 0.2 * stride + 0.1, 0, 0.18)
-	out.LElbow = A(0.4, 0, 0)
-	out.RElbow = A(0.2, 0, 0)
-	out.Neck = A(if hunt then 0.3 else 0.1, math.sin(now * 0.6 + seed) * 0.2, 0)
-	out.Jaw = A(if hunt then -0.3 else -0.1, 0, 0)
-	if BruteBody.current.lift then
-		-- the Stoker, built lopsided by the work: the burnt left arm held stiff and close, barely swinging,
-		-- the spine bent down toward the heavy shovel side
-		out.LShoulder = A(-0.12 - r * 0.12 * stride, 0, 0.1)
-		out.LElbow = A(1.15, 0, 0)
-		out.Waist = (out.Waist :: CFrame) * A(-0.12, 0, -0.09)
-	end
-end
-
-local function bipedDormant(kind: string, now: number, seed: number): Pose
+local function bipedDormant(now: number, seed: number): Pose
 	local breathe = math.sin(now * 1.3 + seed) * 0.04
-	if kind == "Brute" then
-		return {
-			RootJoint = CFrame.new(0, -2.3 * BS, 0.4 * BS) * A(-0.1, 0, 0),
-			LHip = A(1.3, 0, -0.1),
-			RHip = A(0.4, 0, 0.1),
-			LKnee = A(-1.6, 0, 0),
-			RKnee = A(-1.9, 0, 0),
-			Waist = A(-0.55 + breathe, 0, 0),
-			Neck = A(-0.7, 0, 0),
-			LShoulder = A(0.3, 0, -0.1),
-			RShoulder = A(0.6, 0, 0.1),
-			LElbow = A(0.6, 0, 0),
-			RElbow = A(0.3, 0, 0),
-		}
-	end
 	return {
 		RootJoint = CFrame.new(0, -2.9, 0.6) * A(-0.15, 0, 0.08),
 		LHip = A(1.45, 0, -0.12),
@@ -872,9 +667,9 @@ local function bipedDormant(kind: string, now: number, seed: number): Pose
 	}
 end
 
-local function bipedEmerge(kind: string, out: Pose, input: Input, t: number)
+local function bipedEmerge(out: Pose, input: Input, t: number)
 	local under = 1 - easeOut(t)
-	local depth = if kind == "Brute" then 10 else 9
+	local depth = 9
 	local claw = math.sin(input.now * 14 + input.seed) * 0.18 * under
 	if input.emerge == "Climb" then
 		out.RootJoint = CFrame.new(0, -depth * under, 3.5 * under) * A(-0.9 * under, 0, 0)
@@ -895,47 +690,28 @@ local function bipedEmerge(kind: string, out: Pose, input: Input, t: number)
 	out.Jaw = A(-0.9 * clamp01((t - 0.65) / 0.2) * clamp01((1 - t) / 0.1 + 0.3), 0, 0)
 end
 
-local function bipedAttack(kind: string, out: Pose, windup: number?, strike: number?, now: number)
+local function bipedAttack(out: Pose, windup: number?, strike: number?, now: number)
 	if windup then
 		local e = easeOut(windup)
 		local shake = math.sin(now * 50) * 0.04 * e
-		if kind == "Brute" then
-			out.Waist = A(0.35 * e, 0, 0)
-			out.LShoulder = A(2.9 * e, 0, -0.25 * e)
-			out.RShoulder = A(2.9 * e, 0, 0.25 * e)
-			out.LElbow = A(0.3 * e, 0, 0)
-			out.RElbow = A(0.3 * e, 0, 0)
-			out.Neck = A(0.5 * e + shake, 0, 0)
-			out.Jaw = A(-0.8 * e, 0, 0)
-		else
-			-- arms flung wide so the silhouette reads at 25 studs
-			out.Waist = A(-0.1 + 0.45 * e, 0, 0)
-			out.LShoulder = A(2.4 * e, 0, -0.75 * e)
-			out.RShoulder = A(2.4 * e, 0, 0.75 * e)
-			out.LElbow = A(0.5 * e, 0, 0)
-			out.RElbow = A(0.5 * e, 0, 0)
-			out.Neck = A(0.5 * e + shake, shake, 0)
-			out.Jaw = A(-0.95 * e, 0, 0)
-		end
+		-- arms flung wide so the silhouette reads at 25 studs
+		out.Waist = A(-0.1 + 0.45 * e, 0, 0)
+		out.LShoulder = A(2.4 * e, 0, -0.75 * e)
+		out.RShoulder = A(2.4 * e, 0, 0.75 * e)
+		out.LElbow = A(0.5 * e, 0, 0)
+		out.RElbow = A(0.5 * e, 0, 0)
+		out.Neck = A(0.5 * e + shake, shake, 0)
+		out.Jaw = A(-0.95 * e, 0, 0)
 	elseif strike then
 		local s = easeOut(strike)
-		if kind == "Brute" then
-			out.RootJoint = CFrame.new(0, -0.6 * s, -0.4 * s)
-			out.Waist = A(0.35 - 1.05 * s, 0, 0)
-			out.LShoulder = A(2.9 - 2.4 * s, 0, -0.25)
-			out.RShoulder = A(2.9 - 2.4 * s, 0, 0.25)
-			out.Neck = A(0.3, 0, 0)
-			out.Jaw = A(-0.8 * (1 - s), 0, 0)
-		else
-			out.RootJoint = CFrame.new(0, 0, -0.8 * s)
-			out.Waist = A(0.35 - 0.85 * s, 0, 0)
-			out.LShoulder = A(2.6 - 2.25 * s, 0, -0.35 * (1 - s))
-			out.RShoulder = A(2.6 - 2.25 * s, 0, 0.35 * (1 - s))
-			out.LElbow = A(0.5 * (1 - s), 0, 0)
-			out.RElbow = A(0.5 * (1 - s), 0, 0)
-			out.Neck = A(0.5, 0, 0)
-			out.Jaw = A(-0.95 * (1 - s) - 0.1, 0, 0)
-		end
+		out.RootJoint = CFrame.new(0, 0, -0.8 * s)
+		out.Waist = A(0.35 - 0.85 * s, 0, 0)
+		out.LShoulder = A(2.6 - 2.25 * s, 0, -0.35 * (1 - s))
+		out.RShoulder = A(2.6 - 2.25 * s, 0, 0.35 * (1 - s))
+		out.LElbow = A(0.5 * (1 - s), 0, 0)
+		out.RElbow = A(0.5 * (1 - s), 0, 0)
+		out.Neck = A(0.5, 0, 0)
+		out.Jaw = A(-0.95 * (1 - s) - 0.1, 0, 0)
 	end
 end
 
@@ -1004,15 +780,13 @@ local function coil(rig: Rig, out: Pose, kind: string, now: number, seed: number
 		end
 		return
 	end
-	local brute = kind == "Brute"
-	out.Waist = A(if brute then -0.35 else -0.5, 0, 0)
-	out.Neck = A(if brute then 0.45 else 0.9, 0, 0)
+	out.Waist = A(-0.5, 0, 0)
+	out.Neck = A(0.9, 0, 0)
 	if moving then
 		out.RootJoint = (out.RootJoint or I) * CFrame.new(0, -0.25, 0) * A(-0.15, 0, tremble)
 	else
 		-- a deep crouch: hips and knees folded, the body pitched over them
-		out.RootJoint = CFrame.new(0, if brute then -0.6 else -1.0, 0.3)
-			* A(if brute then -0.15 else -0.45, 0, tremble)
+		out.RootJoint = CFrame.new(0, -1.0, 0.3) * A(-0.45, 0, tremble)
 		out.LHip = A(0.8, 0, -0.1)
 		out.RHip = A(0.65, 0, 0.1)
 		out.LKnee = A(-1.15, 0, 0)
@@ -1052,8 +826,7 @@ function HollowPoses.cadence(kind: string, speed: number): number
 		end
 		return 2 * math.pi * DUTY * speed / crawlStep(speed)
 	end
-	local strideLength = if kind == "Brute" then 9 else 7.5
-	return 1.5 + speed / strideLength * math.pi
+	return 1.5 + speed / 7.5 * math.pi
 end
 
 -- The pose ---------------------------------------------------------------------------------------
@@ -1092,15 +865,6 @@ function HollowPoses.pose(rig: Rig, input: Input): Pose
 			local inner = table.clone(input)
 			inner.speed = speedOverride or input.speed
 			crawlerGait(rig, target, inner, isHunting)
-		elseif kind == "Brute" then
-			bruteGait(
-				target,
-				input.phase,
-				if speedOverride then 0 else stride,
-				isHunting,
-				input.now,
-				input.seed
-			)
 		else
 			stalkerGait(
 				rig,
@@ -1120,8 +884,6 @@ function HollowPoses.pose(rig: Rig, input: Input): Pose
 		if def then
 			if crawler then
 				crawlerGrab(rig, out, def, input.grabTime, input.now, input.seed)
-			elseif kind == "Brute" then
-				bruteGrab(rig, out, def, input.grabTime, input.now, input.seed, input.crush, input.strike)
 			else
 				stalkerGrab(rig, out, def, input.grabTime, input.now, input.seed)
 			end
@@ -1133,7 +895,7 @@ function HollowPoses.pose(rig: Rig, input: Input): Pose
 			crawlerDormant(rig, out, input.now, input.seed)
 			return out
 		end
-		return bipedDormant(kind, input.now, input.seed)
+		return bipedDormant(input.now, input.seed)
 	end
 	if state == "Emerge" and input.emerge == "Wake" then
 		-- Ease the unfolding; small idle twitches carry the unease.
@@ -1144,7 +906,7 @@ function HollowPoses.pose(rig: Rig, input: Input): Pose
 		if crawler then
 			crawlerDormant(rig, asleep, input.now, input.seed)
 		else
-			asleep = bipedDormant(kind, input.now, input.seed)
+			asleep = bipedDormant(input.now, input.seed)
 		end
 		gait(standing, true, 0)
 		for name, value in asleep do
@@ -1165,7 +927,7 @@ function HollowPoses.pose(rig: Rig, input: Input): Pose
 			crawlerEmerge(rig, out, input, t)
 		else
 			gait(out, false, 0)
-			bipedEmerge(kind, out, input, t)
+			bipedEmerge(out, input, t)
 		end
 		return out
 	end
@@ -1206,7 +968,7 @@ function HollowPoses.pose(rig: Rig, input: Input): Pose
 		if crawler then
 			crawlerAttack(rig, out, input, w, nil)
 		else
-			bipedAttack(kind, out, w, nil, input.now)
+			bipedAttack(out, w, nil, input.now)
 		end
 	elseif state == "Recover" and input.elapsed < Tuning.Hollow.RecoverSeconds then
 		-- the strike carries through, then it over-reaches and stumbles: the counterplay window
@@ -1215,7 +977,7 @@ function HollowPoses.pose(rig: Rig, input: Input): Pose
 		if crawler then
 			crawlerAttack(rig, out, input, nil, s)
 		else
-			bipedAttack(kind, out, nil, s, input.now)
+			bipedAttack(out, nil, s, input.now)
 		end
 		if input.elapsed > from then
 			local u = clamp01((input.elapsed - from) / (Tuning.Hollow.RecoverSeconds - from))

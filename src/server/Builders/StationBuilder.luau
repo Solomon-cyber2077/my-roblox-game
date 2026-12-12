@@ -537,9 +537,9 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 			{ remade = plan.town ~= nil }
 		)
 		if plan.town then
-			-- the town plan tells the place by its layout: no name board over the door, no date stone
+			-- the town plan tells the place by its layout: no date stone (the name board is gone everywhere)
 			for _, d in piece:GetDescendants() do
-				if d:IsA("BasePart") and (d.Name == "NameBoard" or d.Name == "DateStone") then
+				if d:IsA("BasePart") and d.Name == "DateStone" then
 					d:Destroy()
 				end
 			end

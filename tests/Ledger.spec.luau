@@ -18,6 +18,7 @@ describe("Ledger", function()
 		expect(train.parts).toBe(Tuning.Train.StartParts + 6)
 		expect(receipt.relicBrass).toBe(20)
 		expect(receipt.relics).toBe(1)
+		expect(#receipt.relicIds).toBe(1)
 		expect(receipt.coalWasted).toBe(0)
 	end)
 

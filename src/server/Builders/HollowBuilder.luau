@@ -8,10 +8,10 @@
 	           No eyes, only sockets with a pinprick of shine, and a jaw that drops open.
 	  Crawler  the passenger: a tall woman in a ruined nightgown, folded wrong onto limbs
 	           far too long, elbows and knees above her back, her head upside down.
-	  Brute    the stoker: a soot-black hulk in a leather apron, embers smouldering in the
-	           cracks of its chest, one forearm ending in a shovel blade.
+	  Brute    the Ember Watcher: the uploaded skinned rig (src/server/EmberWatcher), stood on the
+	           Brute's root, with its own bones (Logic/EmberDrive) and the flame at its wick.
 
-	Skeleton (Part0 -> Part1, joint name):
+	Skeleton of the Stalker and the Crawler (Part0 -> Part1, joint name):
 	  Root -> Pelvis (RootJoint), Pelvis -> Chest (Waist), Chest -> Head (Neck), Head -> Jaw (Jaw)
 	  Chest -> UpperArm (L/RShoulder) -> Forearm (L/RElbow) -> Hand (L/RWrist)
 	  Pelvis -> Thigh (L/RHip) -> Shin (L/RKnee)
@@ -24,8 +24,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Safe = require(ReplicatedStorage.Shared.Util.Safe)
 local Kit = require(ReplicatedStorage.Shared.Visual.Kit)
 local StalkerMeshes = require(ReplicatedStorage.Shared.Config.StalkerMeshes)
-local BruteMeshes = require(ReplicatedStorage.Shared.Config.BruteMeshes)
 local BruteBody = require(ReplicatedStorage.Shared.Config.BruteBody)
+local EmberWatcher = require(ReplicatedStorage.Shared.Config.EmberWatcher)
 
 local HollowBuilder = {}
 
@@ -237,12 +237,10 @@ local function emitter(parent: BasePart, props: { [string]: any }): ParticleEmit
 	return e
 end
 
--- Close-up meshes (Config/StalkerMeshes, Config/BruteMeshes), loaded once in the background: a Hollow
--- built before they arrive, or with a piece that has no id, keeps its blocks. Under Performance the blocks
--- come back. Brute pieces are cached as "brute.<name>".
+-- Close-up meshes (Config/StalkerMeshes), loaded once in the background: a Hollow built before they
+-- arrive, or with a piece that has no id, keeps its blocks. Under Performance the blocks come back.
 local meshCache: { [string]: MeshPart? } = {}
-local MESH_TABLES: { [string]: { [string]: StalkerMeshes.Piece } } =
-	{ [""] = StalkerMeshes, ["brute."] = BruteMeshes }
+local MESH_TABLES: { [string]: { [string]: StalkerMeshes.Piece } } = { [""] = StalkerMeshes }
 
 local function preloadMeshes()
 	local ok, service = pcall(game.GetService, game, "AssetService")
@@ -275,9 +273,6 @@ end
 
 -- the close-up pieces' finishes (src/server/StalkerLooks.model.json); nil in a headless build
 local looks = script.Parent.Parent:FindFirstChild("StalkerLooks")
--- the Stoker's: colour, normal and roughness maps (src/server/StokerLooks.model.json, written by
--- tools/brute/looks_json.py once the maps are uploaded), so sweat shines and soot stays matte
-local stokerLooks = script.Parent.Parent:FindFirstChild("StokerLooks")
 
 -- A copy of a loaded mesh welded to `to`, or nil when it has no mesh yet. Drawn on Quality only.
 local function meshPiece(
@@ -291,18 +286,15 @@ local function meshPiece(
 	if source == nil then
 		return nil
 	end
-	local brute = string.sub(name, 1, 6) == "brute."
-	local piece = if brute then BruteMeshes[string.sub(name, 7)] else StalkerMeshes[name]
+	local piece = StalkerMeshes[name]
 	local part = source:Clone()
-	part.Name = "Close" .. (if brute then string.sub(name, 7) else name)
+	part.Name = "Close" .. name
 	part.Size = Vector3.new(piece.size[1], piece.size[2], piece.size[3])
 	part.Color = color
 	part.Material = material
 	-- the colour as a SurfaceAppearance with a rough finish (src/server/StalkerLooks.model.json), so the skin and
 	-- cloth read matte instead of plastic; without it, the plain TextureID
-	local look = if brute
-		then stokerLooks and stokerLooks:FindFirstChild(string.sub(name, 7))
-		else looks and looks:FindFirstChild(name)
+	local look = looks and looks:FindFirstChild(name)
 	if look then
 		part.TextureID = ""
 		look:Clone().Parent = part
@@ -323,7 +315,7 @@ local function meshPiece(
 	local light = meshCache[name .. ".perf"]
 	if light then
 		local lite = light:Clone()
-		lite.Name = "Light" .. (if brute then string.sub(name, 7) else name)
+		lite.Name = "Light" .. name
 		local size = piece.perfSize or piece.size
 		local center = piece.perfCenter or piece.center
 		local at = CFrame.new(center[1], center[2], center[3])
@@ -969,346 +961,129 @@ local function crawler(model: Model, root: BasePart)
 	})
 end
 
-local function brute(model: Model, root: BasePart)
-	local SOOT = rgb(46, 40, 38)
-	local BURN = rgb(98, 46, 36)
-	local APRON = rgb(66, 44, 30)
-	local STRAP = rgb(40, 28, 20)
-	local IRON = rgb(78, 72, 66)
-	local RUST = rgb(104, 62, 40)
-	local EMBER = rgb(255, 122, 42)
-	local skin = Enum.Material.Slate
-	local leather = Enum.Material.Leather
-	-- the skeleton (Config/BruteBody): today's build, or the 12-stud remake while Tuning.BruteRemake is on
-	local b = BruteBody.current
-	local function v3(t: { number }): Vector3
-		return Vector3.new(t[1], t[2], t[3])
-	end
-	local function offset(t: { number }): CFrame
-		return CFrame.new(t[1], t[2], t[3])
-	end
-	-- the decorations were placed on the Block build's parts: they follow each part's size
-	local cs = v3(b.chest) / Vector3.new(3.6, 3.2, 2.1)
-	local ps = v3(b.pelvis) / Vector3.new(2.5, 1.3, 1.6)
-	local hs = v3(b.head) / Vector3.new(1.15, 1.15, 1.2)
-	local function on(scale: Vector3, x: number, y: number, z: number): CFrame
-		return CFrame.new(x * scale.X, y * scale.Y, z * scale.Z)
-	end
+-- The Ember Watcher (Config/EmberWatcher), the Brute: the uploaded skinned rig (src/server/EmberWatcher)
+-- stood on the Brute's root. Both sets are built: the Quality meshes are
+-- tagged Detail and the Performance ones DetailFallback (Client DetailController shows one or the other), and
+-- both are skinned to the one set of bones the client animates (Controllers/HollowAnimator, Logic/EmberDrive).
+-- False when the rig files are missing (a headless build): the root stands alone. The rig ships in the place.
+HollowBuilder.EmberRigs = script.Parent.Parent:FindFirstChild("EmberWatcher") :: Instance? -- (the checks set it)
 
-	-- blocks a close-up mesh replaces (Config/BruteMeshes): tagged DetailFallback once that mesh is in
-	local blocks: { [string]: { BasePart } } = {}
-	local function mark(group: string, part: BasePart): BasePart
-		blocks[group] = blocks[group] or {}
-		table.insert(blocks[group], part)
-		return part
-	end
-	local function hide(group: string, part: BasePart)
-		mark(group, part) -- a joint part: it stays for the skeleton; only its look is swapped
-	end
+-- a bone's frame in the world at rest, up through its parent bones to the part they hang on
+local function boneAt(node: Instance): CFrame
+	local parent = node.Parent
+	local above = if parent and parent:IsA("Bone")
+		then boneAt(parent)
+		elseif parent and parent:IsA("BasePart") then parent.CFrame
+		else CFrame.identity
+	return above * (node :: Bone).CFrame
+end
 
-	local pelvis = mark("apron", block(model, "Pelvis", v3(b.pelvis), APRON, leather))
-	local chest = mark("torso", block(model, "Chest", v3(b.chest), SOOT, skin))
-	local head = mark("head", block(model, "Head", v3(b.head), SOOT, skin))
-	local jaw = mark("jaw", block(model, "Jaw", v3(b.jaw), BURN, skin))
-	joint("RootJoint", root, pelvis, offset(b.rootC0), CFrame.new())
-	joint("Waist", pelvis, chest, offset(b.waistC0) * Kit.angles(b.lean, 0, 0), offset(b.chestC1))
-	joint("Neck", chest, head, offset(b.neckC0) * Kit.angles(b.neckTilt, 0, 0), offset(b.headC1))
-	joint("Jaw", head, jaw, offset(b.jawC0), offset(b.jawC1))
-
-	-- hunched shoulders, burn scars and the leather apron
-	for _, side in { -1, 1 } do
-		mark("torso", decoBall(model, chest, 1.9 * cs.X, on(cs, side * 1.45, 1.15, 0.2), SOOT, skin))
-		mark(
-			"torso",
-			deco(
-				model,
-				chest,
-				Vector3.new(0.3, 3.5 * cs.Y, 0.12),
-				on(cs, side * 0.75, 0.1, -1.23) * Kit.angles(0, 0, side * -8),
-				STRAP,
-				leather
-			)
-		)
+local function emberWatcher(model: Model, root: BasePart): boolean
+	local emberRigs = HollowBuilder.EmberRigs
+	local quality = emberRigs and emberRigs:FindFirstChild("EmberWatcher")
+	local perf = emberRigs and emberRigs:FindFirstChild("EmberWatcher_perf")
+	local source = quality and quality:FindFirstChild("RootPart")
+	if not (quality and perf and source) then
+		return false
 	end
-	mark(
-		"torso",
-		deco(model, chest, Vector3.new(2.2 * cs.X, 2.3 * cs.Y, 0.14), on(cs, 0, -0.45, -1.12), APRON, leather)
-	)
-	mark(
-		"apron",
-		deco(
-			model,
-			pelvis,
-			Vector3.new(2.3 * ps.X, 2.2 * ps.Y, 0.14),
-			on(ps, 0, -1.25, -0.86),
-			APRON,
-			leather
-		)
-	)
-
-	-- embers in the cracks of its chest: the only warm thing about it
-	local cracks = {
-		{ size = Vector3.new(0.12, 1.4, 0.06), at = CFrame.new(-1.2, 0.3, -1.08) * Kit.angles(0, 0, 25) },
-		{ size = Vector3.new(0.1, 0.9, 0.06), at = CFrame.new(-1.45, -0.5, -1.08) * Kit.angles(0, 0, -15) },
-		{ size = Vector3.new(0.12, 1.2, 0.06), at = CFrame.new(1.25, 0.1, -1.08) * Kit.angles(0, 0, -30) },
-		{ size = Vector3.new(0.1, 1.6, 0.06), at = CFrame.new(0.4, 0.6, 1.08) * Kit.angles(0, 0, 40) },
-		{ size = Vector3.new(0.1, 1.1, 0.06), at = CFrame.new(-0.6, -0.4, 1.08) * Kit.angles(0, 0, -20) },
-	}
-	local core: BasePart? = nil
-	for _, crack in cracks do
-		local glow = stick(
-			chest,
-			Kit.neon(model, crack.size, CFrame.new(), EMBER),
-			on(cs, crack.at.X, crack.at.Y, crack.at.Z) * crack.at.Rotation
-		)
-		glow.Name = "Ember"
-		mark("embers", glow)
-		core = core or glow
-	end
-	local warmth = Kit.pointLight(chest, EMBER, 1.1, 11, false)
-	warmth.Name = "EmberGlow"
-	for _, side in { -0.24, 0.24 } do
-		local slit = stick(
-			head,
-			Kit.neon(model, Vector3.new(0.24, 0.07, 0.06), CFrame.new(), EMBER),
-			on(hs, side, 0.12, -0.6)
-		)
-		slit.Name = "Eye"
-		mark("eyes", slit)
-	end
-	for i = -1, 1 do
-		mark(
-			"jaw",
-			decoWedge(
-				model,
-				jaw,
-				Vector3.new(0.12, 0.2, 0.08),
-				on(hs, i * 0.28, 0.27, -0.42),
-				TOOTH,
-				Enum.Material.SmoothPlastic
-			)
-		)
-	end
-
-	for _, side in { "L", "R" } do
-		local s = if side == "L" then -1 else 1
-		local upperArm, forearm, hand = limb(
-			model,
-			side,
-			{ "UpperArm", "Forearm", "Hand" },
-			{ "Shoulder", "Elbow", "Wrist" },
-			chest,
-			CFrame.new(s * b.shoulder[1], b.shoulder[2], b.shoulder[3]),
-			if side == "L" then b.upperL or b.upper else b.upper,
-			if side == "L" then b.foreL or b.fore else b.fore,
-			b.armThick,
-			SOOT,
-			SOOT,
-			skin,
-			skin,
-			if side == "L" then v3(b.handL) else v3(b.handR),
-			if side == "L" then SOOT else IRON
-		)
-		-- each side has its own arm and leg meshes, so the burnt left and the strapped right differ
-		if meshPiece(model, "brute.upperarm" .. side, upperArm, SOOT, skin) then
-			hide("upperarm" .. side, upperArm)
-		end
-		if meshPiece(model, "brute.forearm" .. side, forearm, SOOT, skin) then
-			hide("forearm" .. side, forearm)
-		end
-		if side == "R" then
-			-- the shovel it was stoking with, grown into the arm
-			mark(
-				"shovel",
-				decoRod(
-					model,
-					forearm,
-					0.5,
-					1.2,
-					CFrame.new(-b.fore / 2 + 0.05, 0, 0),
-					RUST,
-					Enum.Material.CorrodedMetal
-				)
-			)
-			local blade = deco(
-				model,
-				hand,
-				v3(b.blade.size),
-				CFrame.new(0, b.blade.y, 0),
-				IRON,
-				Enum.Material.CorrodedMetal
-			)
-			blade.Name = "Blade"
-			mark("shovel", blade)
-			mark(
-				"shovel",
-				deco(
-					model,
-					blade,
-					Vector3.new(b.blade.size[1] - 0.2, 0.4, 0.2),
-					CFrame.new(0, -b.blade.size[2] / 2 + 0.15, 0),
-					RUST,
-					Enum.Material.CorrodedMetal
-				)
-			)
-			if meshPiece(model, "brute.shovel", hand, IRON, Enum.Material.CorrodedMetal) then
-				hide("shovel", hand)
+	-- the rig's root sits on the floor between his feet; the Hollow's root stands rootHeight above it
+	local drop = CFrame.new(0, -HollowBuilder.rootHeight("Brute"), 0)
+	local rigRoot = (source :: BasePart):Clone()
+	rigRoot.Name = "EmberRoot"
+	rigRoot.Transparency = 1
+	loose(rigRoot)
+	rigRoot.CanTouch = false
+	rigRoot.CastShadow = false
+	rigRoot.CFrame = root.CFrame * drop
+	local hold = Instance.new("Weld")
+	hold.Part0 = root
+	hold.Part1 = rigRoot
+	hold.C0 = drop
+	hold.Parent = rigRoot
+	rigRoot.Parent = model
+	local function dress(set: Instance, tag: string)
+		for _, child in set:GetChildren() do
+			if not child:IsA("MeshPart") then
+				continue
 			end
-		else
-			for k = -1, 1 do
-				mark(
-					"fist",
-					decoBall(
-						model,
-						hand,
-						0.42,
-						CFrame.new(k * 0.36, -0.42 * b.handL[2] / 0.95, -0.4),
-						BURN,
-						skin
-					)
-				)
+			local motor = child:FindFirstChildOfClass("Motor6D")
+			local flame = string.sub(child.Name, 1, 8) == "EW_Flame"
+			if flame and tag == "DetailFallback" then
+				continue -- one flame for both sets (the Performance one is the same mesh)
 			end
-			if meshPiece(model, "brute.fist", hand, SOOT, skin) then
-				hide("fist", hand)
+			local part = child:Clone()
+			for _, old in part:GetChildren() do
+				if old:IsA("JointInstance") then
+					old:Destroy()
+				end
 			end
-		end
-		local thigh, shin, boot = limb(
-			model,
-			side,
-			{ "Thigh", "Shin", "Foot" },
-			{ "Hip", "Knee", "Ankle" },
-			pelvis,
-			CFrame.new(s * b.hipAt[1], b.hipAt[2], b.hipAt[3]),
-			b.thigh,
-			b.shin,
-			b.legThick,
-			APRON,
-			SOOT,
-			leather,
-			skin,
-			v3(b.foot),
-			STRAP
-		)
-		mark(
-			"shin" .. side,
-			decoRod(model, shin, 0.5, b.legThick, CFrame.new(-0.7 * b.shin / 1.85, 0, 0), STRAP, leather)
-		)
-		local legs: { [string]: BasePart } = { thigh = thigh, shin = shin, boot = boot }
-		for name, part in legs do
-			if
-				meshPiece(
-					model,
-					"brute." .. name .. side,
-					part,
-					if name == "boot" then STRAP else APRON,
-					leather
-				)
-			then
-				hide(name .. side, part)
+			loose(part)
+			part.CanTouch = false
+			part.CastShadow = false
+			local weld = Instance.new("Weld")
+			weld.Part0 = rigRoot
+			weld.Part1 = part
+			weld.C0 = if motor then motor.C0 else (source :: BasePart).CFrame:ToObjectSpace(child.CFrame)
+			weld.C1 = if motor then motor.C1 else CFrame.identity
+			weld.Parent = part
+			if flame then
+				-- his flame: Neon, warm, always lit for now (the light habits come in a later update)
+				local c = EmberWatcher.Flame.Neon
+				part.Material = Enum.Material.Neon
+				part.Color = Color3.fromRGB(c[1], c[2], c[3])
+				part.Name = "EW_Flame"
+			else
+				part:AddTag(tag)
 			end
+			part.Parent = model
 		end
 	end
-
-	-- the close-up body: head, jaw, torso and apron over their blocks; ember slits and cracks as Neon meshes
-	local body: { [string]: BasePart } = { head = head, jaw = jaw, torso = chest, apron = pelvis }
-	for name, at in body do
-		meshPiece(model, "brute." .. name, at, SOOT, skin)
-	end
-	local glows: { [string]: BasePart } = { eyes = head, embers = chest }
-	for name, at in glows do
-		local glow = meshPiece(model, "brute." .. name, at, EMBER, Enum.Material.Neon)
-		if glow then
-			glow.Name = if name == "eyes" then "Eye" else "Ember"
-			if name == "eyes" then
-				-- the eye glow mesh is tiny and Neon: it stays under Performance too
-				glow:RemoveTag("Detail")
-			end
-		end
-	end
-	for group, parts in blocks do
-		-- the ember and eye block slits sit on the old block body and float off the light meshes: once their
-		-- close-up mesh loaded they are never drawn (Performance keeps the eye glow mesh and has no chest embers)
-		local glowGroup = (group == "embers" or group == "eyes") and meshCache["brute." .. group] ~= nil
-		if glowGroup or meshCache["brute." .. group .. ".perf"] ~= nil then
-			-- a light mesh stands in under Performance: the blocks are never drawn (they stay for the skeleton)
-			for _, part in parts do
-				part.Transparency = 1
-			end
-		elseif meshCache["brute." .. group] ~= nil then
-			for _, part in parts do
-				part:AddTag("DetailFallback")
-			end
-		end
-	end
-
-	-- the flue out of his hump (the close-up torso carries it; the scan rebuild's flue.json, chest frame): coal
-	-- smoke breathed up and back from its mouth
-	if meshCache["brute.torso"] then
-		local up = Vector3.new(-0.121, 0.856, 0.503).Unit
-		local right = up:Cross(Vector3.zAxis).Unit
-		local flue = Instance.new("Attachment")
-		flue.Name = "Flue"
-		flue.CFrame = CFrame.fromMatrix(Vector3.new(-0.608, 2.643, 1.368), right, up)
-		flue.Parent = chest
-		local smoke = Instance.new("ParticleEmitter")
-		smoke.Name = "FlueSmoke"
-		smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
-		smoke.Color = ColorSequence.new(rgb(24, 22, 22), rgb(70, 66, 62))
-		smoke.Rate = 7
-		smoke.Lifetime = NumberRange.new(2, 3.5)
-		smoke.Speed = NumberRange.new(2.5, 4)
-		smoke.SpreadAngle = Vector2.new(12, 12)
-		smoke.EmissionDirection = Enum.NormalId.Top
-		smoke.Acceleration = Vector3.new(0, 1.5, 0)
-		smoke.RotSpeed = NumberRange.new(-30, 30)
-		smoke.Size =
-			NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 3.5) })
-		smoke.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.45),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		-- Performance keeps the smoke at a lower rate and a shorter trail (Client DetailController)
-		smoke:SetAttribute("LiteScale", 0.35)
-		smoke:AddTag("DetailEmitter")
-		smoke.Parent = flue
-	end
-	emitter(chest, {
-		Name = "Soot",
-		Texture = "rbxasset://textures/particles/smoke_main.dds",
-		Color = ColorSequence.new(rgb(30, 28, 28)),
-		Rate = 4,
-		Lifetime = NumberRange.new(1.5, 2.5),
-		Speed = NumberRange.new(1, 2),
-		EmissionDirection = Enum.NormalId.Top,
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 3) }),
-		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.6),
-			NumberSequenceKeypoint.new(1, 1),
-		}),
-	})
-	if core then
-		emitter(core, {
-			Name = "Sparks",
-			Texture = "rbxasset://textures/particles/fire_sparks_main.dds",
-			Color = ColorSequence.new(EMBER),
-			LightEmission = 1,
-			Rate = 6,
-			Lifetime = NumberRange.new(0.5, 1),
-			Speed = NumberRange.new(1, 3),
-			SpreadAngle = Vector2.new(50, 50),
-			Size = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.18),
-				NumberSequenceKeypoint.new(1, 0),
-			}),
-			Acceleration = Vector3.new(0, 4, 0),
-		})
-	end
+	dress(quality, "Detail")
+	dress(perf, "DetailFallback")
+	-- the flame's light, on an attachment at the wick (the client moves it with his animated head every frame)
+	local w = EmberWatcher.Flame.Wick
+	local headBone = rigRoot:FindFirstChild("Head", true)
+	local headAt = if headBone and headBone:IsA("Bone") then boneAt(headBone) else rigRoot.CFrame
+	local wick = Instance.new("Attachment")
+	wick.Name = "Wick"
+	wick.CFrame = rigRoot.CFrame:ToObjectSpace(headAt * CFrame.new(w[1], w[2], w[3]))
+	local light = Instance.new("PointLight")
+	light.Name = "Flame"
+	local f = EmberWatcher.Flame
+	light.Color = Color3.fromRGB(f.Color[1], f.Color[2], f.Color[3])
+	light.Brightness = f.Brightness
+	light.Range = f.Range
+	light.Shadows = f.Shadows
+	light.Parent = wick
+	wick.Parent = rigRoot
+	-- where his face is, for the grab camera (Client GrabController reads a part called Head); the client keeps
+	-- it on his animated head
+	local face = Instance.new("Part")
+	face.Name = "Head"
+	face.Size = Vector3.new(1.2, 1.2, 1.2)
+	face.Transparency = 1
+	loose(face)
+	face.CanTouch = false
+	face.CastShadow = false
+	local faceAt = rigRoot.CFrame:ToObjectSpace(headAt * CFrame.new(0, 1, 0))
+	face.CFrame = rigRoot.CFrame * faceAt
+	local faceWeld = Instance.new("Weld")
+	faceWeld.Name = "FaceWeld"
+	faceWeld.Part0 = rigRoot
+	faceWeld.Part1 = face
+	faceWeld.C0 = faceAt
+	faceWeld.Parent = face
+	face.Parent = model
+	model:SetAttribute("Body", "Ember")
+	return true
 end
 
 local KINDS: { [string]: (Model, BasePart) -> () } = {
 	Stalker = stalker,
 	Crawler = crawler,
-	Brute = brute,
+	Brute = function(model: Model, root: BasePart)
+		emberWatcher(model, root)
+	end,
 }
 
 -- Public ------------------------------------------------------------------------------------

@@ -51,7 +51,8 @@ function TimedEventSchedule.plan(dwell: number, lastCall: number, seed: number):
 	while #slots < TimedEvents.MaxPerStop do
 		local id = TimedEventSchedule.pick(rng, previous)
 		local slot = TimedEventSchedule.slot(id, warnAt)
-		if slot.endAt > limit then
+		local clear = TimedEvents.Events[id].clearOfEnd
+		if slot.endAt > limit or (clear and slot.endAt > dwell - clear) then
 			break
 		end
 		table.insert(slots, slot)

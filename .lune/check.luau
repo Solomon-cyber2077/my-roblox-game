@@ -39,6 +39,8 @@ local STEPS: { Step } = {
 	{ name = "tests", program = "lune", args = { "run", "test" } },
 	{ name = "R15 poses", program = "lune", args = { "run", "r15-avatar" } },
 	{ name = "R15 injuries", program = "lune", args = { "run", "r15-injury" } },
+	-- the Ember Watcher's rig matches its config, planted feet never slide, his claws reach every hold
+	{ name = "Ember Watcher", program = "lune", args = { "run", "ember" } },
 	-- every touch target on the phones and tablets meets the thumb minimum and none overlap (lib/TouchLayout)
 	{ name = "touch layout", program = "lune", args = { "run", "layout" } },
 	{ name = "audit", program = "lune", args = { "run", "audit" } },

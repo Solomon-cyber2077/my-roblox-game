@@ -39,7 +39,7 @@ describe("LootRoll boost", function()
 	end
 
 	it(
-		"makes Flashbulbs likelier at a stop the Stoker comes to, and nothing else changes without it",
+		"makes Flashbulbs likelier at a stop the Ember Watcher comes to, and nothing else changes without it",
 		function()
 			local plain = LootRoll.weights("ToolChest", "Mid", nil)
 			local boosted =
@@ -52,7 +52,7 @@ describe("LootRoll boost", function()
 		end
 	)
 
-	it("keeps the Stoker's lanterns snuffed only at rescue distance", function()
+	it("keeps the Ember Watcher's lanterns snuffed only at rescue distance", function()
 		local heat = Tuning.BruteRemake.Heat
 		expect(heat.Snuff).toBeLessThan(heat.Pull)
 		expect(heat.Pull).toBeLessThan(heat.Strike)

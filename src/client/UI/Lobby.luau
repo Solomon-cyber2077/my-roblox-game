@@ -490,22 +490,23 @@ function Lobby.mount(gui: ScreenGui)
 	local function renderLine()
 		local line = State.Get({ "lobby", "line" })
 		local known = type(line) == "table"
-		lineFixed = known and line.fixed == true
+		-- a newcomer in the hall fixes only the newcomer's own button; everyone else keeps their pick
+		-- and can still change it (owner, 12-09: a joiner made the others' 5/10 choice vanish). The run
+		-- still goes Short if a newcomer boards with the crew (RunDirector), so say so on the button.
+		local newcomerHere = known and line.fixed == true
+		lineFixed = newcomerHere and firstTime
 		lineButton:SetAttribute("Inert", lineFixed)
 		local route = if known then line.route else "Long"
 		local mine = if known and line.votes then line.votes[Session.userKey] else nil
 		if lineFixed and route == "First" then
-			-- a brand-new crew's 3-stop first run (Config/Endings.FirstLine)
 			lineButton.Text = `FIRST LINE · {Routes.length("First")} STOPS`
 		elseif lineFixed then
-			-- the line is set for a newcomer in the hall; only a newcomer reads it as their own first line
-			-- (owner, 12-08: a stranger joined and the button called the owner a New Hand)
-			lineButton.Text = if firstTime
-				then `{string.upper(route)} LINE · FIRST RIDE`
-				else `{string.upper(route)} LINE · NEWCOMER ABOARD`
+			lineButton.Text = `{string.upper(route)} LINE · FIRST RIDE`
 		else
-			myLine = mine or route
-			lineButton.Text = `{string.upper(myLine)} LINE · {Routes.length(myLine :: any)} STOPS`
+			myLine = mine or (if newcomerHere then "Long" else route)
+			lineButton.Text = if newcomerHere
+				then `{string.upper(myLine)} LINE · NEWCOMER RIDES SHORT`
+				else `{string.upper(myLine)} LINE · {Routes.length(myLine :: any)} STOPS`
 		end
 		Ui.setButtonEnabled(lineButton, not lineFixed)
 	end
@@ -664,6 +665,17 @@ function Lobby.mount(gui: ScreenGui)
 			then `  ·  DEEPEST STOP {deepest}`
 			else ""}`
 		savingLabel.Text = if profile.saving == "Offline" then "NOT SAVING" else ""
+		-- the Supplies counter reads Unpack for this player once they packed (a local change only)
+		local spot = Workspace:FindFirstChild("SuppliesPrompt", true)
+		local supplyPrompt = spot and spot:FindFirstChildOfClass("ProximityPrompt")
+		if supplyPrompt then
+			if supplyPrompt:GetAttribute("PackText") == nil then
+				supplyPrompt:SetAttribute("PackText", supplyPrompt.ActionText)
+			end
+			supplyPrompt.ActionText = if profile.supply
+				then "Unpack"
+				else supplyPrompt:GetAttribute("PackText")
+		end
 	end
 	State.Observe("private", { "profile" }, renderProfile)
 

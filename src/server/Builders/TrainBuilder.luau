@@ -1060,7 +1060,11 @@ function TrainBuilder.build(origin: CFrame, parent: Instance?): Built
 				true
 			)
 			net.Transparency = 0.35
-			for x = x0 + 2, x1 - 2, 6 do
+			-- a bracket every 9 studs, ends included (was 6: the train's parts slimmed, owner 12-09)
+			local span = x1 - x0 - 4
+			local brackets = math.max(2, math.floor(span / 9) + 1)
+			for k = 0, brackets - 1 do
+				local x = x0 + 2 + span * k / (brackets - 1)
 				strut(
 					Vector3.new(x, 8.3, side * (LINE_IN - 0.06)),
 					Vector3.new(x, 7.81, side * (LINE_IN - 1.45)),
@@ -1702,7 +1706,7 @@ function TrainBuilder.build(origin: CFrame, parent: Instance?): Built
 		model,
 		1.4,
 		0.4,
-		at(64.8, 11.2, 1.2),
+		at(64.8, 10.75, 1.2), -- standing on the boiler (it floated half a stud above it)
 		C.brass,
 		{ material = Enum.Material.Metal, collide = false }
 	).Name =

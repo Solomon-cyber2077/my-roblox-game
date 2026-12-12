@@ -9,14 +9,14 @@ describe("GrabLook", function()
 		expect(GrabLook.look("Brute", false, true)).toBe(nil)
 	end)
 
-	it("gives the Stalker cold, the Stoker heat, and leaves the Crawler and the old Brute alone", function()
+	it("gives the Stalker cold, the Ember Watcher heat, the Crawler nothing", function()
 		expect(GrabLook.look("Stalker", true, true)).toBe("Cold")
 		expect(GrabLook.look("Brute", true, true)).toBe("Heat")
 		expect(GrabLook.look("Brute", true, false)).toBe(nil)
 		expect(GrabLook.look("Crawler", true, true)).toBe(nil)
 	end)
 
-	it("has a camera move for every Stalker hold and every Stoker hold", function()
+	it("has a camera move for every Stalker hold and every Ember Watcher hold", function()
 		for _, def in Grabs.Kinds.Stalker do
 			expect(GrabLook.move(def.id) ~= nil).toBe(true)
 		end

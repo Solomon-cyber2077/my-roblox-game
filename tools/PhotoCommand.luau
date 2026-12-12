@@ -136,7 +136,9 @@ local function defaultFreeze(model)
 end
 
 local function label(model, text)
-	local adornee = model:FindFirstChild("Head") or model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart")
+	local adornee = model:FindFirstChild("Head")
+		or model.PrimaryPart
+		or model:FindFirstChildWhichIsA("BasePart")
 	if not adornee then
 		return
 	end
@@ -184,7 +186,9 @@ function PhotoCommand.run(player, opts)
 	rig.Name = RIG_NAME
 	rig.Parent = Workspace
 
-	local report = { `photo: row of {#opts.kinds} centered {center.X // 1},{center.Y // 1},{center.Z // 1}, all slots verified open` }
+	local report = {
+		`photo: row of {#opts.kinds} centered {center.X // 1},{center.Y // 1},{center.Z // 1}, all slots verified open`,
+	}
 	for i, kind in opts.kinds do
 		local spot = spots[i]
 		local face = CFrame.lookAt(spot, Vector3.new(origin.X, spot.Y, origin.Z))
@@ -197,8 +201,8 @@ function PhotoCommand.run(player, opts)
 			-- sit the model's bottom on the ground
 			local bbox, size = model:GetBoundingBox()
 			local lift = spot.Y - (bbox.Position.Y - size.Y / 2)
-			model:PivotTo(model:GetPivot() + Vector3.new(0, lift, 0))
-			;(opts.freeze or defaultFreeze)(model)
+			model:PivotTo(model:GetPivot() + Vector3.new(0, lift, 0));
+			(opts.freeze or defaultFreeze)(model)
 			label(model, kind)
 			local p = model:GetPivot().Position
 			table.insert(

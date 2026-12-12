@@ -1108,9 +1108,17 @@ function Hud.mount(gui: ScreenGui)
 				SliceCenter = Theme.Image.cardLeather.slice,
 				SliceScale = 0.16,
 				ImageTransparency = if faint then 0.75 else 0.1,
+				Active = true,
 				Parent = backpack,
 			})
 			Ui.corner(2).Parent = cell
+			-- an empty slot clicked or tapped empties the hand
+			cell.InputBegan:Connect(function(input)
+				local t = input.UserInputType
+				if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+					hold(nil)
+				end
+			end)
 		end
 		local cursor = 0
 		local heavy = 0
@@ -1267,13 +1275,13 @@ function Hud.mount(gui: ScreenGui)
 						pressedLong = false -- the release that ends a press-and-hold is not a tap
 						return
 					end
-					-- a click or tap holds a tool; on the one in hand it uses it (touch has no E)
-					if def.kind == "Tool" then
-						if inHand then
-							Net.Fire("UseItem", index)
-						else
-							hold(index)
-						end
+					-- a click or tap holds a tool; on the one in hand, or on anything that is not a tool,
+					-- it empties the hand (owner, 12-10: players can hold anything or nothing). Using
+					-- is E on a keyboard and a tap on the world on touch
+					if def.kind == "Tool" and not inHand then
+						hold(index)
+					else
+						hold(nil)
 					end
 				end)
 				button.MouseButton2Click:Connect(function()
@@ -1428,8 +1436,10 @@ function Hud.mount(gui: ScreenGui)
 			local itemId = inv and inv.items and inv.items[slot]
 			if itemId and Items[itemId] and Items[itemId].kind == "Tool" then
 				hold(Inventory.select(inv, handSlot, slot))
-				return Enum.ContextActionResult.Sink
+			else
+				hold(nil) -- an empty slot or a non-tool: an empty hand
 			end
+			return Enum.ContextActionResult.Sink
 		end
 		return Enum.ContextActionResult.Pass
 	end
@@ -1445,8 +1455,21 @@ function Hud.mount(gui: ScreenGui)
 		Enum.KeyCode.Six
 	)
 	-- E uses the tool in hand, but only while no interact prompt (Pick up, Pull free) is on E
+	-- A tap of E uses it; a hold never does (owner, 12-10: the game always tells a press from a hold).
+	-- The use fires on release of a short press, and not at all if a prompt was on E when it began.
+	local E_TAP = 0.25 -- seconds: longer than this is a hold
+	local eDownAt: number? = nil
 	ContextActionService:BindAction("LTO_UseHand", function(_, inputState)
-		if inputState ~= Enum.UserInputState.Begin or not container.Visible or handSlot == nil then
+		if inputState == Enum.UserInputState.Begin then
+			eDownAt = if promptOnE() then nil else os.clock()
+			return Enum.ContextActionResult.Pass
+		end
+		if inputState ~= Enum.UserInputState.End then
+			return Enum.ContextActionResult.Pass
+		end
+		local downAt = eDownAt
+		eDownAt = nil
+		if downAt == nil or os.clock() - downAt > E_TAP or not container.Visible or handSlot == nil then
 			return Enum.ContextActionResult.Pass
 		end
 		local inv = State.GetPrivate({ "inventory" })
