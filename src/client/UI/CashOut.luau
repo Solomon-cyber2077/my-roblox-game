@@ -31,7 +31,9 @@ local ICON = 104
 -- (Logic/TouchCluster.Size) and it sits bottom-left, clear of the touch buttons and under the route
 -- ballot; `lune run layout` checks it on real screens.
 local COMPACT = { maxWidth = 400, height = 120, pad = 10, margin = 8, title = 15, body = 12 }
-local COMPACT_TITLE = `STOP {Tuning.Run.CashOutStop} - CASH OUT OR RIDE ON?`
+local function compactTitle(stop: number): string
+	return `STOP {stop} - CASH OUT OR RIDE ON?`
+end
 local COMPACT_BODY =
 	`Cash out: keep what you earned. Ride on: +{Tuning.Economy.BrassVictoryAlive} Brass at the last stop.`
 
@@ -95,6 +97,11 @@ function CashOut.mount(gui: ScreenGui)
 	local function offer(): Types.CashOutOffer?
 		return State.Get({ "run", "cashOut" }) :: Types.CashOutOffer?
 	end
+	-- the stop this offer belongs to: stop five, or stop one on a first run
+	local function stopNow(): number
+		local current = offer()
+		return if current then current.stop else Tuning.Run.CashOutStop
+	end
 
 	local cashOut = Ui.button("CASH OUT", "Secondary", function()
 		Net.Fire("CashOut")
@@ -153,7 +160,7 @@ function CashOut.mount(gui: ScreenGui)
 					card.Position = UDim2.new(0, (maxRight - half - origin.X) / s, 1, -170)
 				end
 			end
-			title.Text = `STOP {Tuning.Run.CashOutStop} - YOUR FARE IS EARNED`
+			title.Text = `STOP {stopNow()} - YOUR FARE IS EARNED`
 			title.TextSize, body.TextSize = 21, 13
 			title.Position, title.Size = UDim2.fromOffset(textLeft, 12), UDim2.new(1, -textLeft - 16, 0, 26)
 			body.Text =
@@ -180,7 +187,7 @@ function CashOut.mount(gui: ScreenGui)
 		card.AnchorPoint = Vector2.new(0, 1)
 		card.Position = UDim2.fromOffset(u(left - origin.X), u(bottom - origin.Y))
 		card.Size = UDim2.fromOffset(u(w), u(C.height))
-		title.Text, body.Text = COMPACT_TITLE, COMPACT_BODY
+		title.Text, body.Text = compactTitle(stopNow()), COMPACT_BODY
 		title.TextSize, body.TextSize = u(C.title), u(C.body)
 		title.Position, title.Size =
 			UDim2.fromOffset(u(C.pad), u(6)), UDim2.fromOffset(u(w - 2 * C.pad), u(20))

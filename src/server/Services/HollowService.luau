@@ -867,6 +867,9 @@ local function seize(hollow: Hollow, target: Player, through: { def: Grabs.Def, 
 	hollow.model:SetAttribute("WarningTarget", nil)
 	NetService.Fire("Fx", target, "Grabbed", { style = def.id, kind = hollow.kind })
 	Registry.TelemetryService.Grabbed(target, hollow.kind)
+	if Registry.RunDirector.IsIntro() then
+		Registry.TutorialService.Step(target, "grabbed")
+	end
 	return true
 end
 
@@ -2785,7 +2788,10 @@ function HollowService.Configure(hazards: Types.HazardParams)
 	end
 	table.clear(offTrainAt)
 	scripted = {
-		pending = tier ~= nil and tier.scriptedGrab and (hazards.stop or 1) == T.ScriptedGrab.Stop,
+		-- the tutorial ride has one stop: its teaching Hollow comes there
+		pending = tier ~= nil
+			and tier.scriptedGrab
+			and (hazards.stop or 1) == (if Registry.RunDirector.IsIntro() then 1 else T.ScriptedGrab.Stop),
 		hollow = nil,
 	}
 	-- E2's arm when it runs (hazards.sighting), else the Config/Tutorial flag

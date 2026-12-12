@@ -36,13 +36,16 @@ type Car = {
 	departing: boolean,
 	since: number?, -- unix seconds the first rider boarded (the crew queue's order, MatchmakingService)
 	soloSince: number?, -- when the rider was left alone (Logic/CarBoarding)
-	generation: number, -- bumped each time the car empties: a fresh queue ticket per crew
+	generation: number, -- a fresh queue ticket when the car empties or reopens after departure
 	inside: CFrame, -- on the aisle at standing height, facing the door
 	outside: CFrame, -- on the platform before the door, facing away from it
 }
 
 local cars: { Car } = {}
 local aboard: { [Player]: number } = {}
+type CarTransfer = { index: number, trace: string, matchId: string? }
+local carTransfers: { [Player]: CarTransfer } = {}
+local nextTrainTransfers: { [Player]: string } = {}
 
 -- A car under its own server: the reserved server a car teleported to.
 local IS_CAR_SERVER = game.PrivateServerId ~= "" and game.PrivateServerOwnerId == 0
@@ -145,18 +148,76 @@ local function leave(player: Player, index: number)
 	place(player, car.outside * CFrame.new((math.random() - 0.5) * 3, 0, 0))
 end
 
--- Teleports the car's players to a fresh reserved server, where the run starts on arrival; or, for a crew the
--- cross-server queue formed (MatchmakingService), into that crew's shared reserved server.
-local function teleport(crew: { Player }, match: CrewQueue.Match?): boolean
+local function reopenCar(car: Car)
+	if car.departing and #car.players > 0 then
+		car.generation += 1
+	end
+	car.departing = false
+	car.startedAt = CarBoarding.afterLeave(rules(car), now())
+	car.soloSince = nil
+	car.soloSince = CarBoarding.afterChange(rules(car), now())
+	publish()
+end
+
+local function reopenAfterTransfer(index: number)
+	local car = cars[index]
+	for _, player in car.players do
+		if carTransfers[player] then
+			return
+		end
+	end
+	if car.departing then
+		reopenCar(car)
+	end
+end
+
+local function returnToPlatform(player: Player, index: number)
+	if aboard[player] ~= index then
+		return
+	end
+	remove(player)
+	place(player, cars[index].outside)
+	NetService.Fire("Notify", player, "Warning", "The train could not leave. Board a car to try again.")
+end
+
+local function recordTransferFailure(
+	player: Player,
+	to: string,
+	matchId: string?,
+	trace: string,
+	reason: string
+)
+	Safe.call(
+		"CarService.transferFailed",
+		Registry.TelemetryService.TransferFailed,
+		player,
+		to,
+		matchId,
+		trace,
+		reason
+	)
+end
+
+-- Teleports riders to the match's reserved server or starts a fresh one for the car.
+local function teleport(crew: { Player }, index: number, match: CrewQueue.Match?): boolean
+	local trace = Registry.TelemetryService.NewTrace()
+	local transfer = { index = index, trace = trace, matchId = match and match.matchId }
+	local riders = {}
 	local userIds = {}
 	for _, player in crew do
-		table.insert(userIds, player.UserId)
+		if aboard[player] == index and player.Parent and not carTransfers[player] then
+			carTransfers[player] = transfer
+			table.insert(riders, player)
+			table.insert(userIds, player.UserId)
+		end
 	end
-	local trace = Registry.TelemetryService.NewTrace()
+	if #riders == 0 then
+		return false
+	end
 	Safe.call(
 		"CarService.transferMark",
 		Registry.TelemetryService.Transferring,
-		crew,
+		riders,
 		"car",
 		match and match.matchId,
 		trace
@@ -178,19 +239,28 @@ local function teleport(crew: { Player }, match: CrewQueue.Match?): boolean
 			legacy.ShouldReserveServer = true
 			options:SetTeleportData({ carRun = true, crew = userIds, trace = trace })
 		end
-		TeleportService:TeleportAsync(game.PlaceId, crew, options)
+		TeleportService:TeleportAsync(game.PlaceId, riders, options)
 	end)
 	if not ok then
+		for _, player in riders do
+			if carTransfers[player] == transfer then
+				carTransfers[player] = nil
+				recordTransferFailure(player, "car", transfer.matchId, trace, "request_error")
+			end
+		end
 		warn(`[CarService] teleport failed: {err}`)
 	end
 	return ok
 end
 
 -- A matched teleport that failed: try again a few times before the car opens up.
-local function retry(crew: { Player }, match: CrewQueue.Match): boolean
+local function retry(crew: { Player }, index: number, generation: number, match: CrewQueue.Match): boolean
 	for _ = 2, Tuning.Cars.TeleportTries do
 		task.wait(1)
-		if teleport(crew, match) then
+		if cars[index].generation ~= generation then
+			return false
+		end
+		if teleport(crew, index, match) then
 			return true
 		end
 	end
@@ -199,10 +269,14 @@ end
 
 local function depart(index: number, match: CrewQueue.Match?)
 	local car = cars[index]
+	local generation = car.generation
 	car.departing = true
 	publish()
 	task.delay(Tuning.Cars.FadeSeconds, function()
 		Safe.call("CarService.depart", function()
+			if car.generation ~= generation then
+				return
+			end
 			local crew = table.clone(car.players)
 			if match then
 				-- only the riders the match counted: someone who boarded since waits for the next crew
@@ -213,8 +287,7 @@ local function depart(index: number, match: CrewQueue.Match?)
 				end
 			end
 			if #crew == 0 then
-				car.departing = false
-				publish()
+				reopenCar(car)
 				return
 			end
 			if RunService:IsStudio() then
@@ -234,18 +307,18 @@ local function depart(index: number, match: CrewQueue.Match?)
 					"Warning",
 					"A run is underway on this server. Try again when it ends."
 				)
-			elseif teleport(crew, match) then
-				return -- they stay aboard, black, until they leave the server
-			elseif match and retry(crew, match) then
+			elseif teleport(crew, index, match) then
+				return -- they stay aboard until they leave the server or the transfer fails
+			elseif match and retry(crew, index, generation, match) then
+				return
+			elseif car.generation ~= generation then
 				return
 			else
-				NetService.FireList("Notify", crew, "Warning", "The train could not leave. Try again.")
+				for _, player in crew do
+					returnToPlatform(player, index)
+				end
 			end
-			car.departing = false
-			car.startedAt = CarBoarding.afterLeave(rules(car), now())
-			car.soloSince = nil -- a lone rider waits again before the next try
-			car.soloSince = CarBoarding.afterChange(rules(car), now())
-			publish()
+			reopenCar(car)
 		end)
 	end)
 end
@@ -411,8 +484,18 @@ end
 
 -- NEXT TRAIN on the spectator bar (newcomer audit 12-08: players taken out mid-run left the game a median 19 s
 -- later, with no way back to a hall): an eliminated member of a running run goes to a public Depot Hall.
--- Giving up the run also gives up a flare revival.
-local nextTrainSent: { [Player]: number } = {}
+-- A successful transfer leaves the run. A failed transfer returns the player to spectating.
+local function failNextTrain(player: Player, trace: string, reason: string)
+	if nextTrainTransfers[player] ~= trace then
+		return
+	end
+	nextTrainTransfers[player] = nil
+	Registry.CrewService.SetNextTrainPending(player, false)
+	recordTransferFailure(player, "hall", nil, trace, reason)
+	NetService.Fire("Fx", player, "NextTrainFailed", {})
+	NetService.Fire("Notify", player, "Info", "The next train could not be reached. Try again.")
+end
+
 function CarService.NextTrain(player: Player): boolean
 	if not Registry.CrewService.IsMember(player) or Registry.CrewService.Status(player) ~= "Eliminated" then
 		return false
@@ -420,14 +503,12 @@ function CarService.NextTrain(player: Player): boolean
 	if not RunRules.isRunPhase(Registry.RunDirector.Phase() :: any) then
 		return false
 	end
-	local t = os.clock()
-	local sent = nextTrainSent[player]
-	if sent ~= nil and t - sent < Again.HallRetrySeconds then
-		return false
+	if nextTrainTransfers[player] then
+		return true
 	end
-	nextTrainSent[player] = t
-	Registry.CrewService.Forfeit(player)
 	local trace = Registry.TelemetryService.NewTrace()
+	nextTrainTransfers[player] = trace
+	Registry.CrewService.SetNextTrainPending(player, true)
 	Safe.call("CarService.nextTrainAct", Registry.TelemetryService.Act, player, "next_train", "spectate")
 	Safe.call(
 		"CarService.transferMark",
@@ -437,15 +518,16 @@ function CarService.NextTrain(player: Player): boolean
 		nil,
 		trace
 	)
-	local options = Instance.new("TeleportOptions")
-	options:SetTeleportData({ trace = trace })
-	local ok, err = pcall(TeleportService.TeleportAsync, TeleportService, game.PlaceId, { player }, options)
+	local ok, err = pcall(function()
+		local options = Instance.new("TeleportOptions")
+		options:SetTeleportData({ trace = trace })
+		TeleportService:TeleportAsync(game.PlaceId, { player }, options)
+	end)
 	if not ok then
-		nextTrainSent[player] = nil
 		warn(`[CarService] next train teleport failed: {err}`)
-		NetService.Fire("Notify", player, "Info", "The next train could not be reached. Try again.")
+		failNextTrain(player, trace, "request_error")
 	end
-	return ok
+	return true
 end
 
 function CarService.Start()
@@ -453,12 +535,19 @@ function CarService.Start()
 		CarService.RideSolo(player)
 	end)
 	NetService.Handle("NextTrain", function(player)
-		CarService.NextTrain(player)
+		if not CarService.NextTrain(player) then
+			NetService.Fire("Fx", player, "NextTrainFailed", {})
+		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
-		nextTrainSent[player] = nil
+		nextTrainTransfers[player] = nil
+		local transfer = carTransfers[player]
+		carTransfers[player] = nil
+		remove(player)
+		if transfer then
+			reopenAfterTransfer(transfer.index)
+		end
 	end)
-	Players.PlayerRemoving:Connect(remove)
 	-- a player who resets in a car comes back in it
 	local function watch(player: Player)
 		player.CharacterAdded:Connect(function()
@@ -474,12 +563,23 @@ function CarService.Start()
 	for _, player in Players:GetPlayers() do
 		watch(player)
 	end
-	TeleportService.TeleportInitFailed:Connect(function(player)
-		local index = aboard[player]
-		if index and cars[index].departing then
-			remove(player)
-			place(player, cars[index].outside)
-			NetService.Fire("Notify", player, "Warning", "The train could not leave. Try again.")
+	TeleportService.TeleportInitFailed:Connect(function(player, result, _, placeId, options)
+		if placeId ~= game.PlaceId then
+			return
+		end
+		local data = options:GetTeleportData()
+		if type(data) ~= "table" or type(data.trace) ~= "string" then
+			return
+		end
+		local trace: string = data.trace
+		local transfer = carTransfers[player]
+		if transfer and transfer.trace == trace then
+			carTransfers[player] = nil
+			recordTransferFailure(player, "car", transfer.matchId, trace, result.Name)
+			returnToPlatform(player, transfer.index)
+			reopenAfterTransfer(transfer.index)
+		else
+			failNextTrain(player, trace, result.Name)
 		end
 	end)
 

@@ -218,7 +218,7 @@ end
 -- the ledger's words for Hands left behind, Design step 8; the stop shows under STOPS REACHED).
 -- `stop` is where the run ended (run.nextStop).
 -- The run ticket's stamp. A Short Line victory is stamped SHORT LINE (Design step 10).
-function RunLog.final(outcome: Types.Outcome?, stop: number?, short: boolean?): string
+function RunLog.final(outcome: Types.Outcome?, stop: number?, short: boolean?, cashStop: number?): string
 	if outcome == "Victory" then
 		return if short then "SHORT LINE" else "LONG LINE"
 	end
@@ -226,7 +226,7 @@ function RunLog.final(outcome: Types.Outcome?, stop: number?, short: boolean?): 
 		return `TRAIN LOST AT STOP {stop or 1}`
 	end
 	if outcome == "CashedOut" then
-		return `CASHED OUT AT STOP {Tuning.Run.CashOutStop}`
+		return `CASHED OUT AT STOP {cashStop or Tuning.Run.CashOutStop}`
 	end
 	return Premise.NotRecalled
 end

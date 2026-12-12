@@ -54,6 +54,8 @@ type RunState = {
 	stationsCleared: number,
 	runTier: number,
 	cashOut: Types.CashOutOffer?, -- the stop-five cash-out while the junction after it runs
+	cashOutStop: number?, -- the stop of the last cash-out taken this run (first-run ones are stop 1)
+	intro: boolean, -- the first visit's one-stop tutorial ride (Tuning.Run.Intro)
 	cashedOut: { [string]: string }, -- user id -> display name of everyone who cashed out this run
 	lastArchetype: string?,
 	chosen: Types.RouteOption?,
@@ -94,6 +96,7 @@ local state: RunState = {
 	stationsCleared = 0,
 	runTier = 1,
 	cashOut = nil,
+	intro = false,
 	cashedOut = {},
 	lastArchetype = nil,
 	chosen = nil,
@@ -201,6 +204,10 @@ local function cleanupRun()
 	state.village = nil
 	state.cashOut = nil
 	StateService.Set({ "run", "cashOut" }, nil)
+	state.cashOutStop = nil
+	StateService.Set({ "run", "cashOutStop" }, nil)
+	state.intro = false
+	StateService.Set({ "run", "intro" }, nil)
 	state.cashedOut = {}
 	StateService.Set({ "run", "cashedOut" }, nil)
 	StateService.Set({ "run", "station" }, nil)
@@ -233,6 +240,9 @@ local function chooseRoute(crew: { Player })
 	local firstLine = Routes.firstLine(Registry.TutorialService.BrandNewCount(crew), #crew)
 	state.route = Routes.decide(#newHands > 0 or forced, state.arms[e1.id], short, long, firstLine)
 	state.stopCount = Routes.length(state.route)
+	if state.intro then
+		state.route, state.stopCount = "Short", Tuning.Run.Intro.Stops
+	end
 	StateService.Set({ "run", "stopCount" }, state.stopCount)
 	exposeArm(e1, newHands)
 end
@@ -289,6 +299,12 @@ local function openBallot()
 	-- a first run's first leg is short (Design step 10: its cruise within 25 s)
 	local firstLegKm = if state.tutorial == 1 then Tuning.Run.FirstLegKm else nil
 	local options = RouteGen.options(state.seed, leg, stops, state.lastArchetype, firstLegKm)
+	if state.intro then
+		-- the tutorial ride's route is set: one ticket to its own small stop, no sealed mystery
+		options = { options[1] }
+		options[1].archetype = "Tutorial"
+		state.forceMystery = false
+	end
 	local forced = state.forceArchetype
 	if forced and leg <= stops then
 		for _, option in options do
@@ -297,7 +313,8 @@ local function openBallot()
 	end
 	state.forceArchetype = nil
 	local roll = Rng.new(Rng.derive(state.seed, "mystery", leg)):next()
-	local offered = state.forceMystery and leg <= stops or Mystery.offers(state.mystery, leg, stops, roll)
+	local offered = not state.intro
+		and (state.forceMystery and leg <= stops or Mystery.offers(state.mystery, leg, stops, roll))
 	local sealed: { [number]: Types.RouteOption } = {}
 	local real = if offered
 		then Mystery.pick(rng:NextInteger(1, 2147483646), leg, stops, state.lastArchetype, options)
@@ -316,17 +333,22 @@ Enter.Junction = function()
 	openBallot()
 	-- the stop-five cash-out: offered to each living crew member aboard as the stop departed
 	local departed = state.nextStop - 1
-	if CashOut.offered(state.stopCount, departed) then
+	local firstRun = CashOut.firstRunOffered(state.stopCount, departed)
+	if firstRun or CashOut.offered(state.stopCount, departed) then
 		local ids: { number } = {}
 		for _, player in Registry.CrewService.AlivePlayers() do
-			if Registry.CrewService.IsAboard(player) then
+			local profile = if firstRun then Registry.DataService.GetProfile(player) else nil
+			local eligible = not firstRun or (profile ~= nil and (profile.stats.runs or 0) == 0)
+			if eligible and Registry.CrewService.IsAboard(player) then
 				table.insert(ids, player.UserId)
 				Registry.TelemetryService.Feature(player, "cashout", "offered")
 			end
 		end
 		local seconds = RunRules.duration("Junction", context()) or Tuning.Run.JunctionSeconds
-		state.cashOut = CashOut.open(departed, ids, now() + seconds)
-		StateService.Set({ "run", "cashOut" }, state.cashOut)
+		if #ids > 0 then
+			state.cashOut = CashOut.open(departed, ids, now() + seconds)
+			StateService.Set({ "run", "cashOut" }, state.cashOut)
+		end
 	end
 end
 
@@ -378,7 +400,8 @@ Enter.Cruise = function()
 		state.ahead = { seed = seed, archetype = option.archetype, lootMul = ahead.lootMul, plan = plan }
 		Registry.StationService.Prepare(plan, arch.name, seed)
 	end
-	Registry.TrainService.BeginLeg(option.distanceKm, state.cruiseSeconds, level, d, state.tutorial)
+	local scripted = state.intro and state.nextStop == 1 -- the tutorial ride: one leak, in the newcomer's car
+	Registry.TrainService.BeginLeg(option.distanceKm, state.cruiseSeconds, level, d, state.tutorial, scripted)
 	local coalCost = Ledger.legCoalCost(train, option.distanceKm)
 	local destination: Types.Destination = if state.sealed
 		then Mystery.sealed(option.distanceKm, coalCost, option.archetype)
@@ -892,6 +915,38 @@ function RunDirector.Launch(crew: { Player }): boolean
 	return true
 end
 
+-- The first visit's tutorial ride (Tuning.Run.Intro) for one new player: a solo run of
+-- Intro.Stops stops, started at once in this server. False when a run is already under way.
+function RunDirector.LaunchIntro(player: Player): boolean
+	if state.phase ~= "Lobby" and state.phase ~= "Countdown" then
+		return false
+	end
+	state.intro = true
+	StateService.Set({ "run", "intro" }, true)
+	if not RunDirector.Launch({ player }) then
+		state.intro = false
+		StateService.Set({ "run", "intro" }, nil)
+		return false
+	end
+	return true
+end
+
+function RunDirector.IsIntro(): boolean
+	return state.intro
+end
+
+-- SKIP on the tutorial ride, before its stop: the run is called off and the crew walk into the hall.
+function RunDirector.CancelIntro(): boolean
+	if not state.intro or not RunRules.isRunPhase(state.phase) or state.phase == "Dwell" then
+		return false
+	end
+	if state.phase ~= "Boarding" and state.phase ~= "Junction" and state.phase ~= "Cruise" then
+		return false
+	end
+	transition("Lobby", nil)
+	return true
+end
+
 function RunDirector.Phase(): Phase
 	return state.phase
 end
@@ -926,13 +981,20 @@ function RunDirector.RunId(): string
 	return state.runId
 end
 
+-- The stop the open (or last taken) cash-out belongs to: Tuning.Run.CashOutStop unless a first-run one.
+function RunDirector.CashOutStop(): number
+	return if state.cashOut then state.cashOut.stop else (state.cashOutStop or Tuning.Run.CashOutStop)
+end
+
 -- The stop-five cash-out: nil when `player` may take it now (and it is recorded), else why not.
 function RunDirector.ClaimCashOut(player: Player, aboard: boolean): string?
 	local offer = state.cashOut
 	local why = CashOut.check(offer, player.UserId, aboard, now())
 	if why == nil and offer then
 		CashOut.take(offer, player.UserId)
+		state.cashOutStop = offer.stop
 		StateService.Set({ "run", "cashOut" }, offer)
+		StateService.Set({ "run", "cashOutStop" }, offer.stop)
 		-- kept to the run's end: the run ticket tells them apart from the crew who were lost
 		state.cashedOut[tostring(player.UserId)] = player.DisplayName
 		StateService.Set({ "run", "cashedOut" }, table.clone(state.cashedOut))

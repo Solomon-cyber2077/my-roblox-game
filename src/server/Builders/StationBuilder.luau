@@ -26,6 +26,7 @@ local Stations = require(Shared.Config.Stations)
 local Surfaces = require(Shared.Config.Surfaces)
 
 local BuildingBuilder = require(script.Parent.BuildingBuilder)
+local PhoneSlim = require(script.Parent.PhoneSlim)
 local FurnitureKit = require(script.Parent.FurnitureKit)
 local RoomDecor = require(script.Parent.RoomDecor)
 local SignArt = require(script.Parent.SignArt)
@@ -809,6 +810,11 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 	-- life at a remade stop (Tuning.StationLife): marks only, the crows and moving pieces are the clients'
 	if StationLife.enabled(plan.archetype) then
 		StationLife.dress(plan, model, slabParts, L)
+	end
+
+	-- a stop laid out by its town plan: its Performance build slimmed for phones (Builders/PhoneSlim)
+	if plan.town then
+		PhoneSlim.apply(model)
 	end
 
 	-- Small decor a phone may leave out (the Performance setting; Controllers/DetailController hides

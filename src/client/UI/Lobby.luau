@@ -680,6 +680,10 @@ function Lobby.mount(gui: ScreenGui)
 		end
 	end
 	State.Observe("private", { "profile" }, renderProfile)
+	local autoStartAt: number? = nil
+	State.Observe("private", { "lobby", "autoStartAt" }, function(at)
+		autoStartAt = at
+	end)
 
 	RunService.RenderStepped:Connect(function()
 		local member = Session.isMember()
@@ -719,15 +723,23 @@ function Lobby.mount(gui: ScreenGui)
 			rows = `RELIEF EN ROUTE  ·  STOP {stop} OF {stopCount}\nNEXT RELIEF AFTER THIS ONE`
 		elseif phase == "Countdown" then
 			local remaining = math.max((run.phaseEndsAt or now) - now, 0)
-			status.Text = `DEPARTING IN {Format.clock(remaining)}`
-			detail.Text = `{readyCount} ready to depart`
+			status.Text = `BOARDING IN {Format.clock(remaining)}`
+			detail.Text = if firstTime and not mine
+				then "Press START to board."
+				else `{readyCount} ready to depart`
 			readyButton.Text = if mine then "CANCEL" else "START"
 			Ui.setButtonEnabled(readyButton, true)
 			rows = `BOARDING NOW  ·  DEPARTS {Format.clock(remaining)}\n{readyCount} CREW READY`
 		else
-			status.Text = if firstTime then "YOUR FIRST RUN: PRESS START" else "WAITING FOR CREW"
-			detail.Text = if firstTime
-				then "Loot each stop. Be aboard by the whistle."
+			local autoStartLeft = if firstTime and autoStartAt then autoStartAt - now else 0
+			status.Text = if mine
+				then "READY TO BOARD"
+				elseif autoStartLeft > 0 then `AUTO-START IN {Format.clock(math.ceil(autoStartLeft))}`
+				elseif firstTime then "YOUR FIRST RUN: PRESS START"
+				else "WAITING FOR CREW"
+			detail.Text = if autoStartLeft > 0 and not mine
+				then "Press START to ready up now."
+				elseif firstTime then "Loot each stop. Be aboard by the whistle."
 				else `{readyCount}/{needed} ready to depart`
 			readyButton.Text = if mine then "CANCEL" else "START"
 			Ui.setButtonEnabled(readyButton, true)

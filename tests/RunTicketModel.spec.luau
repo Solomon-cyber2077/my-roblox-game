@@ -131,4 +131,18 @@ describe("RunTicketModel", function()
 		expect(last.hero).toBe("THE CREW CASHED OUT")
 		expect(last.crew[1].lost).toBe(false)
 	end)
+
+	it("points at the cheapest unowned Brass item, then at buying it", function()
+		local item, price = RunTicketModel.nextItem({}, 1)
+		expect(item ~= nil).toBe(true)
+		local line = RunTicketModel.goalLine(0, 0, {}, 1) :: string
+		expect(string.find(line, "NEXT:", 1, true) ~= nil).toBe(true)
+		local ready = RunTicketModel.goalLine(0, price :: number, {}, 1) :: string
+		expect(string.find(ready, "OUTFITTER", 1, true) ~= nil).toBe(true)
+	end)
+
+	it("tells the player when the daily first-run bonus comes back", function()
+		expect(string.find(RunTicketModel.returnLine(7, 7), "TOMORROW", 1, true) ~= nil).toBe(true)
+		expect(string.find(RunTicketModel.returnLine(6, 7), "TODAY", 1, true) ~= nil).toBe(true)
+	end)
 end)

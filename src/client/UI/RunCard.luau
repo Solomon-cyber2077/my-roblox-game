@@ -18,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local RunTicketModel = require(ReplicatedStorage.Shared.Logic.RunTicketModel)
+local Catalog = require(ReplicatedStorage.Shared.Logic.Catalog)
 
 local Net = require(script.Parent.Parent.Net)
 local Registry = require(script.Parent.Parent.Registry)
@@ -77,6 +78,11 @@ local function runData(): RunTicketModel.Data
 		xp = State.GetPrivate({ "profile", "xp" }),
 		crew = State.Get({ "crew" }),
 		cashedOut = State.Get({ "run", "cashedOut" }),
+		cashOutStop = State.Get({ "run", "cashOutStop" }),
+		brass = State.GetPrivate({ "profile", "brass" }),
+		owned = State.GetPrivate({ "profile", "owned" }),
+		bonusDay = State.GetPrivate({ "profile", "bonusDay" }),
+		day = Catalog.dayNumber(os.time()),
 		me = Session.userKey,
 	})
 end

@@ -36,6 +36,14 @@ local Tuning = {
 		-- after this stop departs, on a line that runs past it, each living crew member aboard may cash
 		-- out through the junction (Logic/CashOut; launch hardening step 4)
 		CashOutStop = 5,
+		-- a player's first run also offers the cash-out after this stop, to that player alone: the 12-09
+		-- audit had 87% of newcomers end their first visit before any payout (sessions ~4 min, runs
+		-- 20-50 min). nil: off
+		FirstRunCashOutStop = 1,
+		-- the first visit's tutorial ride (owner, 12-10): a brand-new player alone in the hall is put
+		-- straight on the train for a one-stop scripted run, offered once ever (profile.seenHints
+		-- IntroOffered); SKIP before the stop returns them to the hall. Enabled false: the hall as before
+		Intro = table.freeze({ Enabled = true, Stops = 1 }),
 		RunEndSeconds = 12,
 		JoinInProgressMaxStation = 6,
 		RouteOptionCount = 2,
@@ -797,6 +805,15 @@ local Tuning = {
 		TonicHeal = 50,
 	},
 
+	-- Roblox badges for first-session steps (Config/Telemetry Funnels step names -> badge id), awarded
+	-- once by Services/TelemetryService. 0: off until the badge is made on the Creator Hub.
+	Badges = table.freeze({
+		first_board = 3574196658012337, -- "All Aboard": boarded a train
+		survived_stop1 = 699845703193427, -- "Back Aboard": survived the first stop
+		first_escape = 4432699696244322, -- "Slipped the Grip": broke free of a Hollow
+		reached_stop3 = 1994560161369829, -- "Third Platform": reached stop 3
+	} :: { [string]: number }),
+
 	Economy = {
 		BrassPerStation = 6,
 		BrassPerTenCoal = 2,
@@ -878,7 +895,13 @@ local Tuning = {
 		TeamUserIds = table.freeze({ 11744048795 }),
 		ShutdownWaitSeconds = 20, -- BindToClose waits this long for the last flushes
 		DumpMaxKeys = 200, -- Dev `telemetry dump` reads at most this many keys
-		PollSeconds = 1, -- crew status checks (off the train, late joiners)
+		PollSeconds = 1, -- crew status checks (off the train, late joiners); also the movement sample
+		-- movement and dead time in the session recorder (Logic/Trail, TelemetryService trail/still/lull/input)
+		TrailWindowSeconds = 10, -- one trail record and one client input summary per window
+		StillStuds = 1, -- moving less than this between samples counts as standing still
+		StillSeconds = 5, -- a stand-still at least this long gets its own record
+		StillPromptStuds = 12, -- the nearest prompt a still player could have used, within this range
+		LullSeconds = 10, -- a gap this long with no action (ended by an action, a beat or leaving) is kept
 		StudioPrint = true, -- Studio diagnostic output: one line per call
 		TabletShortSide = 600, -- touch-only screens this many pixels or more on the short side are tablets
 		DeviceWaitSeconds = 5, -- the first device report waits at most this long (a phone can read 1x1 for over 2 s)
@@ -911,6 +934,10 @@ local Tuning = {
 		-- and CANCEL still works). nil: off. Newcomer audit 12-08: 24 of 58 left the hall unboarded,
 		-- 18 of them with no action, median 35 s
 		FirstVisitAutoStart = 15,
+		-- ...or this many seconds after their loading screen lifts, whichever comes first. The 12-09
+		-- audit: 99 of 200 newcomers left the hall unboarded, 55 with no action, 79 within a minute;
+		-- the 15 s above counts from the join, loading included, so a phone could stand idle well past it
+		FirstVisitPlayableStart = 3,
 	},
 	-- The landscape's density (Scenery/World.density) under Settings' Performance, the phone default:
 	-- trees, hedges, mid-distance buildings and crows built at this share. Quality follows the
@@ -1309,6 +1336,7 @@ local Tuning = {
 		EdgeBy = {
 			Default = { lips = { 2, 2, 1 }, slips = {} },
 			Halt = { lips = { 2, 3, 1 }, slips = { "FencePicket" } },
+			Tutorial = { lips = { 2, 3, 1 }, slips = { "FencePicket" } }, -- the half-size Halt of the tutorial ride
 			CoalYard = { lips = { 2, 0, 3 }, slips = { "Siding", "MineCart" } },
 			SignalWorks = { lips = { 2, 1, 2 }, slips = { "Siding", "FenceIron" } },
 			Market = { lips = { 3, 1, 2 }, slips = { "Barrels", "Cart" } },

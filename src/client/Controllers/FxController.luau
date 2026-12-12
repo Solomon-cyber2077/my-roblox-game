@@ -325,6 +325,8 @@ local function onFx(kind: string, data: { [string]: any }?)
 	elseif kind == "Rescued" then
 		Overlay.blink(0.4)
 		Spectate.hide()
+	elseif kind == "NextTrainFailed" then
+		Spectate.nextTrainFailed()
 	elseif kind == "Flare" then
 		flare(d.position)
 	elseif kind == "Clutch" then
@@ -377,7 +379,7 @@ local function onNotify(kind: string, text: string)
 			audio("BrassPop")
 		end
 	end
-	if kind == "Alarm" then
+	if kind == "Alarm" or kind == "Breach" then
 		audio("HullBell") -- the hand bell, not the electric alarm bell (owner, 11-10)
 	elseif kind == "Elimination" then
 		audio("Toll")

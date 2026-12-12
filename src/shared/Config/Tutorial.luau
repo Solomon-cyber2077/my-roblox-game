@@ -46,6 +46,7 @@ export type PostGrab = { immunity: number, stagger: boolean }
 -- touch: the wording on a phone or tablet (the keys in `text` mean nothing there)
 -- anyRun: also shown outside the tutorial runs, the first time it happens (still once ever)
 -- inline: drawn on its own screen from tier 1 up to `tier`, because the HUD slot is out of sight at that moment
+-- intro / skipIntro: shown only on, or never on, the tutorial ride
 export type Prompt = {
 	id: string,
 	tier: number,
@@ -54,6 +55,8 @@ export type Prompt = {
 	touch: string?,
 	inline: boolean?,
 	anyRun: boolean?,
+	intro: boolean?, -- only on the first visit's tutorial ride (run.intro, Tuning.Run.Intro)
+	skipIntro: boolean?, -- never on the tutorial ride (another prompt covers that moment there)
 }
 
 export type Tier = {
@@ -196,8 +199,8 @@ return table.freeze({
 			id = "Loot",
 			tier = 1,
 			when = "OffTrain",
-			text = "Search crates and bags with E. Carry coal and parts back aboard.",
-			touch = "Tap a crate or bag to search it. Carry coal and parts back aboard.",
+			text = "Search crates and bags with E until the bell. Coal and parts go back aboard.",
+			touch = "Tap crates and bags to search them until the bell. Coal and parts go back aboard.",
 		},
 		{
 			id = "Drop",
@@ -210,7 +213,8 @@ return table.freeze({
 			id = "Light",
 			tier = 1,
 			when = "AwayFromTrain",
-			text = "Stay in the lantern light. Hollows will not follow you into it.",
+			-- the SafeLights are the platform lamps and the train's lights, on tutorial runs only
+			text = "On this ride, platform lamps and train lights keep Hollows back. Past them, nothing does.",
 		},
 		{
 			id = "Edge",
@@ -222,13 +226,15 @@ return table.freeze({
 			id = "Face",
 			tier = 1,
 			when = "Stalked",
+			skipIntro = true, -- owner 12-10: a tutorial-only rule, cut from the tutorial ride
 			text = "Face it and it stops. Staring only buys time, and a quick look back doesn't count.",
 		},
 		{
 			id = "Bell",
 			tier = 1,
 			when = "BackAboard",
-			text = "Everyone aboard? Ring the bell in the saloon to leave early.",
+			text = "Ready to leave? Ring the bell by the saloon's platform door and the train pulls out.",
+			touch = "Ready to leave? Tap the bell by the saloon's platform door and the train pulls out.",
 		},
 		{
 			id = "Firebox",
@@ -257,6 +263,7 @@ return table.freeze({
 			-- first run (owner 12-09: drill leaks in; 1 of 58 newcomers patched one, newcomer audit 12-08)
 			tier = 1,
 			when = "Leak",
+			skipIntro = true,
 			text = "A steam leak! Follow the red ! and patch it with a part before it drains the hull.",
 		},
 		{
@@ -265,6 +272,30 @@ return table.freeze({
 			when = "LastLightLeak",
 			text = "The Last Light is leaking! Fix it at the Workshop's workbench with parts.",
 			anyRun = true,
+			skipIntro = true,
+		},
+		-- the first visit's tutorial ride (owner wording pass, 12-10)
+		{
+			id = "IntroLeak",
+			tier = 1,
+			when = "Leak",
+			intro = true,
+			text = "Steam is escaping in this car. Hold E on the red mark to seal it with a spare part.",
+			touch = "Steam is escaping in this car. Press and hold the red mark to seal it with a spare part.",
+		},
+		{
+			id = "IntroHull",
+			tier = 1,
+			when = "Leak",
+			intro = true,
+			text = "Open leaks wear the hull down. Seal one on the spot, or take parts to the Workbench.",
+		},
+		{
+			id = "IntroJunction",
+			tier = 1,
+			when = "Junction",
+			intro = true,
+			text = "Crews usually vote on the next stop here. This time the route is already set.",
 		},
 		{
 			id = "Voting",

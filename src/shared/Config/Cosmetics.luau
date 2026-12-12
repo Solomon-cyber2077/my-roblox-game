@@ -196,7 +196,9 @@ local Catalog: { CosmeticDef } = {
 		name = "Roundhouse Lamp",
 		category = "Lantern",
 		description = "A fitter's oil lamp from the engine shed: low tin body, forward spout, hooded chimney.",
-		brass = 810,
+		-- the first lamp on the shelf stays at its pre-x3 price: the 12-10 retention read, where the
+		-- x3 put the first Brass item four runs away and almost no newcomer finishes one
+		brass = 270,
 		look = {
 			form = "Roundhouse",
 			scale = 1.25, -- the low form read small in the hand beside the others

@@ -302,6 +302,15 @@ end
 	minArea, minWidth: smaller or thinner overlaps (edge contact, rounding) are
 	ignored.
 ]]
+-- A Detail part (drawn only under Quality) and a DetailFallback part (only under Performance) are never
+-- on screen together: they cannot fight.
+local function apart(a: any, b: any): boolean
+	local function has(part: any, tag: string): boolean
+		return typeof(part) == "Instance" and part:HasTag(tag)
+	end
+	return (has(a, "Detail") and has(b, "DetailFallback")) or (has(a, "DetailFallback") and has(b, "Detail"))
+end
+
 function Faces.fights(faces: { Face }, gapLimit: number, minArea: number, minWidth: number): { Fight }
 	local groups: { [string]: { Face } } = {}
 	for _, f in faces do
@@ -326,6 +335,7 @@ function Faces.fights(faces: { Face }, gapLimit: number, minArea: number, minWid
 				local b = group[j]
 				if
 					a.part ~= b.part
+					and not apart(a.part, b.part)
 					and a.minX < b.maxX + 1e-3
 					and b.minX < a.maxX + 1e-3
 					and a.minY < b.maxY + 1e-3

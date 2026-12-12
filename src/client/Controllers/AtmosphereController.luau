@@ -116,6 +116,11 @@ local gustNow = 0
 
 -- Building -----------------------------------------------------------------------------------------
 
+-- Shadows follow the graphics setting: none under Performance (a phone's biggest lighting cost)
+local function shadows()
+	Lighting.GlobalShadows = Players.LocalPlayer:GetAttribute("GraphicsQuality") ~= "Performance"
+end
+
 local function buildLighting()
 	for _, child in Lighting:GetChildren() do
 		if child:IsA("Atmosphere") or child:IsA("PostEffect") or child:IsA("Sky") then
@@ -123,7 +128,7 @@ local function buildLighting()
 		end
 	end
 	Lighting.GeographicLatitude = 38
-	Lighting.GlobalShadows = true
+	shadows()
 	Lighting.ShadowSoftness = 0.25
 	Lighting.EnvironmentDiffuseScale = 0.45
 	Lighting.EnvironmentSpecularScale = 0.6
@@ -497,6 +502,7 @@ end
 
 function AtmosphereController.Init()
 	buildLighting()
+	Players.LocalPlayer:GetAttributeChangedSignal("GraphicsQuality"):Connect(shadows)
 	buildWeather()
 	buildRain()
 	if Tuning.Weather.Enabled then

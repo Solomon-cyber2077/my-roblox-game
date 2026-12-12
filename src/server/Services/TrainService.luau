@@ -51,6 +51,7 @@ type Leg = {
 	cap: number,
 	base: number, -- the cost planned at the start: each shovelful saves a share of it (Logic/Stoking)
 	fire: Stoking.Fire,
+	near: boolean?, -- the tutorial ride: open the leak beside the newcomer
 }
 local leg: Leg? = nil
 local stokePrompt: ProximityPrompt? = nil
@@ -139,9 +140,12 @@ local function patchBreach(player: Player, id: string)
 	closeBreach(id)
 	publish(true)
 	Registry.TelemetryService.Act(player, "fixed", "breach")
+	if Registry.RunDirector.IsIntro() then
+		Registry.TutorialService.Step(player, "leak_sealed")
+	end
 end
 
-local function openBreach()
+local function openBreach(nearPlayer: boolean?)
 	-- never the car of the last breach, nor a car already leaking: one car breached twice in a row,
 	-- the second right as the first was patched (owner, 12-10: "This should NEVER happen")
 	local leaking: { [string]: boolean } = {}
@@ -161,6 +165,20 @@ local function openBreach()
 		return
 	end
 	local anchor = free[rng:NextInteger(1, #free)]
+	if nearPlayer then
+		-- the tutorial ride: the free leak point closest to the crew's first living member
+		local crew = Registry.CrewService.AlivePlayers()
+		local root = crew[1] and crew[1].Character and crew[1].Character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			local best = math.huge
+			for _, candidate in free do
+				local gap = (candidate.Position - root.Position).Magnitude
+				if gap < best then
+					anchor, best = candidate, gap
+				end
+			end
+		end
+	end
 	lastBreachCar = LeakAlert.car(anchor:GetAttribute("BreachAnchor") :: string)
 	breachSeq += 1
 	local id = `B{breachSeq}`
@@ -185,6 +203,7 @@ local function openBreach()
 	-- the centre line, drawn 20% smaller than other alerts (owner, 12-08: "20% smaller"); the client rings
 	-- the hand bell for a new leak (LeakController)
 	notifyAll("Breach", `Hull breach in the {LeakAlert.car(name)}!`)
+	Registry.TelemetryService.Beat("leak")
 end
 
 local function tick(dt: number)
@@ -225,7 +244,7 @@ local function tick(dt: number)
 				pendingBursts -= 1
 			end
 			current.opened += 1
-			openBreach()
+			openBreach(current.near)
 		end
 		train = Ledger.drain(train, dt, current.seconds, held)
 		-- how bad each leak has got, for its steam and hiss (TrainVisualsController)
@@ -456,6 +475,9 @@ function TrainService.RingBell(player: Player): (boolean, string?)
 	local accepted, why = Registry.RunDirector.ShortenStop(player)
 	if accepted then
 		NetService.FireAll("Fx", "Sound", { cue = "WarnBell", position = built.bell.Position })
+		if Registry.RunDirector.IsIntro() then
+			Registry.TutorialService.Step(player, "bell_rung")
+		end
 	end
 	return accepted, why
 end
@@ -683,14 +705,25 @@ end
 -- A trip of `km` and `seconds` toward a stop of difficulty `d` whose Long Line level is `stop`
 -- (Logic/Routes.level; stop 1 is level 1 on both lines): plans its leaks (none on a first run's
 -- first cruise: `tutorialTier`).
-function TrainService.BeginLeg(km: number, seconds: number, stop: number, d: number, tutorialTier: number?)
-	local count = Leaks.count(stop, d, train.upgrades, rng:NextNumber(), tutorialTier)
+function TrainService.BeginLeg(
+	km: number,
+	seconds: number,
+	stop: number,
+	d: number,
+	tutorialTier: number?,
+	scripted: boolean?
+)
+	-- the tutorial ride's first leg: exactly one leak, a third of the way, beside the newcomer
+	local count = if scripted then 1 else Leaks.count(stop, d, train.upgrades, rng:NextNumber(), tutorialTier)
 	local shares = Leaks.shares(count, function()
 		return rng:NextNumber(-1, 1)
 	end)
 	local bursts = {}
 	for _, share in shares do
 		table.insert(bursts, share * math.max(seconds, 1))
+	end
+	if scripted then
+		bursts = { math.max(seconds, 1) / 3 }
 	end
 	table.sort(bursts)
 	local cost = Ledger.legCoalCost(train, km)
@@ -705,7 +738,8 @@ function TrainService.BeginLeg(km: number, seconds: number, stop: number, d: num
 		elapsed = 0,
 		bursts = bursts,
 		opened = 0,
-		cap = Leaks.cap(stop, tutorialTier),
+		cap = if scripted then 1 else Leaks.cap(stop, tutorialTier),
+		near = scripted,
 	}
 end
 

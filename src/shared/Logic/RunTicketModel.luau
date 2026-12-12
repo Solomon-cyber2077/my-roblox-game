@@ -11,6 +11,8 @@ local Tuning = require(Shared.Config.Tuning)
 local DeathCause = require(Shared.Logic.DeathCause)
 local RunLog = require(Shared.Logic.RunLog)
 local Rank = require(Shared.Logic.Rank)
+local Cosmetics = require(Shared.Config.Cosmetics)
+local Catalog = require(Shared.Logic.Catalog)
 
 export type CrewMark = { initials: string, name: string, lost: boolean, userId: number? }
 export type Stat = { label: string, value: string }
@@ -24,6 +26,7 @@ export type Data = {
 	crew: { CrewMark },
 	stamp: string,
 	nextLine: string?, -- what the player is working toward; old tickets have none
+	returnLine: string?, -- why come back tomorrow (the daily first-run bonus)
 }
 
 export type CrewEntry = { name: string?, status: string?, cause: string? }
@@ -36,6 +39,11 @@ export type Input = {
 	runId: string?,
 	crew: { [string]: CrewEntry }?,
 	cashedOut: { [string]: string }?, -- run.cashedOut: user id -> display name; no longer in `crew`
+	cashOutStop: number?, -- run.cashOutStop: the stop the last cash-out was taken at
+	brass: number?, -- profile.brass, for the next-item line
+	owned: { [string]: boolean }?, -- profile.owned
+	bonusDay: number?, -- profile.bonusDay: the UTC day the first-run bonus was last paid
+	day: number?, -- today (Catalog.dayNumber); nil leaves the old rank line
 	me: string,
 }
 
@@ -51,10 +59,12 @@ local HERO: { [string]: string } = {
 }
 
 local MADE_IT = { title = "MADE IT", line = "You rode it to the last stop." }
-local CASHED_OUT = {
-	title = "CASHED OUT",
-	line = `You walked away at stop {Tuning.Run.CashOutStop} with your pay and your life.`,
-}
+local function cashedOutWords(stop: number?): { title: string, line: string }
+	return {
+		title = "CASHED OUT",
+		line = `You walked away at stop {stop or Tuning.Run.CashOutStop} with your pay and your life.`,
+	}
+end
 
 -- Up to two capital letters for a display name: "Tall Grove" and "TallGrove" are both TG.
 function RunTicketModel.initials(name: string?): string
@@ -91,7 +101,7 @@ function RunTicketModel.build(input: Input): Data
 	local mine = crew[input.me]
 	local words: { title: string, line: string }
 	if cashedOut[input.me] then
-		words = CASHED_OUT
+		words = cashedOutWords(input.cashOutStop)
 	elseif won and not (mine and mine.status == "Eliminated") then
 		words = MADE_IT
 	elseif mine and mine.cause then
@@ -135,13 +145,61 @@ function RunTicketModel.build(input: Input): Data
 			{ label = "CREW", value = table.concat(initials, " · ") },
 		},
 		crew = marks,
-		nextLine = if input.xp then RunTicketModel.nextLine(input.xp) else nil,
+		nextLine = if input.day
+			then RunTicketModel.goalLine(input.xp, input.brass, input.owned, input.day)
+			elseif input.xp then RunTicketModel.nextLine(input.xp)
+			else nil,
+		returnLine = if input.day then RunTicketModel.returnLine(input.bonusDay, input.day) else nil,
 		stamp = RunLog.final(
 			outcome :: any,
 			RunLog.endStop(input.log :: any, input.nextStop),
-			input.stopCount == Tuning.Run.Routes.Short
+			input.stopCount == Tuning.Run.Routes.Short,
+			input.cashOutStop
 		),
 	}
+end
+
+-- The cheapest Brass item on the shelf this player does not own (hidden categories left out).
+function RunTicketModel.nextItem(
+	owned: { [string]: boolean }?,
+	day: number
+): (Cosmetics.CosmeticDef?, number?)
+	local best, bestPrice = nil, math.huge
+	for _, def in Cosmetics.List do
+		local price = Catalog.brassPrice(def.id, day)
+		if price and not Cosmetics.Hidden[def.category] and not Catalog.isOwned(owned or {}, def.id) then
+			if price < bestPrice then
+				best, bestPrice = def, price
+			end
+		end
+	end
+	return best, if best then bestPrice else nil
+end
+
+-- What the player is working toward: the next Brass item when there is one, else the next rank.
+function RunTicketModel.goalLine(
+	xp: number?,
+	brass: number?,
+	owned: { [string]: boolean }?,
+	day: number
+): string?
+	local item, price = RunTicketModel.nextItem(owned, day)
+	if item and price and brass then
+		if brass >= price then
+			return `{string.upper(item.name)} IS YOURS TO BUY AT THE OUTFITTER`
+		end
+		return `NEXT: {string.upper(item.name)} IN {price - brass} BRASS`
+	end
+	return if xp then RunTicketModel.nextLine(xp) else nil
+end
+
+-- A reason to come back: the first run of each UTC day pays double Brass (Tuning.Economy).
+function RunTicketModel.returnLine(bonusDay: number?, day: number): string
+	local m = Tuning.Economy.DailyFirstRunMultiplier
+	if bonusDay == day then
+		return `TOMORROW: YOUR FIRST RUN PAYS {m}x BRASS`
+	end
+	return `TODAY'S FIRST RUN STILL PAYS {m}x BRASS`
 end
 
 -- The ticket's NEXT line: the XP left to the next Crew Rank; nil at the top rank.

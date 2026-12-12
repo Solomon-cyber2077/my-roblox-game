@@ -127,6 +127,7 @@ local function publish(player: Player)
 		stats = profile.stats,
 		seenHints = profile.seenHints,
 		supply = profile.supply,
+		bonusDay = profile.daily.lastBonusDay, -- the UTC day the first-run Brass bonus was last paid
 		saving = if session.online then "Online" else "Offline",
 	})
 end

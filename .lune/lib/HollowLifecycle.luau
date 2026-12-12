@@ -119,6 +119,11 @@ local function run(): string
 				return false
 			end,
 		},
+		RunDirector = {
+			IsIntro = function()
+				return false
+			end,
+		},
 		CrewService = {
 			IsAlive = function(player)
 				return player.Character:FindFirstChildOfClass("Humanoid").Health > 0

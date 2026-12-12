@@ -108,7 +108,16 @@ end
 -- First visit: a player who has never finished a tutorial run, is still idle in the hall and has not
 -- touched START or CANCEL is readied (Tuning.Lobby.FirstVisitAutoStart), as if they pressed START.
 local function autoStart(player: Player)
-	if player.Parent == nil or ready[player] or touchedReady[player] then
+	if player.Parent == nil then
+		return
+	end
+	StateService.SetPrivate(player, { "lobby", "autoStartAt" }, nil)
+	if ready[player] or touchedReady[player] then
+		return
+	end
+	if Registry.TutorialService.Deciding(player) then
+		-- the tutorial ride is still being decided: try again shortly
+		task.delay(1, Safe.call, "LobbyService.autoStart", autoStart, player)
 		return
 	end
 	local phase = Registry.RunDirector.Phase()
@@ -118,9 +127,7 @@ local function autoStart(player: Player)
 	if Registry.CrewService.IsMember(player) or Registry.CarService.IsAboard(player) then
 		return
 	end
-	if not Registry.DataService.IsLoaded(player) then
-		return
-	end
+	-- the profile in use (a stored one, or the fresh one a store outage or Studio gives)
 	local profile = Registry.DataService.GetProfile(player)
 	if profile == nil or (profile.tutorialRuns or 0) > 0 then
 		return
@@ -247,6 +254,7 @@ function LobbyService.Start()
 	NetService.Handle("SetReady", function(player, isReady: boolean)
 		ready[player] = isReady
 		touchedReady[player] = true
+		StateService.SetPrivate(player, { "lobby", "autoStartAt" }, nil)
 		-- CANCEL while waiting aboard for AGAIN leaves the AGAIN group and goes back to the hall
 		local current = card
 		if not isReady and aboardAgain[player] and current then
@@ -338,17 +346,36 @@ function LobbyService.Start()
 		end
 		publishReady()
 	end)
-	Players.PlayerAdded:Connect(function(player)
-		table.insert(joinOrder, player)
-		task.spawn(LobbyService.Spawn, player)
+	local function scheduleAutoStart(player: Player)
 		local after = Tuning.Lobby.FirstVisitAutoStart
-		if after then
+		if after > 0 then
+			StateService.SetPrivate(player, { "lobby", "autoStartAt" }, Workspace:GetServerTimeNow() + after)
 			task.delay(after, Safe.call, "LobbyService.autoStart", autoStart, player)
 		end
-	end)
-	for _, player in Players:GetPlayers() do
+	end
+	-- the client's loading screen lifted (Services/TelemetryService BoardStep "playable"): a newcomer
+	-- is readied soon after, not on the join clock alone
+	function LobbyService.Playable(player: Player)
+		local after = Tuning.Lobby.FirstVisitPlayableStart
+		if after and after > 0 then
+			task.delay(after, Safe.call, "LobbyService.autoStart", autoStart, player)
+		end
+	end
+	-- every arrival takes the same path, including players already in the server when this runs
+	-- (the first player of a fresh server can arrive before PlayerAdded is connected):
+	-- a brand-new player rides the tutorial at once (TutorialService.TryIntro); everyone else the hall
+	local function arrive(player: Player)
 		table.insert(joinOrder, player)
-		task.spawn(LobbyService.Spawn, player)
+		task.spawn(function()
+			if not Registry.TutorialService.TryIntro(player) and player.Parent then
+				LobbyService.Spawn(player)
+			end
+		end)
+		scheduleAutoStart(player)
+	end
+	Players.PlayerAdded:Connect(arrive)
+	for _, player in Players:GetPlayers() do
+		arrive(player)
 	end
 
 	-- profiles load, players join, leave and come home from runs: keep the host and cap current

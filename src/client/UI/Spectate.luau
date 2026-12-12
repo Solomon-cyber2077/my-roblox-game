@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local DeathCause = require(ReplicatedStorage.Shared.Logic.DeathCause)
+local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Registry = require(script.Parent.Parent.Registry)
 local Session = require(script.Parent.Parent.Session)
 local PlusPin = require(script.Parent.PlusPin)
@@ -31,6 +32,8 @@ local barLabel: TextLabel
 local watchPin: (Player?) -> ()
 local arrows: { TextButton } = {}
 local nextTrain: TextButton
+local nextTrainCooldown = 1 / Remotes.List.NextTrain.rate
+local nextTrainRetryAt = 0
 local targetIndex = 1
 
 local function aliveOthers(): { Player }
@@ -82,11 +85,25 @@ local function resetNextTrain()
 	nextTrain:SetAttribute("Disabled", false)
 end
 
+function Spectate.nextTrainFailed()
+	-- A request can fail before the server's rate limit allows the next press.
+	local retryAt = os.clock() + nextTrainCooldown
+	nextTrainRetryAt = retryAt
+	task.delay(nextTrainCooldown, function()
+		if nextTrainRetryAt == retryAt then
+			resetNextTrain()
+		end
+	end)
+end
+
 local function pressNextTrain()
 	if nextTrain.Text ~= "NEXT TRAIN" then
 		if nextTrain:GetAttribute("Disabled") ~= true then
 			resetNextTrain() -- pressed again during the countdown: stay and keep watching
 		end
+		return
+	end
+	if os.clock() < nextTrainRetryAt then
 		return
 	end
 	leaving += 1
@@ -102,6 +119,7 @@ local function pressNextTrain()
 		if leaving ~= mine then
 			return
 		end
+		nextTrainRetryAt = os.clock() + nextTrainCooldown
 		nextTrain.Text = "BOARDING..."
 		nextTrain:SetAttribute("Disabled", true)
 		Net.Fire("NextTrain")

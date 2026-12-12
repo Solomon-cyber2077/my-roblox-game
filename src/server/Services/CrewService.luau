@@ -41,6 +41,7 @@ type Member = {
 	status: CrewStatus,
 	cause: Cause?,
 	rescued: boolean,
+	nextTrainPending: boolean?,
 	load: number,
 	tally: Types.CrewTally,
 	clutchCounted: boolean,
@@ -669,27 +670,29 @@ function CrewService.Downs(): number
 	return downs
 end
 
+local function canBeRescued(player: Player, member: Member): boolean
+	return member.status == "Eliminated"
+		and not member.rescued
+		and not member.nextTrainPending
+		and member.cause ~= "Disconnected"
+		and player.Parent ~= nil
+end
+
 function CrewService.RescuableCount(): number
 	local count = 0
 	for player, member in members do
-		if
-			member.status == "Eliminated"
-			and not member.rescued
-			and member.cause ~= "Disconnected"
-			and player.Parent
-		then
+		if canBeRescued(player, member) then
 			count += 1
 		end
 	end
 	return count
 end
 
--- NEXT TRAIN (CarService.NextTrain): an eliminated member on their way to a hall gives up a flare revival,
--- so a flare fired during the teleport neither respawns them nor counts them.
-function CrewService.Forfeit(player: Player)
+-- A pending transfer pauses rescue eligibility until the player leaves or the transfer fails.
+function CrewService.SetNextTrainPending(player: Player, pending: boolean)
 	local member = members[player]
 	if member and member.status == "Eliminated" then
-		member.rescued = true
+		member.nextTrainPending = pending
 	end
 end
 
@@ -697,12 +700,7 @@ end
 function CrewService.Rescue(by: Player): number
 	local count = 0
 	for player, member in members do
-		if
-			member.status == "Eliminated"
-			and not member.rescued
-			and member.cause ~= "Disconnected"
-			and player.Parent
-		then
+		if canBeRescued(player, member) then
 			member.rescued = true
 			member.status = "Straggler"
 			member.cause = nil
@@ -841,11 +839,12 @@ function CrewService.CashOut(player: Player): (boolean, string?)
 	members[player] = nil
 	cashedOut[player.UserId] = true
 	unpublish(player)
-	print(`[Crew] {player.Name} cashed out at stop {Tuning.Run.CashOutStop}`)
+	local stop = Registry.RunDirector.CashOutStop()
+	print(`[Crew] {player.Name} cashed out at stop {stop}`)
 	NetService.FireAll(
 		"Notify",
 		"Station",
-		`{player.DisplayName} cashed out at stop {Tuning.Run.CashOutStop} and stayed behind.`
+		`{player.DisplayName} cashed out at stop {stop} and stayed behind.`
 	)
 	spawnGeneration[player] = (spawnGeneration[player] or 0) + 1
 	task.spawn(Registry.LobbyService.Spawn, player)
