@@ -3,10 +3,10 @@
 local Titles = require(Shared.Config.Titles)
 
 describe("Hand titles", function()
-	it("unlocks each title at the Hall or its exact crew rank", function()
-		expect(#Titles.List).toBe(9)
+	it("unlocks the first release's titles at the Hall or their exact crew rank", function()
+		expect(#Titles.List).toBe(5)
 		expect(Titles.List[1].id).toBe(Titles.InitialId)
-		local ranks = { 2, 4, 6, 8, 10, 12, 14, 18 }
+		local ranks = { 2, 4, 6, 8 }
 		for index, title in Titles.List do
 			expect(Titles.isUnlocked(title, 18, false)).toBe(false)
 			local rank = ranks[index - 1]
@@ -15,6 +15,12 @@ describe("Hand titles", function()
 				expect(Titles.isUnlocked(title, rank - 1, true)).toBe(false)
 			end
 			expect(Titles.isUnlocked(title, rank or 1, true)).toBe(true)
+		end
+	end)
+
+	it("omits the unreleased titles from the equip and notification catalog", function()
+		for _, id in { "putrid", "blighted", "pestilent", "grotesque" } do
+			expect(Titles.ById[id]).toBe(nil)
 		end
 	end)
 

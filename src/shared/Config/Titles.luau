@@ -5,13 +5,9 @@ export type Title = { id: string, name: string, color: string, rank: number? }
 local list: { Title } = {
 	{ id = "ragged", name = "Ragged Hand", color = "E9D8C2" },
 	{ id = "pungent", name = "Pungent Hand", color = "F4D89F", rank = 2 },
-	{ id = "crooked", name = "Crooked Hand", color = "C3E0F7", rank = 4 },
+	{ id = "crooked", name = "Severed Hand", color = "C3E0F7", rank = 4 },
 	{ id = "rancid", name = "Rancid Hand", color = "D4E1A7", rank = 6 },
 	{ id = "fetid", name = "Fetid Hand", color = "BFE5C6", rank = 8 },
-	{ id = "putrid", name = "Putrid Hand", color = "FAD1C7", rank = 10 },
-	{ id = "blighted", name = "Blighted Hand", color = "ACE7E1", rank = 12 },
-	{ id = "pestilent", name = "Pestilent Hand", color = "F4D0E9", rank = 14 },
-	{ id = "grotesque", name = "Grotesque Hand", color = "DBD3FF", rank = 18 },
 }
 
 local byId: { [string]: Title } = {}

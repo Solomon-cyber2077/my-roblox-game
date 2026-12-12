@@ -26,6 +26,9 @@ local MEDIUM = Font.fromEnum(Enum.Font.BuilderSansMedium)
 local PAPER = Color3.fromHex("F4E5CD")
 local MUTED = Color3.fromHex("CEBDA6")
 local TILE = Color3.fromHex("302621")
+local COMING_SOON = Color3.fromHex("211A17")
+local QUIET_EDGE = Color3.fromHex("3F3129")
+local QUIET_TEXT = Color3.fromHex("B9A38E")
 local SELECTED = Color3.fromHex("4A362B")
 local EDGE = Color3.fromHex("584537")
 local GOLD = Color3.fromHex("CCAA70")
@@ -400,6 +403,29 @@ function TitleOutfitter.mount(parent: Frame, modalFrame: ImageLabel): (Frame, (P
 		end)
 		tiles[title.id] =
 			{ button = tile, border = border, status = status, name = label, lock = lock, dot = dot }
+	end
+
+	for index = 1, 4 do
+		local placeholder = Ui.new("Frame", {
+			Name = "ComingSoon",
+			LayoutOrder = #Titles.List + index,
+			BackgroundColor3 = COMING_SOON,
+			BorderSizePixel = 0,
+			ZIndex = 33,
+			Parent = list,
+		})
+		Ui.corner(4).Parent = placeholder
+		Ui.stroke(QUIET_EDGE, 1).Parent = placeholder
+		local label = Ui.text({
+			Text = "Coming soon",
+			Font = BODY,
+			Color = QUIET_TEXT,
+			TextSize = 12,
+			Size = UDim2.fromScale(1, 1),
+			XAlign = Enum.TextXAlignment.Center,
+		})
+		label.ZIndex = 34
+		label.Parent = placeholder
 	end
 
 	equip.Activated:Connect(function()
