@@ -33,6 +33,8 @@ end
 local function apply(part: Instance)
 	if part:IsA("BasePart") then
 		part.LocalTransparencyModifier = if hidden then 1 else 0
+	elseif part:IsA("Texture") then
+		part.Transparency = if hidden then 1 else 0
 	end
 end
 

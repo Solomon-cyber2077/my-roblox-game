@@ -68,6 +68,42 @@
       },
       "HousePlaster": {
         "$path": "src/materials/HousePlaster.model.json"
+      },
+      "TrainBrass": {
+        "$path": "src/materials/TrainBrass.model.json"
+      },
+      "TrainCeiling": {
+        "$path": "src/materials/TrainCeiling.model.json"
+      },
+      "TrainCoal": {
+        "$path": "src/materials/TrainCoal.model.json"
+      },
+      "TrainCurtain": {
+        "$path": "src/materials/TrainCurtain.model.json"
+      },
+      "TrainFloorboards": {
+        "$path": "src/materials/TrainFloorboards.model.json"
+      },
+      "TrainIron": {
+        "$path": "src/materials/TrainIron.model.json"
+      },
+      "TrainLincrusta": {
+        "$path": "src/materials/TrainLincrusta.model.json"
+      },
+      "TrainMahogany": {
+        "$path": "src/materials/TrainMahogany.model.json"
+      },
+      "TrainMoquette": {
+        "$path": "src/materials/TrainMoquette.model.json"
+      },
+      "TrainRug": {
+        "$path": "src/materials/TrainRug.model.json"
+      },
+      "TrainRunner": {
+        "$path": "src/materials/TrainRunner.model.json"
+      },
+      "TrainTicking": {
+        "$path": "src/materials/TrainTicking.model.json"
       }
     },
     "Players": {

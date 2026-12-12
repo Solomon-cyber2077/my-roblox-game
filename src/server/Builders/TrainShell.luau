@@ -24,6 +24,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Safe = require(ReplicatedStorage.Shared.Util.Safe)
 local Config = require(ReplicatedStorage.Shared.Config.TrainShell)
 local Kit = require(ReplicatedStorage.Shared.Visual.Kit)
+local TrainTextures = require(script.Parent.TrainTextures)
 
 local TrainShell = {}
 
@@ -197,6 +198,11 @@ local function kitOn(
 	piece.Color = if kit.color
 		then Color3.new(kit.color[1], kit.color[2], kit.color[3])
 		else Color3.new(1, 1, 1)
+	if string.sub(name, 1, 10) == "DriveWheel" and TrainTextures.enginePaint() then
+		-- British paint: the wheel centres in the livery's Body colour (applyLivery repaints them)
+		piece:SetAttribute("Livery", "Body")
+		piece.Color = Color3.fromRGB(60, 33, 28)
+	end
 	for _, attr in { "WheelRadius", "WheelPivot", "CrankRadius", "CrankPhase", "CoalTier" } do
 		piece:SetAttribute(attr, part:GetAttribute(attr))
 	end
@@ -293,6 +299,7 @@ local function windowBars(parent: Instance, origin: CFrame, wx: number, side: nu
 	for _, sx in { -1, 1 } do
 		bar(wx + sx * half / 2 - 0.03, 4.63, wx + sx * half / 2 + 0.03, WIN_SPRING - 0.06)
 	end
+	TrainTextures.fanlight(parent, origin, wx, side) -- the lit leaded fanlight over it, when switched on
 end
 
 local function cornice(parent: Instance, origin: CFrame, car: any, colors: { [string]: Color3 })
@@ -361,7 +368,7 @@ local function dressLeafInside(
 		part.Color = Color3.new(1, 1, 1)
 		part.CastShadow = false
 		part:SetAttribute("DoorSlide", slide)
-		look(looks, inside.look, part)
+		look(looks, if not glazed and inside.lookHeavy then inside.lookHeavy else inside.look, part)
 		return
 	end
 	local wood = Kit.shade(leaf.Color, 0.78)
@@ -508,6 +515,11 @@ function TrainShell.dress(model: Model, origin: CFrame): boolean
 			if piece.livery == "Lamp" then
 				part.Material = Enum.Material.Neon
 			end
+			if car.engine and name == "Boiler" and TrainTextures.enginePaint() then
+				-- British paint: the livery shows through the lined Locomotive_B maps
+				part:SetAttribute("Livery", "Body")
+				part.Color = colors.Body or part.Color
+			end
 			if piece.color then
 				part.Color = Color3.new(piece.color[1], piece.color[2], piece.color[3])
 			end
@@ -516,6 +528,9 @@ function TrainShell.dress(model: Model, origin: CFrame): boolean
 			end
 			if name == "Glow" and math.abs(piece.size[2] - FANLIGHT_H) < 0.05 then
 				part.Size = Vector3.new(piece.size[1], piece.size[2], piece.size[3] * FANLIGHT_STRETCH)
+				if TrainTextures.glassOn("fanlight") then
+					part.Transparency = 1 -- the leaded fanlights (TrainTextures.fanlight) stand in for the flat arch
+				end
 			end
 			if piece.light then
 				-- one light per door lamp, at the lamp (a round-1 car has one lamp: the lens itself)

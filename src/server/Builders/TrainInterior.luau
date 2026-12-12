@@ -29,6 +29,7 @@ local GasFlame = require(ReplicatedStorage.Shared.Visual.GasFlame)
 local PropMeshes = require(script.Parent.PropMeshes)
 local InteriorLight = require(ReplicatedStorage.Shared.Config.InteriorLight)
 local Paintings = require(ReplicatedStorage.Shared.Config.Paintings)
+local InteriorDress = require(script.Parent.InteriorDress)
 local Lettering = require(script.Parent.Lettering)
 local SignArt = require(script.Parent.SignArt)
 local IL = InteriorLight
@@ -545,6 +546,8 @@ end
 function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnished
 	local seats: { Seat } = {}
 	local bell: BasePart
+	type DressJob = { blocks: { BasePart }, list: { InteriorDress.Placement }, x: number?, side: number? }
+	local jobs: { DressJob } = {}
 	local LI = dims.lineIn
 	local CEIL = dims.ceiling
 
@@ -707,8 +710,9 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 		local yaw = if facing > 0 then -90 else 90
 		local zc = side * BENCH_Z
 		local sitOffset = side * (SIT_Z - BENCH_Z)
-		solid(Vector3.new(2.3, 1.25, BENCH_W), at(x - facing * 0.25, 0.625, zc), C.woodDark, M.Wood)
-		seat(
+		local plinth =
+			solid(Vector3.new(2.3, 1.25, BENCH_W), at(x - facing * 0.25, 0.625, zc), C.woodDark, M.Wood)
+		local cushion = seat(
 			Vector3.new(1.75, 0.45, 1.8),
 			at(x, 1.475, side * SIT_Z) * Kit.angles(0, yaw, 0),
 			C.velvet,
@@ -717,8 +721,8 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 		local back = at(x - facing * 1.15, 2.7, zc) * Kit.angles(0, 0, facing * 8)
 		-- the back, its wooden capping rail left off (the train's parts slimmed, owner 12-09: "Seat rails
 		-- and legs"); the velvet runs to the top
-		solid(Vector3.new(0.5, 2.9, BENCH_W), back, C.velvet, M.Fabric)
-		decor(
+		local upholstery = solid(Vector3.new(0.5, 2.9, BENCH_W), back, C.velvet, M.Fabric)
+		local cover = decor(
 			Vector3.new(0.06, 0.78, 1.25),
 			back * CFrame.new(facing * 0.28, 0.9, sitOffset),
 			C.linen,
@@ -727,7 +731,16 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 		-- the arm at the aisle end: one panelled wooden end from the bench up to the armrest, where an
 		-- armrest stood on a turned leg (one part for two, owner 12-09)
 		local az = side * (BENCH_Z - BENCH_W / 2 + 0.15)
-		solid(Vector3.new(1.8, 1.11, 0.28), at(x, 1.805, az), C.woodDark, M.Wood)
+		local arm = solid(Vector3.new(1.8, 1.11, 0.28), at(x, 1.805, az), C.woodDark, M.Wood)
+		local base = Vector3.new(x - facing * 0.25, 0, zc)
+		table.insert(jobs, {
+			blocks = { plinth, cushion, upholstery, cover, arm },
+			list = {
+				{ key = "bench", cframe = origin * CFrame.lookAt(base, base + Vector3.new(facing, 0, 0)) },
+			},
+			x = x,
+			side = side,
+		})
 	end
 
 	local function bay(x0: number, side: number)
@@ -735,17 +748,30 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 		bench(x0 + 5.75, side, -1)
 		local tx = x0 + 3.65
 		-- the table, wall-hung with a brass pedestal at the aisle end
-		solid(Vector3.new(1.8, 0.16, 2.5), at(tx, 2.88, side * 4.3), C.polish, M.Wood)
-		post(2.7, 0.3, at(tx, 1.35, side * 3.4), C.brass, M.Metal, true)
-		disc(0.08, 1.0, at(tx, 0.04, side * 3.4), C.brass, M.Metal)
+		local blocks = {
+			solid(Vector3.new(1.8, 0.16, 2.5), at(tx, 2.88, side * 4.3), C.polish, M.Wood),
+			post(2.7, 0.3, at(tx, 1.35, side * 3.4), C.brass, M.Metal, true),
+			disc(0.08, 1.0, at(tx, 0.04, side * 3.4), C.brass, M.Metal),
+			disc(0.08, 0.6, at(tx, 3.0, side * 5.0), C.brass, M.Metal),
+			post(0.8, 0.1, at(tx, 3.44, side * 5.0), C.brass, M.Metal),
+		}
 		-- its lamp: a brass column under a green glass shade
-		disc(0.08, 0.6, at(tx, 3.0, side * 5.0), C.brass, M.Metal)
-		post(0.8, 0.1, at(tx, 3.44, side * 5.0), C.brass, M.Metal)
 		-- an oil flame on the column's burner, under the shade (Visual/GasFlame); the shade carries the light
 		local bulb = post(0.5, 0.95, at(tx, 4.05, side * 5.0), C.shade, M.Glass)
 		GasFlame.build(bulb, at(tx, 3.66, side * 5.0), 0.3, C.interiorWarm, { lean = true })
 		bulb.Name = "SaloonLamp" -- flickers and dips over the rail joints (Controllers/TrainVisualsController)
 		fixtureLight(bulb, IL.Train.Bulb)
+		table.insert(blocks, bulb)
+		local aisle = Vector3.new(0, 0, -side)
+		local foot = Vector3.new(tx, 0, side * 4.3)
+		local lampFoot = Vector3.new(tx, 2.96, side * 5.0)
+		table.insert(jobs, {
+			blocks = blocks,
+			list = {
+				{ key = "table", cframe = origin * CFrame.lookAt(foot, foot + aisle) },
+				{ key = "lamp", cframe = origin * CFrame.lookAt(lampFoot, lampFoot + aisle), shadow = false },
+			},
+		})
 	end
 
 	-- two bays on the far side of each saloon car; on the platform side a bay and the doors
@@ -896,13 +922,41 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 		disc(0.06, 1.0, at(-34.25, 1.73, -3.42), Color3.fromRGB(28, 24, 22), M.Fabric):AddTag("Detail")
 		disc(0.42, 0.72, at(-34.25, 1.97, -3.42), Color3.fromRGB(28, 24, 22), M.Fabric):AddTag("Detail")
 	end
-	-- the darn: a square of near-matching moquette on the seat back that faces the aisle
-	decor(
+	-- the darn: a square of near-matching moquette on the seat back that faces the aisle (it goes with
+	-- the block bench; the Blender bench's leather has none)
+	local darn = decor(
 		Vector3.new(0.04, 0.5, 0.56),
 		at(-52.45 - 1.15, 2.7, -BENCH_Z) * Kit.angles(0, 0, 8) * CFrame.new(0.28, -0.25, 0.3),
 		C.darn,
 		M.Fabric
 	)
+	for _, job in jobs do
+		if job.side == -1 and job.x ~= nil and math.abs(job.x - -52.45) < 0.01 then
+			table.insert(job.blocks, darn)
+		end
+	end
+	-- Clutter with no part-built version (Detail meshes: Performance leaves them out): the line's map left
+	-- open on a table with a pencil and a ticket punch, two enamel mugs on another, and coal dust tracked
+	-- in from the footplate end, on the runner by the workshop gangway.
+	for _, item in
+		{
+			{ "map", Vector3.new(-36.35, 2.96, -3.75), 8 },
+			{ "mugs", Vector3.new(-28.35, 2.96, -3.8), -20 },
+			{ "coaldust", Vector3.new(-24.9, 0.068, 0.2), 4 },
+		} :: { { any } }
+	do
+		local spot: Vector3 = item[2]
+		table.insert(jobs, {
+			blocks = {},
+			list = {
+				{
+					key = item[1],
+					cframe = origin * CFrame.new(spot) * Kit.angles(0, item[3], 0),
+					shadow = item[1] ~= "coaldust",
+				},
+			},
+		})
+	end
 	-- paintings of the line either side of each gangway door
 	picture(-62.38, 4.0, 1, 1)
 	picture(-62.38, -4.0, 1, 2)
@@ -1078,22 +1132,41 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 		local function o(x: number, y: number, z: number): CFrame
 			return f * CFrame.new(x * S, y * S, z * S)
 		end
-		solid(Vector3.new(2.6, 1.3, 2.4) * S, o(0, 0.95, 0.1), C.velvetGreen, M.Fabric)
-		-- a dark wooden plinth under the seat, where four turned feet stood (owner 12-09)
-		solid(Vector3.new(2.4, 0.3, 2.3) * S, o(0, 0.15, 0.05), C.woodDark, M.Wood)
-		seat(Vector3.new(2.0, 0.45, 2.0) * S, o(0, 1.825, -0.05), Kit.shade(C.velvetGreen, 1.12), "Armchair")
 		local back = o(0, 3.0, 1.0) * Kit.angles(8, 0, 0)
-		solid(Vector3.new(2.6, 2.6, 0.6) * S, back, C.velvetGreen, M.Fabric)
-		decor(Vector3.new(1.4, 0.8, 0.06) * S, back * CFrame.new(0, 0.85 * S, -0.33 * S), C.linen, M.Fabric)
-		for _, side in { -1, 1 } do
-			solid(Vector3.new(0.5, 1.4, 1.0) * S, o(side * 1.02, 3.55, 0.55), C.velvetGreen, M.Fabric)
-			solid(
-				Vector3.new(0.55, 0.9, 2.3) * S,
-				o(side * 1.3, 2.05, 0.05),
-				Kit.shade(C.velvetGreen, 0.9),
+		local blocks: { BasePart } = {
+			solid(Vector3.new(2.6, 1.3, 2.4) * S, o(0, 0.95, 0.1), C.velvetGreen, M.Fabric),
+			-- a dark wooden plinth under the seat, where four turned feet stood (owner 12-09)
+			solid(Vector3.new(2.4, 0.3, 2.3) * S, o(0, 0.15, 0.05), C.woodDark, M.Wood),
+			seat(
+				Vector3.new(2.0, 0.45, 2.0) * S,
+				o(0, 1.825, -0.05),
+				Kit.shade(C.velvetGreen, 1.12),
+				"Armchair"
+			),
+			solid(Vector3.new(2.6, 2.6, 0.6) * S, back, C.velvetGreen, M.Fabric),
+			decor(
+				Vector3.new(1.4, 0.8, 0.06) * S,
+				back * CFrame.new(0, 0.85 * S, -0.33 * S),
+				C.linen,
 				M.Fabric
+			),
+		}
+		for _, side in { -1, 1 } do
+			table.insert(
+				blocks,
+				solid(Vector3.new(0.5, 1.4, 1.0) * S, o(side * 1.02, 3.55, 0.55), C.velvetGreen, M.Fabric)
+			)
+			table.insert(
+				blocks,
+				solid(
+					Vector3.new(0.55, 0.9, 2.3) * S,
+					o(side * 1.3, 2.05, 0.05),
+					Kit.shade(C.velvetGreen, 0.9),
+					M.Fabric
+				)
 			)
 		end
+		table.insert(jobs, { blocks = blocks, list = { { key = "wingchair", cframe = f } } })
 	end
 	armchair(-72.6, -3.7, -90) -- 0.3 off the wall: a seated arm reached the lining
 	-- the side table beside it
@@ -1594,6 +1667,9 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 		namePlate.Name = "Nameplate"
 	end
 
+	for _, job in jobs do
+		InteriorDress.dress(model, job.blocks, job.list)
+	end
 	return { seats = seats, chest = chest, bell = bell }
 end
 

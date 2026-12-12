@@ -1,0 +1,10 @@
+{
+ "className": "MaterialVariant",
+ "properties": {
+  "BaseMaterial": "Wood",
+  "StudsPerTile": 4,
+  "ColorMap": "rbxassetid://79406480678299",
+  "NormalMap": "rbxassetid://81544846873549",
+  "RoughnessMap": "rbxassetid://122795710394649"
+ }
+}

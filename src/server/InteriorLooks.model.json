@@ -1,0 +1,49 @@
+{
+ "className": "Folder",
+ "children": [
+  {
+   "name": "bench",
+   "className": "SurfaceAppearance",
+   "properties": {
+    "AlphaMode": "Overlay",
+    "ColorMap": "rbxassetid://100628975240877",
+    "NormalMap": "rbxassetid://139520258722641",
+    "RoughnessMap": "rbxassetid://70403947681002",
+    "MetalnessMap": "rbxassetid://114868123153013"
+   }
+  },
+  {
+   "name": "wingchair",
+   "className": "SurfaceAppearance",
+   "properties": {
+    "AlphaMode": "Overlay",
+    "ColorMap": "rbxassetid://91335053190089",
+    "NormalMap": "rbxassetid://72422703821175",
+    "RoughnessMap": "rbxassetid://107420337383467",
+    "MetalnessMap": "rbxassetid://103164515259199"
+   }
+  },
+  {
+   "name": "table",
+   "className": "SurfaceAppearance",
+   "properties": {
+    "AlphaMode": "Overlay",
+    "ColorMap": "rbxassetid://130778076580015",
+    "NormalMap": "rbxassetid://88747933245121",
+    "RoughnessMap": "rbxassetid://113522300304567",
+    "MetalnessMap": "rbxassetid://72571308028202"
+   }
+  },
+  {
+   "name": "wainscot",
+   "className": "SurfaceAppearance",
+   "properties": {
+    "AlphaMode": "Overlay",
+    "ColorMap": "rbxassetid://136112763838436",
+    "NormalMap": "rbxassetid://101290525516591",
+    "RoughnessMap": "rbxassetid://93794685246166",
+    "MetalnessMap": "rbxassetid://134278213269001"
+   }
+  }
+ ]
+}

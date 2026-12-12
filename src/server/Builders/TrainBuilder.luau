@@ -31,8 +31,10 @@ local InteriorLight = require(ReplicatedStorage.Shared.Config.InteriorLight)
 local GasFlame = require(ReplicatedStorage.Shared.Visual.GasFlame)
 local Tuning = require(ReplicatedStorage.Shared.Config.Tuning)
 
+local InteriorDress = require(script.Parent.InteriorDress)
 local TrainInterior = require(script.Parent.TrainInterior)
 local TrainShell = require(script.Parent.TrainShell)
+local TrainTextures = require(script.Parent.TrainTextures)
 
 local TrainBuilder = {}
 
@@ -76,6 +78,7 @@ local C = {
 	fire = Color3.fromRGB(255, 120, 40),
 	bellows = Color3.fromRGB(30, 28, 28),
 	coal = Color3.fromRGB(28, 27, 26),
+	copper = Color3.fromRGB(176, 102, 62), -- the chimney's cap (British engine)
 	seat = Color3.fromRGB(120, 40, 36),
 	wainscot = Color3.fromRGB(74, 46, 30),
 	rail = Color3.fromRGB(96, 64, 40),
@@ -536,42 +539,79 @@ function TrainBuilder.build(origin: CFrame, parent: Instance?): Built
 		for _, gap in gaps do
 			table.insert(liningGaps, { gap[1] - FRAME_W, gap[2] + FRAME_W })
 		end
+		-- The passenger cars' Blender dressing (Builders/InteriorDress): panelled mahogany in 4-stud bays
+		-- over the wainscot, papers on the lincrusta. The parts below stay as the Performance version.
+		local dressed = lining.curtains
+		local wallBlocks: { BasePart } = {}
+		local wallTiles: { InteriorDress.Placement } = {}
+		local face = if sign > 0 then Enum.NormalId.Front else Enum.NormalId.Back -- the face into the car
+		local function papered(part: BasePart)
+			if dressed then
+				InteriorDress.paper(part, "wallpaper", face)
+			end
+		end
 		-- wainscot, chair rail and skirting below the windows
 		for _, span in subtract(xa, xb, liningGaps) do
 			local len = span[2] - span[1]
 			local cx = (span[1] + span[2]) / 2
 			if len > 0.05 then
-				trimPart(
-					Vector3.new(len, WINDOW_BOTTOM, LINE_T),
-					at(cx, WINDOW_BOTTOM / 2, zLining),
-					C.wainscot,
-					Enum.Material.Wood
-				)
-				trimPart(
-					Vector3.new(len, 0.25, 0.3),
-					at(cx, WINDOW_BOTTOM - 0.18, inward(0.3)),
-					C.rail,
-					Enum.Material.Wood
-				)
-				trimPart(Vector3.new(len, 0.24, 0.18), at(cx, 0.12, inward(0.18)), C.rail, Enum.Material.Wood)
+				local pieces = {
+					trimPart(
+						Vector3.new(len, WINDOW_BOTTOM, LINE_T),
+						at(cx, WINDOW_BOTTOM / 2, zLining),
+						C.wainscot,
+						Enum.Material.Wood
+					),
+					trimPart(
+						Vector3.new(len, 0.25, 0.3),
+						at(cx, WINDOW_BOTTOM - 0.18, inward(0.3)),
+						C.rail,
+						Enum.Material.Wood
+					),
+					trimPart(
+						Vector3.new(len, 0.24, 0.18),
+						at(cx, 0.12, inward(0.18)),
+						C.rail,
+						Enum.Material.Wood
+					),
+				}
+				if dressed and len >= 1.2 then
+					local n = math.max(1, math.round(len / 4))
+					local each = len / n
+					for i = 1, n do
+						local p = Vector3.new(span[1] + each * (i - 0.5), 0, sign * LINE_IN)
+						table.insert(wallTiles, {
+							key = "wainscot",
+							cframe = origin * CFrame.lookAt(p, p - Vector3.new(0, 0, sign)),
+							stretch = each / 4,
+						})
+					end
+					for _, part in pieces do
+						table.insert(wallBlocks, part)
+					end
+				end
 			end
 		end
 		-- lincrusta upper wall over the windows and doors (beside a tall door's head), and on the piers between windows
 		local liningTop = if headTop > WINDOW_TOP then doorHeight + 0.22 else WINDOW_TOP
-		trimPart(
-			Vector3.new(xb - xa, CEIL_BOTTOM - liningTop, LINE_T),
-			at((xa + xb) / 2, (CEIL_BOTTOM + liningTop) / 2, zLining),
-			C.lincrusta,
-			Enum.Material.Fabric
+		papered(
+			trimPart(
+				Vector3.new(xb - xa, CEIL_BOTTOM - liningTop, LINE_T),
+				at((xa + xb) / 2, (CEIL_BOTTOM + liningTop) / 2, zLining),
+				C.lincrusta,
+				Enum.Material.Fabric
+			)
 		)
 		if liningTop > WINDOW_TOP then
 			for _, span in subtract(xa, xb, liningGaps) do
 				if span[2] - span[1] > 0.05 then
-					trimPart(
-						Vector3.new(span[2] - span[1], liningTop - WINDOW_TOP, LINE_T),
-						at((span[1] + span[2]) / 2, (liningTop + WINDOW_TOP) / 2, zLining),
-						C.lincrusta,
-						Enum.Material.Fabric
+					papered(
+						trimPart(
+							Vector3.new(span[2] - span[1], liningTop - WINDOW_TOP, LINE_T),
+							at((span[1] + span[2]) / 2, (liningTop + WINDOW_TOP) / 2, zLining),
+							C.lincrusta,
+							Enum.Material.Fabric
+						)
 					)
 				end
 			end
@@ -583,23 +623,29 @@ function TrainBuilder.build(origin: CFrame, parent: Instance?): Built
 		for _, span in subtract(xa, xb, liningSolid) do
 			local len = span[2] - span[1]
 			if len > 0.05 then
-				trimPart(
-					Vector3.new(len, WINDOW_TOP - WINDOW_BOTTOM, LINE_T),
-					at((span[1] + span[2]) / 2, (WINDOW_TOP + WINDOW_BOTTOM) / 2, zLining),
-					C.lincrusta,
-					Enum.Material.Fabric
+				papered(
+					trimPart(
+						Vector3.new(len, WINDOW_TOP - WINDOW_BOTTOM, LINE_T),
+						at((span[1] + span[2]) / 2, (WINDOW_TOP + WINDOW_BOTTOM) / 2, zLining),
+						C.lincrusta,
+						Enum.Material.Fabric
+					)
 				)
 			end
 		end
 		-- a raised field on the wainscot under each window, between skirting and chair rail
 		for _, w in windows do
-			trimPart(
+			local field = trimPart(
 				Vector3.new(3.2, 2.3, 0.06),
 				at((w[1] + w[2]) / 2, 1.72, inward(0.06)),
 				C.field,
 				Enum.Material.Wood
 			)
+			if #wallTiles > 0 then
+				table.insert(wallBlocks, field) -- the Blender wainscot has its own fielded panels
+			end
 		end
+		InteriorDress.dress(model, wallBlocks, wallTiles)
 		-- mahogany window frames, and curtains tied back on either side under a valance
 		local band = WINDOW_TOP - WINDOW_BOTTOM
 		local mid = (WINDOW_TOP + WINDOW_BOTTOM) / 2
@@ -881,7 +927,7 @@ function TrainBuilder.build(origin: CFrame, parent: Instance?): Built
 		into the clerestory, whose inside is plastered too and edged with a cove at the
 		opening. Gasoliers hang on long rods from the clerestory roof; their lights cast shadows.
 	]]
-	local function ceiling(x0: number, x1: number)
+	local function ceiling(x0: number, x1: number, dressed: boolean)
 		local xa, xb = x0 + WALL_T, x1 - WALL_T
 		local len = xb - xa
 		local cx = (xa + xb) / 2
@@ -890,18 +936,36 @@ function TrainBuilder.build(origin: CFrame, parent: Instance?): Built
 		local open = ob - oa
 		local plaster = Enum.Material.Plaster
 		for _, side in { -1, 1 } do
-			trimPart(
+			local slab = trimPart(
 				Vector3.new(len, 0.12, WALL_IN - OPEN),
 				at(cx, CEIL_BOTTOM + 0.06, side * (WALL_IN + OPEN) / 2),
 				C.ceiling,
 				plaster
 			)
-			trimPart(
+			local rib = trimPart(
 				Vector3.new(len, 0.32, 0.32),
 				at(cx, CEIL_BOTTOM - 0.16, side * (LINE_IN - 0.16)),
 				C.rib,
 				Enum.Material.Wood
 			)
+			-- the passenger cars' pressed ceiling paper and Blender cornice (Builders/InteriorDress), in
+			-- 4-stud lengths; the plain rib stays as the Performance version
+			if dressed then
+				InteriorDress.paper(slab, "ceiling", Enum.NormalId.Bottom)
+				local n = math.max(1, math.round(len / 4))
+				local each = len / n
+				local tiles: { InteriorDress.Placement } = {}
+				for i = 1, n do
+					local p = Vector3.new(xa + each * (i - 0.5), CEIL_BOTTOM, side * LINE_IN)
+					table.insert(tiles, {
+						key = "cornice",
+						cframe = origin * CFrame.lookAt(p, p - Vector3.new(0, 0, side)),
+						stretch = each / 4,
+						shadow = false,
+					})
+				end
+				InteriorDress.dress(model, { rib }, tiles)
+			end
 			-- the clerestory's plastered sides below and above its lights, and the cove at the opening
 			trimPart(
 				Vector3.new(open, CLERESTORY_LOW - CEIL_BOTTOM, 0.1),
@@ -1129,7 +1193,7 @@ function TrainBuilder.build(origin: CFrame, parent: Instance?): Built
 		endWall(x0 + WALL_T / 2, rearGangway, 1)
 		endWall(x1 - WALL_T / 2, frontGangway, -1)
 		roofOver(x0, x1)
-		ceiling(x0, x1)
+		ceiling(x0, x1, lining.curtains)
 		if x0 == -90 then
 			-- the guard's van wears its own roof mesh with no clerestory inside it: a jump up through the
 			-- ceiling's opening put the head through that roof (owner, 12-01), so the opening is lidded
@@ -1679,29 +1743,59 @@ function TrainBuilder.build(origin: CFrame, parent: Instance?): Built
 		C.brass,
 		{ material = Enum.Material.Metal, collide = false }
 	)
-	-- 1800s balloon stack: a narrow neck flaring into a wide crown
 	local soot = Color3.fromRGB(24, 24, 26)
-	Kit.post(model, 3.4, 1.8, at(91, 11.8, 0), soot, { material = Enum.Material.Metal })
-	Kit.post(model, 0.8, 2.6, at(91, 13.7, 0), soot, { material = Enum.Material.Metal })
-	Kit.post(model, 0.8, 3.4, at(91, 14.3, 0), soot, { material = Enum.Material.Metal })
-	local chimneyTop = Kit.post(model, 1.2, 4.2, at(91, 15.1, 0), soot, { material = Enum.Material.Metal })
-	chimneyTop.Name = "ChimneyTop"
-	Kit.post(model, 0.3, 4.4, at(91, 15.6, 0), C.brass, { material = Enum.Material.Metal, collide = false })
-	-- brass bell between the domes
-	Kit.post(model, 1.4, 0.4, at(75.5, 10.8, 0), C.iron, { material = Enum.Material.Metal })
-	Kit.block(
-		model,
-		Vector3.new(0.2, 1.6, 1.8),
-		at(75.5, 12.1, 0),
-		C.iron,
-		{ material = Enum.Material.Metal }
-	)
-	Kit.ball(model, 1.4, at(75.5, 11.7, 0), C.brass, { material = Enum.Material.Metal, collide = false }).Name =
-		"Bell"
-	tag(Kit.post(model, 2.2, 3, at(80, 10.8, 0), trim, { material = Enum.Material.Metal }), "Trim")
-	tag(Kit.ball(model, 3, at(80, 11.9, 0), trim, { material = Enum.Material.Metal }), "Trim")
-	tag(Kit.post(model, 1.6, 2.4, at(71, 10.5, 0), trim, { material = Enum.Material.Metal }), "Trim")
-	tag(Kit.ball(model, 2.4, at(71, 11.3, 0), trim, { material = Enum.Material.Metal }), "Trim")
+	local british = TrainTextures.engineReshape() -- the British engine (tools/trainshell/engine2.py BRITISH)
+	if british then
+		-- a chimney with a flared base, a tapered barrel and a copper cap; one dome; the safety valves in a
+		-- brass bonnet over the firebox (no bell)
+		Kit.post(model, 0.5, 3.2, at(91, 9.8, 0), soot, { material = Enum.Material.Metal })
+		Kit.post(model, 2.6, 2.1, at(91, 11.5, 0), soot, { material = Enum.Material.Metal })
+		Kit.post(model, 0.9, 2.7, at(91, 13.3, 0), C.copper, { material = Enum.Material.Metal })
+		local chimneyTop =
+			Kit.post(model, 0.2, 2.3, at(91, 13.7, 0), soot, { material = Enum.Material.Metal })
+		chimneyTop.Name = "ChimneyTop"
+		tag(Kit.post(model, 2.0, 3, at(80, 10.6, 0), trim, { material = Enum.Material.Metal }), "Trim")
+		tag(Kit.ball(model, 2.9, at(80, 11.5, 0), trim, { material = Enum.Material.Metal }), "Trim")
+		Kit.post(
+			model,
+			1.6,
+			1.0,
+			at(66.6, 10.7, 0),
+			C.brass,
+			{ material = Enum.Material.Metal, collide = false }
+		)
+	else
+		-- 1800s balloon stack: a narrow neck flaring into a wide crown
+		Kit.post(model, 3.4, 1.8, at(91, 11.8, 0), soot, { material = Enum.Material.Metal })
+		Kit.post(model, 0.8, 2.6, at(91, 13.7, 0), soot, { material = Enum.Material.Metal })
+		Kit.post(model, 0.8, 3.4, at(91, 14.3, 0), soot, { material = Enum.Material.Metal })
+		local chimneyTop =
+			Kit.post(model, 1.2, 4.2, at(91, 15.1, 0), soot, { material = Enum.Material.Metal })
+		chimneyTop.Name = "ChimneyTop"
+		Kit.post(
+			model,
+			0.3,
+			4.4,
+			at(91, 15.6, 0),
+			C.brass,
+			{ material = Enum.Material.Metal, collide = false }
+		)
+		-- brass bell between the domes
+		Kit.post(model, 1.4, 0.4, at(75.5, 10.8, 0), C.iron, { material = Enum.Material.Metal })
+		Kit.block(
+			model,
+			Vector3.new(0.2, 1.6, 1.8),
+			at(75.5, 12.1, 0),
+			C.iron,
+			{ material = Enum.Material.Metal }
+		)
+		Kit.ball(model, 1.4, at(75.5, 11.7, 0), C.brass, { material = Enum.Material.Metal, collide = false }).Name =
+			"Bell"
+		tag(Kit.post(model, 2.2, 3, at(80, 10.8, 0), trim, { material = Enum.Material.Metal }), "Trim")
+		tag(Kit.ball(model, 3, at(80, 11.9, 0), trim, { material = Enum.Material.Metal }), "Trim")
+		tag(Kit.post(model, 1.6, 2.4, at(71, 10.5, 0), trim, { material = Enum.Material.Metal }), "Trim")
+		tag(Kit.ball(model, 2.4, at(71, 11.3, 0), trim, { material = Enum.Material.Metal }), "Trim")
+	end
 	Kit.post(
 		model,
 		1.4,
@@ -1722,60 +1816,97 @@ function TrainBuilder.build(origin: CFrame, parent: Instance?): Built
 			{ material = Enum.Material.Metal, collide = false }
 		)
 	end
-	-- pilot (cowcatcher): a V of red wooden slats down to a bottom rail
-	local pilotRed = { material = Enum.Material.Wood, collide = false, shadow = false }
-	for i = -4, 4 do
-		local z = i * 1.25
-		local front = 99.4 - math.abs(z) * 0.4
+	if british then
+		-- guard irons down to the rail in front of the leading wheels (no cowcatcher)
+		for _, side in { -1, 1 } do
+			Kit.block(
+				model,
+				Vector3.new(0.3, 2.9, 0.14),
+				at(95.7, -2.8, side * 4.55),
+				C.iron,
+				{ material = Enum.Material.Metal, collide = false }
+			)
+		end
+		-- oil lamps on lamp irons: one on the smokebox top (lit, with the beam), two on the buffer beam
 		Kit.block(
 			model,
-			Vector3.new(
-				0.25,
-				0.25,
-				(Vector3.new(front, -4.6, z * 1.04) - Vector3.new(96.2, -1.3, z)).Magnitude
-			),
-			origin * Kit.between(Vector3.new(96.2, -1.3, z), Vector3.new(front, -4.6, z * 1.04)),
-			C.driver,
-			pilotRed
-		)
-	end
-	for _, side in { -1, 1 } do
-		strut(Vector3.new(99.4, -4.6, 0), Vector3.new(99.4 - 5 * 0.4, -4.6, side * 5.2), 0.3, C.iron)
-	end
-	-- headlamp: a big 1800s oil-lamp box on a bracket, brass-trimmed under a peaked hood
-	tag(
-		Kit.block(
-			model,
-			Vector3.new(2.6, 2.8, 2.8),
-			at(94.3, 11.6, 0),
-			accent,
+			Vector3.new(0.8, 0.9, 0.76),
+			at(94.55, 10.92, 0),
+			C.coal,
 			{ material = Enum.Material.Metal }
-		),
-		"Accent"
-	)
-	Kit.block(
-		model,
-		Vector3.new(2.9, 0.3, 3.1),
-		at(94.3, 10.15, 0),
-		C.brass,
-		{ material = Enum.Material.Metal }
-	)
-	for _, side in { -1, 1 } do
-		Kit.wedge(
-			model,
-			Vector3.new(3.1, 0.9, 1.6),
-			at(94.3, 13.5, side * 0.8) * Kit.angles(0, if side > 0 then 180 else 0, 0),
-			C.iron,
-			{ material = Enum.Material.Metal, collide = false }
 		)
+		for _, side in { -1, 1 } do
+			Kit.block(
+				model,
+				Vector3.new(0.8, 0.9, 0.76),
+				at(95.62, 1.47, side * 3),
+				C.coal,
+				{ material = Enum.Material.Metal }
+			)
+		end
+		local headlamp = tag(
+			Kit.neon(model, Vector3.new(0.1, 0.5, 0.5), at(94.98, 10.95, 0), Color3.fromRGB(255, 236, 190)),
+			"Lamp"
+		)
+		headlamp.Name = "Headlamp"
+		local beam = Kit.spotLight(headlamp, Color3.fromRGB(255, 226, 170), 4, 90, 40, Enum.NormalId.Right)
+		beam.Name = "Beam"
+	else
+		-- pilot (cowcatcher): a V of red wooden slats down to a bottom rail
+		local pilotRed = { material = Enum.Material.Wood, collide = false, shadow = false }
+		for i = -4, 4 do
+			local z = i * 1.25
+			local front = 99.4 - math.abs(z) * 0.4
+			Kit.block(
+				model,
+				Vector3.new(
+					0.25,
+					0.25,
+					(Vector3.new(front, -4.6, z * 1.04) - Vector3.new(96.2, -1.3, z)).Magnitude
+				),
+				origin * Kit.between(Vector3.new(96.2, -1.3, z), Vector3.new(front, -4.6, z * 1.04)),
+				C.driver,
+				pilotRed
+			)
+		end
+		for _, side in { -1, 1 } do
+			strut(Vector3.new(99.4, -4.6, 0), Vector3.new(99.4 - 5 * 0.4, -4.6, side * 5.2), 0.3, C.iron)
+		end
+		-- headlamp: a big 1800s oil-lamp box on a bracket, brass-trimmed under a peaked hood
+		tag(
+			Kit.block(
+				model,
+				Vector3.new(2.6, 2.8, 2.8),
+				at(94.3, 11.6, 0),
+				accent,
+				{ material = Enum.Material.Metal }
+			),
+			"Accent"
+		)
+		Kit.block(
+			model,
+			Vector3.new(2.9, 0.3, 3.1),
+			at(94.3, 10.15, 0),
+			C.brass,
+			{ material = Enum.Material.Metal }
+		)
+		for _, side in { -1, 1 } do
+			Kit.wedge(
+				model,
+				Vector3.new(3.1, 0.9, 1.6),
+				at(94.3, 13.5, side * 0.8) * Kit.angles(0, if side > 0 then 180 else 0, 0),
+				C.iron,
+				{ material = Enum.Material.Metal, collide = false }
+			)
+		end
+		local headlamp = tag(
+			Kit.neon(model, Vector3.new(0.2, 1.9, 1.9), at(95.7, 11.6, 0), Color3.fromRGB(255, 236, 190)),
+			"Lamp"
+		)
+		headlamp.Name = "Headlamp"
+		local beam = Kit.spotLight(headlamp, Color3.fromRGB(255, 226, 170), 4, 90, 40, Enum.NormalId.Right)
+		beam.Name = "Beam"
 	end
-	local headlamp = tag(
-		Kit.neon(model, Vector3.new(0.2, 1.9, 1.9), at(95.7, 11.6, 0), Color3.fromRGB(255, 236, 190)),
-		"Lamp"
-	)
-	headlamp.Name = "Headlamp"
-	local beam = Kit.spotLight(headlamp, Color3.fromRGB(255, 226, 170), 4, 90, 40, Enum.NormalId.Right)
-	beam.Name = "Beam"
 	-- cylinder steam vents, driven by the client
 	for _, side in { -1, 1 } do
 		local vent = Kit.block(
@@ -1867,6 +1998,8 @@ function TrainBuilder.build(origin: CFrame, parent: Instance?): Built
 			at(x, 3, 0) * CFrame.Angles(0, if towardFront then -math.pi / 2 else math.pi / 2, 0)
 		)
 	end
+
+	TrainTextures.apply(model, origin)
 
 	return {
 		model = model,
