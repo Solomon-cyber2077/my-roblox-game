@@ -12,7 +12,11 @@ local TitleNameplate = require(script.Parent.TitleNameplate)
 local Ui = require(script.Parent.Ui)
 
 type ProfileView = { rank: number?, equippedTitle: string? }
-type Row = { label: TextLabel, status: TextLabel, border: UIStroke }
+type Row = { button: TextButton, status: TextLabel }
+
+local BODY = Font.fromEnum(Enum.Font.BuilderSans)
+local MEDIUM = Font.fromEnum(Enum.Font.BuilderSansMedium)
+local ROW_HEIGHT = 44
 
 local TitleOutfitter = {}
 
@@ -26,86 +30,130 @@ function TitleOutfitter.mount(parent: Frame, modalFrame: ImageLabel): (Frame, (P
 		ZIndex = 32,
 		Parent = parent,
 	})
+	local content: Frame = Ui.new("Frame", {
+		Name = "Content",
+		BackgroundTransparency = 1,
+		ZIndex = 32,
+		Parent = panel,
+	})
+	local contentScale = Instance.new("UIScale")
+	contentScale.Parent = content
+
+	local progress = Ui.text({
+		Name = "TitleProgress",
+		Font = BODY,
+		Color = Theme.Color.boneDim,
+		TextSize = 12,
+		Size = UDim2.new(0.48, -4, 0, 21),
+		Position = UDim2.fromOffset(10, 0),
+	})
+	progress.ZIndex = 33
+	progress.Parent = content
+
 	local list: ScrollingFrame = Ui.new("ScrollingFrame", {
 		Name = "TitleList",
-		Size = UDim2.fromScale(0.58, 1),
+		Size = UDim2.new(0.48, 0, 1, -24),
+		Position = UDim2.fromOffset(0, 24),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		ScrollBarThickness = 4,
+		ScrollBarThickness = 3,
+		ScrollBarImageColor3 = Theme.Color.boneDim,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		ZIndex = 32,
-		Parent = panel,
+		Parent = content,
 	})
-	Ui.padding(3, 9, 3, 3).Parent = list
-	Ui.list(Enum.FillDirection.Vertical, 6).Parent = list
+	Ui.list(Enum.FillDirection.Vertical, 2).Parent = list
 
 	local details: Frame = Ui.new("Frame", {
 		Name = "TitleDetails",
-		Size = UDim2.fromScale(0.4, 1),
-		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.new(0.52, -12, 1, 0),
 		AnchorPoint = Vector2.new(1, 0),
-		BackgroundColor3 = Theme.Color.steelLight,
-		BackgroundTransparency = 0.2,
+		Position = UDim2.fromScale(1, 0),
+		BackgroundColor3 = Theme.Color.inkDeep,
+		BackgroundTransparency = 0.22,
 		BorderSizePixel = 0,
 		ZIndex = 32,
-		Parent = panel,
+		Parent = content,
 	})
-	Ui.corner().Parent = details
+	Ui.corner(6).Parent = details
 
 	local previewLabel = Ui.text({
-		Text = "LOBBY PREVIEW",
-		Font = Theme.Font.display,
+		Text = "Lobby preview",
+		Font = BODY,
 		Color = Theme.Color.boneDim,
-		TextSize = 17,
-		Size = UDim2.new(1, -36, 0, 23),
-		Position = UDim2.fromOffset(18, 16),
+		TextSize = 12,
+		Size = UDim2.new(1, -24, 0, 18),
+		Position = UDim2.fromOffset(12, 8),
+		XAlign = Enum.TextXAlignment.Center,
 	})
 	previewLabel.ZIndex = 33
 	previewLabel.Parent = details
 	local preview: Frame = Ui.new("Frame", {
 		Name = "PreviewNameplate",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 57),
-		Size = UDim2.fromOffset(TitleNameplate.Width, TitleNameplate.Height),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, -13),
+		Size = UDim2.new(1, -16, 0, TitleNameplate.Height),
 		BackgroundTransparency = 1,
 		ZIndex = 33,
 		Parent = details,
 	})
-	local previewScale = Instance.new("UIScale")
-	previewScale.Parent = preview
+	local previewLimit = Instance.new("UISizeConstraint")
+	previewLimit.MaxSize = Vector2.new(TitleNameplate.Width, TitleNameplate.Height)
+	previewLimit.Parent = preview
 	local previewName, setPreview = TitleNameplate.mount(preview, 34)
 	local player = Players.LocalPlayer
 	PlusPin.beside(previewName, 12)(player)
 
-	local function detailLine(name: string, y: number, size: number, color: Color3): TextLabel
-		local line = Ui.text({
-			Name = name,
-			Font = Theme.Font.body,
-			Color = color,
-			TextSize = size,
-			Size = UDim2.new(1, -36, 0, 28),
-			Position = UDim2.fromOffset(18, y),
-			Wrapped = true,
-		})
-		line.ZIndex = 33
-		line.Parent = details
-		return line
-	end
-	local requirement = detailLine("UnlockRequirement", 155, 17, Theme.Color.white)
-	local rankLine = detailLine("CrewRank", 185, 15, Theme.Color.boneDim)
+	local requirement = Ui.text({
+		Name = "UnlockRequirement",
+		Font = MEDIUM,
+		Color = Theme.Color.white,
+		TextSize = 13,
+		Size = UDim2.new(1, -16, 0, 31),
+		Position = UDim2.new(0, 8, 1, -54),
+		XAlign = Enum.TextXAlignment.Center,
+		Wrapped = true,
+	})
+	requirement.ZIndex = 33
+	requirement.Parent = details
+	local rankLine = Ui.text({
+		Name = "CrewRank",
+		Font = BODY,
+		Color = Theme.Color.boneDim,
+		TextSize = 12,
+		Size = UDim2.new(1, -16, 0, 18),
+		Position = UDim2.new(0, 8, 1, -24),
+		XAlign = Enum.TextXAlignment.Center,
+	})
+	rankLine.ZIndex = 33
+	rankLine.Parent = details
+	local equip: TextButton = Ui.new("TextButton", {
+		Name = "EquipTitle",
+		Text = "Equip title",
+		FontFace = MEDIUM,
+		TextSize = 14,
+		TextColor3 = Theme.Color.inkDeep,
+		BackgroundColor3 = Theme.Color.bone,
+		BorderSizePixel = 0,
+		AutoButtonColor = true,
+		Size = UDim2.new(1, -24, 0, ROW_HEIGHT),
+		Position = UDim2.new(0.5, 0, 1, -8),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Visible = false,
+		ZIndex = 33,
+		Parent = details,
+	})
+	Ui.corner(5).Parent = equip
+	local equipLimit = Instance.new("UISizeConstraint")
+	equipLimit.MaxSize = Vector2.new(180, ROW_HEIGHT)
+	equipLimit.Parent = equip
+
 	local selected: Titles.Title? = nil
 	local profile: ProfileView = {}
-	local equip = Ui.button("EQUIP TITLE", "Primary", function()
-		if selected then
-			Net.Fire("EquipTitle", selected.id)
-		end
-	end, { Size = UDim2.new(1, -36, 0, 39), Position = UDim2.fromOffset(18, 232) })
-	equip.ZIndex = 33
-	equip.Parent = details
-
 	local rows: { [string]: Row } = {}
+
 	local function render(nextProfile: ProfileView)
 		profile = nextProfile
 		local rank = profile.rank or 1
@@ -116,81 +164,113 @@ function TitleOutfitter.mount(parent: Frame, modalFrame: ImageLabel): (Frame, (P
 		setPreview(player, title)
 		local unlocked = Titles.isUnlocked(title, rank, visited)
 		local equipped = equippedId == title.id
-		requirement.Text = if title.rank
-			then `Unlocks at crew rank {title.rank}`
+		equip.Visible = unlocked and not equipped
+		requirement.Visible = not equip.Visible
+		requirement.Position = UDim2.new(0, 8, 1, if equipped then -39 else -54)
+		requirement.Text = if equipped
+			then "Equipped"
+			elseif title.rank then string.format("Unlocks at crew rank %d", title.rank)
 			else "Unlocks on first Hall spawn"
-		rankLine.Text = `Crew rank {rank}`
-		equip.Text = if equipped then "EQUIPPED" elseif unlocked then "EQUIP TITLE" else "LOCKED"
-		Ui.setButtonEnabled(equip, unlocked and not equipped)
+		rankLine.Visible = not unlocked
+		rankLine.Text = string.format("Your crew rank is %d", rank)
 
+		local unlockedCount = 0
 		for _, def in Titles.List do
 			local row = rows[def.id]
+			local rowUnlocked = Titles.isUnlocked(def, rank, visited)
+			if rowUnlocked then
+				unlockedCount += 1
+			end
+			row.button.BackgroundTransparency = if title == def then 0 else 1
 			row.status.Text = if equippedId == def.id
 				then "Equipped"
-				elseif Titles.isUnlocked(def, rank, visited) then "Unlocked"
-				elseif def.rank then `Rank {def.rank}`
+				elseif rowUnlocked then "Unlocked"
+				elseif def.rank then string.format("Rank %d", def.rank)
 				else "First Hall spawn"
-			row.border.Color = if title == def then Theme.Color.brassLight else Theme.Color.steelLine
+			row.status.TextColor3 = if equippedId == def.id then Theme.Color.white else Theme.Color.boneDim
 		end
+		progress.Text = string.format("%d of %d unlocked", unlockedCount, #Titles.List)
 	end
 
 	for order, title in Titles.List do
-		local row = Ui.button("", "Secondary", function()
-			selected = title
-			render(profile)
-		end, { Name = title.id, Size = UDim2.new(1, 0, 0, 39), LayoutOrder = order })
-		row.ZIndex = 33
-		row.Parent = list
-		local border = Ui.stroke(Theme.Color.steelLine, 1.5)
-		border.Parent = row
+		local row: TextButton = Ui.new("TextButton", {
+			Name = title.id,
+			Text = "",
+			Size = UDim2.new(1, -8, 0, ROW_HEIGHT),
+			LayoutOrder = order,
+			BackgroundColor3 = Theme.Color.steelLight,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ZIndex = 33,
+			Parent = list,
+		})
+		Ui.corner(5).Parent = row
+
+		local swatch = Ui.new("Frame", {
+			Name = "TitleColor",
+			Size = UDim2.fromOffset(5, 16),
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 9, 0.5, 0),
+			BackgroundColor3 = Color3.fromHex(title.color),
+			BorderSizePixel = 0,
+			ZIndex = 34,
+			Parent = row,
+		})
+		Ui.corner(2).Parent = swatch
 
 		local label = Ui.text({
 			Name = "TitleName",
 			Text = title.name,
-			Font = Theme.Font.bodyBold,
-			Color = Color3.fromHex(title.color),
-			TextSize = 17,
-			Size = UDim2.new(0.62, -12, 1, 0),
-			Position = UDim2.fromOffset(12, 0),
+			Font = MEDIUM,
+			Color = Theme.Color.white,
+			TextSize = 14,
+			Size = UDim2.new(1, -27, 0, 19),
+			Position = UDim2.fromOffset(21, 5),
 		})
-		label.ZIndex = 35
+		label.TextTruncate = Enum.TextTruncate.AtEnd
+		label.ZIndex = 34
 		label.Parent = row
 
 		local status = Ui.text({
 			Name = "UnlockStatus",
-			Color = Theme.Color.bone,
-			TextSize = 14,
-			Size = UDim2.new(0.38, -12, 1, 0),
-			Position = UDim2.fromScale(0.62, 0),
-			XAlign = Enum.TextXAlignment.Right,
+			Font = BODY,
+			TextSize = 12,
+			Size = UDim2.new(1, -27, 0, 16),
+			Position = UDim2.fromOffset(21, 23),
 		})
-		status.ZIndex = 35
+		status.ZIndex = 34
 		status.Parent = row
-		rows[title.id] = { label = label, status = status, border = border }
+		row.Activated:Connect(function()
+			selected = title
+			render(profile)
+		end)
+		rows[title.id] = { button = row, status = status }
 	end
 
-	local function fitText()
+	equip.Activated:Connect(function()
+		local title = selected
+		if title and equip.Visible then
+			Net.Fire("EquipTitle", title.id)
+		end
+	end)
+	player:GetAttributeChangedSignal("LobbyNameColor"):Connect(function()
+		if selected then
+			setPreview(player, selected)
+		end
+	end)
+
+	local function fitContent()
+		local size = panel.AbsoluteSize
 		local scale = modalFrame.AbsoluteSize.X / modalFrame.Size.X.Offset
-		if scale <= 0 or details.AbsoluteSize.X <= 16 then
+		if scale <= 0 or size.X <= 0 or size.Y <= 0 then
 			return
 		end
-		-- Cancel the modal's scaling so the preview matches the in-world label size.
-		previewScale.Scale = 1 / scale
-		preview.Size = UDim2.fromOffset(
-			math.min(TitleNameplate.Width, details.AbsoluteSize.X - 16),
-			TitleNameplate.Height
-		)
-		for _, row in rows do
-			row.label.TextSize = math.max(17, math.ceil(10 / scale))
-			row.status.TextSize = math.max(14, math.ceil(9 / scale))
-		end
-		previewLabel.TextSize = math.max(17, math.ceil(10 / scale))
-		requirement.TextSize = math.max(17, math.ceil(10 / scale))
-		rankLine.TextSize = math.max(15, math.ceil(9 / scale))
-		equip.TextSize = math.max(18, math.ceil(10 / scale))
+		-- Keep tap targets and the nameplate at their intended pixel sizes.
+		contentScale.Scale = 1 / scale
+		content.Size = UDim2.fromOffset(size.X, size.Y)
 	end
-	details:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitText)
-	fitText()
+	panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitContent)
+	fitContent()
 
 	return panel, render
 end
