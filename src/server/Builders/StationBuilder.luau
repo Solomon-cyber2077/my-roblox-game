@@ -31,6 +31,7 @@ local FurnitureKit = require(script.Parent.FurnitureKit)
 local RoomDecor = require(script.Parent.RoomDecor)
 local SignArt = require(script.Parent.SignArt)
 local StructureKit = require(script.Parent.StructureKit)
+local Woven = require(ReplicatedStorage.Shared.Config.Woven)
 local StationKit = require(script.Parent.StationKit)
 local VillageDress = require(script.Parent.VillageDress)
 local StationLife = require(script.Parent.StationLife)
@@ -333,13 +334,14 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 			local under = Kit.block(
 				slabModel,
 				Vector3.new(slab.sizeX - 0.8, depth, slab.sizeZ - 0.8),
-				-- (the full build's long plots turn less, so their corners keep off the next slab's earth)
+				-- (long plots turn less, so their corners keep off the next slab's earth: the full build's
+				-- back plots and a woven twin's back land, whose foundations stand side by side)
 				B(slab.x, drop - depth / 2, slab.z)
 					* Kit.angles(
 						0,
 						(rng:NextNumber() * 6 - 3)
 							* (
-								if plan.full
+								if plan.full or plan.base ~= nil
 									then math.min(1, plan.tile / 2 / math.max(slab.sizeX, slab.sizeZ))
 									else 1
 							),
@@ -518,6 +520,92 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 			plot = if structure.plot then structure.plot * plan.tile else nil,
 		})
 		attachTo(piece, structure.slab)
+	end
+
+	-- A woven twin's yard walls (LayoutGen yardWalls): brick garden walls along its streets, each straight
+	-- run of tile edges one part (Performance), a coping on top (Quality, tagged Detail)
+	if plan.yardWalls then
+		local W = Woven.Walls
+		local tile = plan.tile
+		local brick = Color3.fromRGB(W.Color[1], W.Color[2], W.Color[3])
+		local walls = Kit.model("YardWalls", model)
+		local runs: { [string]: { number } } = {}
+		for _, wall in plan.yardWalls do
+			local key = if wall.axis == "Z" then `Z{wall.gz}` else `X{wall.gx}`
+			local along = if wall.axis == "Z" then wall.gx else wall.gz
+			runs[key] = runs[key] or {}
+			table.insert(runs[key], along)
+		end
+		-- `openA`, `openB`: that end runs on into a crossing wall (it stops inside its thickness, so no two
+		-- faces share a plane); a closed end meets the next run along the same line, end to end
+		local function build(axis: string, line: number, a: number, b: number, openA: boolean, openB: boolean)
+			breathe()
+			local reach = W.Thick * 0.3
+			-- (a closed end stops a hair short, off the plane of the retaining wall it meets)
+			-- (and never past the station's own edge, where the boundary hedge or fence stands)
+			local last = (if axis == "Z" then plan.cols else plan.rows) - 1
+			local lead = if a == 0 then -0.12 elseif openA then reach else -0.05
+			local tail = if b == last then -0.12 elseif openB then reach else -0.05
+			local len = (b - a + 1) * tile + lead + tail
+			local mid = (a + b + 1) / 2 * tile + (tail - lead) / 2
+			local x, z, size
+			if axis == "Z" then
+				x = -plan.length / 2 + mid
+				z = (line + 1) * tile
+				size = Vector3.new(len, W.Height, W.Thick)
+			else
+				x = -plan.length / 2 + (line + 1) * tile
+				z = mid
+				size = Vector3.new(W.Thick, W.Height, len)
+			end
+			-- it stands on the lower side of any step it meets, tall enough to stand clear of the higher
+			local lo, hi = math.huge, -math.huge
+			for _, dz in { -tile / 2, 0, tile / 2 } do
+				local zz = if axis == "Z" then z + dz * 0.02 else z + dz * (b - a + 1) * 0.98
+				local level = LayoutGen.levelAt(plan, zz)
+				lo, hi = math.min(lo, level), math.max(hi, level)
+			end
+			-- the runs along z stand a hair taller, so two tops never meet in one plane at a corner
+			local height = W.Height + (hi - lo) + (if axis == "X" then 0.06 else 0)
+			local sink = W.Sink + (if axis == "X" then 0.037 else 0) -- nor two feet
+			local cf = docked * CFrame.new(x, lo + height / 2 - sink, z)
+			Kit.block(walls, Vector3.new(size.X, height, size.Z), cf, brick, {
+				material = Enum.Material.Brick,
+				collide = true,
+			})
+			local coping = Kit.block(
+				walls,
+				-- wider than the wall, never longer: two runs' copings never overlap
+				if axis == "Z"
+					then Vector3.new(size.X, 0.35, size.Z + 0.3)
+					else Vector3.new(size.X + 0.3, 0.35, size.Z),
+				cf * CFrame.new(0, height / 2 + 0.17, 0),
+				Kit.shade(brick, 0.8),
+				{ material = Enum.Material.Slate, collide = false }
+			)
+			coping:AddTag("Detail")
+			local slab = LayoutGen.slabAt(plan, x, z)
+			if slab and slabParts[slab.id] then
+				attachTo(walls, slab.id)
+			end
+		end
+		for key, list in runs do
+			table.sort(list)
+			local axis, line = string.sub(key, 1, 1), tonumber(string.sub(key, 2)) :: number
+			-- a run along z breaks where the ground's level changes (a bank, a retaining wall)
+			local function levelOf(k: number): number
+				return if axis == "X" then LayoutGen.levelAt(plan, (k + 0.5) * tile) else 0
+			end
+			local a, openA = list[1], true
+			for i = 2, #list + 1 do
+				local nextOne = list[i]
+				local gap = nextOne == nil or nextOne ~= list[i - 1] + 1
+				if gap or math.abs(levelOf(nextOne) - levelOf(list[i - 1])) > 0.01 then
+					build(axis, line, a, list[i - 1], openA, gap)
+					a, openA = nextOne, gap
+				end
+			end
+		end
 	end
 
 	-- Enterable buildings ---------------------------------------------------------------------------

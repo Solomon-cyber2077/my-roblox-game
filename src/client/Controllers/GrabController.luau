@@ -58,6 +58,8 @@ local SkillCheck = require(Shared.Logic.SkillCheck)
 local Grab = require(Shared.Logic.Grab)
 local TearFeedback = require(Shared.Logic.TearFeedback)
 local GrabLook = require(Shared.Logic.GrabLook)
+local CameraFacing = require(Shared.Logic.CameraFacing)
+local WovenConfig = require(Shared.Config.Woven)
 
 local FrameTime = require(script.Parent.Parent.FrameTime)
 local Net = require(script.Parent.Parent.Net)
@@ -132,6 +134,41 @@ local function safely(name: string, step: () -> ())
 	if not ok then
 		warn(`GrabController: {name} failed: {err}`)
 	end
+end
+
+-- A woven twin's soft pull toward the train after an escape (Config/Woven Nudge, Logic/CameraFacing.nudge):
+-- for Window seconds the view eases round toward the train while the player moves, and only while it
+-- lies well behind them. The camera stays the player's: nothing is set while they stand still.
+local function softNudge(train: Model, root: BasePart)
+	local cfg = WovenConfig.Nudge
+	local started = os.clock()
+	local connection: RBXScriptConnection? = nil
+	connection = RunService.RenderStepped:Connect(function(dt: number)
+		local camera = Workspace.CurrentCamera
+		if os.clock() - started > cfg.Window or not root.Parent or camera == nil then
+			if connection then
+				connection:Disconnect()
+			end
+			return
+		end
+		safely("woven nudge", function()
+			local look = camera.CFrame.LookVector
+			local current = CameraFacing.yaw(look.X, look.Z)
+			local toTrain = train:GetPivot().Position - root.Position
+			local target = CameraFacing.yaw(toTrain.X, toTrain.Z)
+			if current == nil or target == nil then
+				return
+			end
+			local v = root.AssemblyLinearVelocity
+			local moving = v.X * v.X + v.Z * v.Z > 4
+			local yaw = CameraFacing.nudge(current, target, dt, moving, cfg)
+			if yaw ~= current then
+				local pivot = camera.Focus.Position
+				local turn = CFrame.new(pivot) * CFrame.Angles(0, yaw - current, 0) * CFrame.new(-pivot)
+				camera.CFrame = turn * camera.CFrame
+			end
+		end)
+	end)
 end
 
 local function character(): Model?
@@ -419,8 +456,13 @@ local function unlock()
 				holder = nil
 				-- every escape faces the view toward the train: freed players were left looking away
 				-- from it (owner, 12-10). The camera sits behind you on the far side from the train.
+				-- At a woven twin (Config/Woven) it is a soft nudge instead: a snap there points the
+				-- camera at walls and gives the way home away.
 				local train = Workspace:FindFirstChild("Train")
-				if train and train:IsA("Model") then
+				local woven = Registry.StateController.Get({ "run", "station", "base" }) ~= nil
+				if woven and train and train:IsA("Model") then
+					softNudge(train, root)
+				elseif train and train:IsA("Model") then
 					local toTrain = (train:GetPivot().Position - root.Position) * Vector3.new(1, 0, 1)
 					if toTrain.Magnitude > 0.1 then
 						eye = root.Position - toTrain.Unit * 9 + Vector3.yAxis * 3.5

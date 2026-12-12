@@ -57,6 +57,7 @@ local Buildings = require(Shared.Config.Buildings)
 local Difficulty = require(Shared.Config.Difficulty)
 local Grabs = require(Shared.Config.Grabs)
 local Stations = require(Shared.Config.Stations)
+local WovenConfig = require(Shared.Config.Woven)
 local Tuning = require(Shared.Config.Tuning)
 local Grab = require(Shared.Logic.Grab)
 local Injury = require(Shared.Logic.Injury)
@@ -1496,11 +1497,14 @@ end
 -- A remade stop (Tuning.StationRemake): cover all round, so the stalk is more patient and waits at cover.
 local function remadeStop(): boolean
 	local cfg = Tuning.StationRemake
-	if not (cfg.Enabled and cfg.Parts.Grounds) then
+	local plan = StationService.Plan()
+	-- a woven twin turns the grounds on for itself (Config/Woven Parts)
+	local grounds = cfg.Parts.Grounds
+		or (plan ~= nil and plan.base ~= nil and WovenConfig.Parts.Grounds == true)
+	if not (cfg.Enabled and grounds) then
 		return false
 	end
-	local plan = StationService.Plan()
-	return plan ~= nil and cfg.Archetypes[plan.archetype] == true
+	return plan ~= nil and cfg.Archetypes[Stations.baseOf(plan.archetype)] == true
 end
 
 -- The corners of the remade stop's sight-only cover (Tuning.SightCover: thickets, hedges, the grounds'
@@ -2941,14 +2945,28 @@ function HollowService.TrySpawn(
 	end
 	local slab = LayoutGen.slabAt(plan, x, z)
 	local tries = 0
-	while (slab == nil or slab.kind ~= "Floor" or StationService.IsCollapsed(slab.id)) and tries < 8 do
+	-- (a woven twin's shut yards hold no one: step toward the train out of them too)
+	while
+		(
+			slab == nil
+			or slab.kind ~= "Floor"
+			or StationService.IsCollapsed(slab.id)
+			or LayoutGen.sealedAt(plan, x, z)
+		) and tries < 8
+	do
 		tries += 1
 		fromEdge = false
 		z -= plan.tile
 		x += rng:NextNumber(-6, 6)
 		slab = LayoutGen.slabAt(plan, x, z)
 	end
-	if slab == nil or slab.kind ~= "Floor" or StationService.IsCollapsed(slab.id) or z < safeEdge() + 10 then
+	if
+		slab == nil
+		or slab.kind ~= "Floor"
+		or StationService.IsCollapsed(slab.id)
+		or LayoutGen.sealedAt(plan, x, z)
+		or z < safeEdge() + 10
+	then
 		return false, nil
 	end
 	local chosen = if kind and (Tuning.HollowKinds :: any)[kind] then kind else pickKind()

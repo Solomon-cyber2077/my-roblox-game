@@ -17,6 +17,7 @@
 ]]
 
 local Shared = script.Parent.Parent
+local Stations = require(Shared.Config.Stations)
 local Tuning = require(Shared.Config.Tuning)
 local Motion = require(Shared.Logic.Motion)
 local MathX = require(Shared.Util.MathX)
@@ -90,7 +91,9 @@ end
 -- Biomes -------------------------------------------------------------------------------
 
 function Journey.biomeFor(archetype: string?): Biome
-	return if archetype and BIOMES[archetype] then BIOMES[archetype] else Journey.FirstBiome
+	-- a woven twin (Config/Woven) is its base's place
+	local id = if archetype then Stations.baseOf(archetype) else nil
+	return if id and BIOMES[id] then BIOMES[id] else Journey.FirstBiome
 end
 
 --[[

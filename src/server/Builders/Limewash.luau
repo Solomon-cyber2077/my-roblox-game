@@ -16,6 +16,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local Stations = require(Shared.Config.Stations)
 local Surfaces = require(Shared.Config.Surfaces)
 local Kit = require(Shared.Visual.Kit)
 local Rng = require(Shared.Util.Rng)
@@ -203,7 +204,7 @@ end
 -- A lime-washed band low on each listed obstacle. Returns how many bands it laid.
 function Limewash.station(model: Model, archetype: string, seed: number): number
 	local spec = Surfaces.Limewash
-	local grime = Surfaces.Grime[archetype] or Surfaces.Grime.Default
+	local grime = Surfaces.Grime[Stations.baseOf(archetype)] or Surfaces.Grime.Default
 	local rng = Rng.new(Rng.derive(seed, "limewash"))
 	local count = 0
 	for _, piece in model:GetChildren() do

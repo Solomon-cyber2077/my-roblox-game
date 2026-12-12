@@ -165,7 +165,8 @@ function TownDetail.downpipe(d: D, face: CFrame, x: number, topY: number, stando
 		TownDetail.block(
 			d,
 			Vector3.new(0.5, 0.12, standoff + 0.05),
-			face * CFrame.new(x, y, -standoff / 2),
+			-- rolled a shade, so its faces never share a plane with the quoins it can reach past
+			face * CFrame.new(x, y, -standoff / 2) * Kit.angles(0, 0, 2),
 			iron,
 			M.Metal
 		)

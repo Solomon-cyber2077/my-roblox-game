@@ -107,6 +107,7 @@ type Run = {
 	openAt: number?,
 	closedAt: number?,
 	dwell: number?,
+	woven: string?, -- the open stop is a woven twin (Config/Woven): its base stop's id
 	villageAt: number?, -- the Emergency Village's doors, while it is open
 	logged: number,
 	stopsReached: number,
@@ -482,6 +483,7 @@ local function openStop(current: Run)
 	local info = StateService.Get({ "run", "station" }) :: Types.StationInfo?
 	current.stop, current.openAt, current.closedAt = stop, os.clock(), nil
 	current.dwell = if info then info.dwell else nil
+	current.woven = if info then info.base else nil
 	current.stopsReached = math.max(current.stopsReached, stop)
 	for _, participant in current.order do
 		local player = participant.player
@@ -517,6 +519,23 @@ local function stopResolved(current: Run, entry: Types.LogEntry)
 	crewEvent(current, "stop_resolved", round(share, 1), { stop, outcome, entry.bell or "none" })
 	crewEvent(current, "stop_archetype", 1, { stop, entry.archetype, crewSize })
 	crewEvent(current, "stop_timing", round(doors, 1), { stop, Telemetry.doorsOpen(doors), crewSize })
+	-- a woven twin's stop (Config/Woven): its own rows, tagged with the base stop, to set beside the
+	-- same stop's ordinary rows (stop_archetype): doors-open share, downs and players left behind
+	local woven = current.woven
+	if woven then
+		crewEvent(current, "woven_stop", round(share, 1), { stop, woven, outcome })
+		crewEvent(
+			current,
+			"woven_downs",
+			if entry.haul then entry.haul.downs else 0,
+			{ stop, woven, crewSize }
+		)
+		crewEvent(current, "woven_close_calls", if entry.closeCalls then #entry.closeCalls else 0, {
+			stop,
+			woven,
+			crewSize,
+		})
+	end
 	for _, participant in current.order do
 		local player = participant.player
 		if connected(player) and Registry.CrewService.IsMember(player) then
@@ -538,6 +557,14 @@ local function stopResolved(current: Run, entry: Types.LogEntry)
 					round(lootToBoard, 1),
 					playerFields(participant, stop)
 				)
+				if woven then
+					TelemetryService.Event(
+						player,
+						"woven_loot_to_board",
+						round(lootToBoard, 1),
+						{ stop, woven, TelemetryService.Device(player) }
+					)
+				end
 			end
 			participant.lootAt, participant.lootToBoard = nil, nil
 			if
@@ -551,6 +578,7 @@ local function stopResolved(current: Run, entry: Types.LogEntry)
 		end
 	end
 	current.stop, current.openAt, current.closedAt, current.dwell = nil, nil, nil, nil
+	current.woven = nil
 end
 
 -- New run.log entries are resolved stops.
@@ -1194,6 +1222,9 @@ function TelemetryService.Eliminated(player: Player, cause: string)
 		round(since, 1),
 		{ cause, stop, heldBy(player, cause) }
 	)
+	if current.woven then
+		TelemetryService.Event(player, "woven_eliminated", round(since, 1), { cause, stop, current.woven })
+	end
 	setOutcome(player, "eliminated")
 end
 

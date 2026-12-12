@@ -30,6 +30,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
+local Stations = require(Shared.Config.Stations)
 local Audio = require(Shared.Config.Audio)
 local Journey = require(Shared.Logic.Journey)
 local Omens = require(Shared.Logic.Omens)
@@ -595,7 +596,7 @@ function AtmosphereController.Start()
 			local info = Registry.StateController.Get({ "run", "station" })
 			if localPos and info then
 				local V = Tuning.Visibility
-				local def = V.Grades[info.archetype] or V.Grades.Default
+				local def = V.Grades[Stations.baseOf(info.archetype)] or V.Grades.Default
 				stationGrade = {
 					tint = Color3.fromRGB(def.tint[1], def.tint[2], def.tint[3]),
 					saturation = def.saturation,

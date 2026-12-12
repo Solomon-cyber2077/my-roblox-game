@@ -32,4 +32,21 @@ function CameraFacing.turn(current: number, target: number, dt: number, rate: nu
 	return current + CameraFacing.delta(current, target) * (1 - math.exp(-rate * dt))
 end
 
+-- One frame of a woven twin's soft pull toward the train (Config/Woven Nudge): the view's yaw eases toward
+-- `target` (time constant cfg.Ease s, at most cfg.MaxRate degrees a second) only while the player moves
+-- and only while the train lies more than cfg.Behind degrees off the view; inside that cone it is left
+-- alone, so it never points the way home exactly and never snaps.
+function CameraFacing.nudge(current: number, target: number, dt: number, moving: boolean, cfg: any): number
+	if not moving or dt <= 0 then
+		return current
+	end
+	local gap = CameraFacing.delta(current, target)
+	if math.abs(gap) <= math.rad(cfg.Behind) then
+		return current
+	end
+	local step = gap * (1 - math.exp(-dt / cfg.Ease))
+	local most = math.rad(cfg.MaxRate) * dt
+	return current + math.clamp(step, -most, most)
+end
+
 return CameraFacing

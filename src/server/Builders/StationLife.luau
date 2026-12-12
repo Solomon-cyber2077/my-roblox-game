@@ -14,6 +14,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local Stations = require(Shared.Config.Stations)
 local Buildings = require(Shared.Config.Buildings)
 local Config = require(Shared.Config.StationLife)
 local Life = require(Shared.Logic.StationLife)
@@ -30,7 +31,7 @@ StationLife.force = false :: boolean
 function StationLife.enabled(archetype: string): boolean
 	local cfg = Tuning.StationLife
 	return (cfg.Enabled or StationLife.force)
-		and cfg.Archetypes[archetype] == true
+		and cfg.Archetypes[Stations.baseOf(archetype)] == true
 		and VillageDress.enabled(archetype)
 end
 

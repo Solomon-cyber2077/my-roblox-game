@@ -21,6 +21,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local Stations = require(Shared.Config.Stations)
 local MathX = require(Shared.Util.MathX)
 
 export type Frame = {
@@ -283,7 +284,7 @@ local function tint(archetype: string)
 		return
 	end
 	tintShown = archetype
-	local pair = TINTS[archetype] or DEFAULT_TINT
+	local pair = TINTS[Stations.baseOf(archetype)] or DEFAULT_TINT
 	local light, dark = pair[1], pair[2]
 	for _, segment in segments do
 		segment.wallEmitter.Color = ColorSequence.new(light, dark)

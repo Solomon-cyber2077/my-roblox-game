@@ -83,6 +83,7 @@ export type HazardParams = {
 
 export type StationInfo = {
 	archetype: string,
+	base: string?, -- a woven twin (Config/Woven): the stop it is a twin of (archetype is the twin's own id)
 	name: string,
 	tier: number,
 	difficulty: number,

@@ -31,6 +31,8 @@ local Shared = ReplicatedStorage.Shared
 local Buildings = require(Shared.Config.Buildings)
 local Config = require(Shared.Config.VillageKit)
 local Tuning = require(Shared.Config.Tuning)
+local Stations = require(Shared.Config.Stations)
+local WovenConfig = require(Shared.Config.Woven)
 local VillageGround = require(Shared.Logic.VillageGround)
 local Kit = require(Shared.Visual.Kit)
 
@@ -42,12 +44,15 @@ VillageDress.force = false :: boolean
 local templates: { [string]: MeshPart? } = {}
 
 -- `part` (optional): one of Tuning.StationRemake.Parts, which must be on as well.
+-- A woven twin (Config/Woven) takes its base's switch and turns its own parts on (Logic/Woven.part).
 function VillageDress.enabled(archetype: string, part: string?): boolean
 	local cfg = Tuning.StationRemake
-	if not ((cfg.Enabled or VillageDress.force) and cfg.Archetypes[archetype] == true) then
+	if not ((cfg.Enabled or VillageDress.force) and cfg.Archetypes[Stations.baseOf(archetype)] == true) then
 		return false
 	end
-	return part == nil or cfg.Parts[part] == true
+	return part == nil
+		or cfg.Parts[part] == true
+		or (Stations.isTwin(archetype) and WovenConfig.Parts[part] == true)
 end
 
 -- Whether a piece is needed by the parts that are on: with only the trees and cover on, only the

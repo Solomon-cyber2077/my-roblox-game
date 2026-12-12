@@ -26,6 +26,7 @@ local Stations = require(Shared.Config.Stations)
 local Tuning = require(Shared.Config.Tuning)
 local Rng = require(Shared.Util.Rng)
 local BuildingGen = require(script.Parent.BuildingGen)
+local Woven = require(script.Parent.Woven)
 
 export type Slab = {
 	id: number,
@@ -114,6 +115,14 @@ export type Remake = { Ground: boolean?, Facing: boolean?, Plan: boolean?, Full:
 
 export type Plan = {
 	archetype: string,
+	base: string?, -- a woven twin (Config/Woven): the stop it is a twin of
+	-- the main street's tiles, keyed gz * cols + gx: where an Ember Watcher teleport must never land
+	-- (the woven twins' "only path" rule, for the Watcher's teleport update)
+	noTeleport: { [number]: boolean }?,
+	-- a woven twin's garden walls along its streets (each on the +z or +x edge of tile gx, gz), and the
+	-- walled yards nobody needs to reach (keyed like blocked): Hollows never spawn in them
+	yardWalls: { { gx: number, gz: number, axis: "X" | "Z" } }?,
+	sealed: { [number]: boolean }?,
 	seed: number,
 	length: number,
 	depth: number,
@@ -179,14 +188,11 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 	local arch = Stations.List[archetypeId]
 	assert(arch, `unknown archetype {archetypeId}`)
 	local remakeCfg = Tuning.StationRemake
+	-- a woven twin (Config/Woven) takes its base's switches and turns the twin's own parts on
 	local function remakePart(part: string): boolean
-		if remake then
-			return (remake :: any)[part] == true
-		end
-		return remakeCfg.Enabled
-			and remakeCfg.Archetypes[archetypeId] == true
-			and remakeCfg.Parts[part] == true
+		return Woven.part(archetypeId, part, remake :: any)
 	end
+	local twin = Stations.isTwin(archetypeId)
 	local terrain = if remakePart("Ground") then arch.terrain else nil
 	local facing = remakePart("Facing")
 	local G = remakeCfg.Ground
@@ -305,6 +311,10 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 		if terrain and not level(gz, d) then
 			return false
 		end
+		-- a woven twin keeps its buildings off the edge ring (its yard walls shut the ring off)
+		if twin and (gx < 2 or gx + w > cols - 2 or gz + d > rows - 2) then
+			return false
+		end
 		-- One tile of margin keeps a walkable lane around every building.
 		for x = gx - 1, gx + w do
 			for z = gz - 1, gz + d do
@@ -408,6 +418,8 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 	-- the town plan's frontage style by route tile, and the open ground no building may take
 	local routeStyle: { [number]: string } = {}
 	local keepOpen: { [number]: boolean } = {}
+	local noTeleport: { [number]: boolean } = {} -- the main street's tiles (StationPlans Street main)
+	local keptGround: { [number]: boolean } = {} -- the plan's own kept ground (its closed alleys), not its plantings
 	local function keepArea(x0: number, z0: number, w: number, d: number)
 		for x = x0, x0 + w - 1 do
 			for z = z0, z0 + d - 1 do
@@ -424,6 +436,9 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 			local z1 = if street.along == "z" then street.to else street.z + w - 1
 			for x = street.x, x1 do
 				for z = street.z, z1 do
+					if street.main and x >= 0 and x < cols and z >= 0 and z < rows then
+						noTeleport[index(x, z)] = true
+					end
 					reserve(x, z, 5)
 					if street.style and x >= 0 and x < cols and z >= 0 and z < rows then
 						routeStyle[index(x, z)] = street.style
@@ -434,14 +449,25 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 		local q = town.square
 		if q then
 			square = { q[1], q[2], q[3], q[4] }
+			local onMain = next(noTeleport) ~= nil -- the main street runs through the square
 			for x = q[1], q[1] + q[3] - 1 do
 				for z = q[2], q[2] + q[4] - 1 do
+					if onMain and x >= 0 and x < cols and z >= 0 and z < rows then
+						noTeleport[index(x, z)] = true
+					end
 					reserve(x, z, 30)
 				end
 			end
 		end
 		for _, k in (town.keep or {}) :: { { number } } do
 			keepArea(k[1], k[2], k[3], k[4])
+			for x = k[1], k[1] + k[3] - 1 do
+				for z = k[2], k[2] + k[4] - 1 do
+					if x >= 0 and x < cols and z >= 0 and z < rows then
+						keptGround[index(x, z)] = true
+					end
+				end
+			end
 		end
 		-- every planted line, orchard and copse is ground no house is built on
 		for _, p in town.planting do
@@ -1113,7 +1139,8 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 						x = tileX(gx) + (lw - 1) * tile / 2,
 						z = tileZ(gz) + (ld - 1) * tile / 2,
 						zone = zoneOf(gz + ld // 2),
-						plan = BuildingGen.generate(kind, Rng.derive(seed, "house", id)),
+						-- a twin's walk-in houses keep their upstairs shut (only its landmarks have one)
+						plan = BuildingGen.generate(kind, Rng.derive(seed, "house", id), twin),
 						rot = rot,
 					})
 					opened += 1
@@ -1245,6 +1272,85 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 			if lot then
 				local rot = facingOf(lot[1], lot[2], w, d, ALL_TURNS)
 				backKind[addStructure(rng:pick(full.backland), lot[1], lot[2], w, d, rot)] = true
+			end
+		end
+	end
+
+	--[[
+		A woven twin's back land (StationPlans yards): the ground behind its streets lived in, as town back
+		land is (yards, gardens, stables, stores), the middle of the stop most and the edges never. It stands
+		off the enterable buildings' walls (their doors) and the signature pieces, and cuts nothing off.
+	]]
+	local yards: StationPlans.Yards? = if twin and town then town.yards else nil
+	local yardBack: { [number]: boolean } = {}
+	if yards then
+		local SIZES = { { 1, 1 }, { 2, 1 }, { 1, 2 }, { 2, 2 }, { 3, 2 }, { 2, 3 } }
+		local midX, midZ = (cols - 1) / 2, (safeRows + rows - 1) / 2
+		local edge = yards.edge
+		for _ = 1, yards.more do
+			local size = rng:pick(SIZES)
+			local w, d = size[1], size[2]
+			local candidates: { Rng.Weighted<{ number }> } = {}
+			for gz = safeRows, rows - 1 - edge - d do
+				for gx = edge, cols - edge - w do
+					-- (a row clear before a bank or a wall: the ground's slabs split there)
+					local ok = not terrain or (level(gz, d + 1) and (gz == safeRows or level(gz - 1, d + 1)))
+					for x = gx, gx + w - 1 do
+						for z = gz, gz + d - 1 do
+							local i = index(x, z)
+							ok = ok
+								and occupancy[i] == 0
+								and route[i] == nil
+								and not keepOpen[i]
+								and not keepClear[i]
+								and not stairsAt(x, z)
+						end
+					end
+					if ok then
+						for x = gx - 1, gx + w do
+							for z = gz - 1, gz + d do
+								if x >= 0 and x < cols and z >= 0 and z < rows then
+									local o = occupancy[index(x, z)]
+									local kind = structureKind[o] or ""
+									if
+										o >= LANDMARK
+										or (o > 0 and string.sub(kind, 1, 5) ~= "Shell" and not yardBack[o])
+									then
+										ok = false
+									end
+								end
+							end
+						end
+					end
+					if ok then
+						local cx, cz = gx + (w - 1) / 2, gz + (d - 1) / 2
+						local near = (1 - math.abs(cx - midX) / midX)
+							* (1 - math.abs(cz - midZ) / (midZ - safeRows + 1))
+						table.insert(
+							candidates,
+							{ weight = 0.05 + math.max(near, 0) ^ 2, value = { gx, gz } }
+						)
+					end
+				end
+			end
+			local lot = settle(candidates, w, d, #structures + 1)
+			if lot then
+				local rot = facingOf(lot[1], lot[2], w, d, ALL_TURNS)
+				-- a one-tile lot takes only what fits one (a store or a yard); the rest want two each way
+				local kinds = yards.backland
+				if w < 2 or d < 2 then
+					kinds = {}
+					for _, kind in yards.backland do
+						if kind == "Store" or kind == "Yard" then
+							table.insert(kinds, kind)
+						end
+					end
+				end
+				if #kinds > 0 then
+					yardBack[addStructure(rng:pick(kinds), lot[1], lot[2], w, d, rot)] = true
+				else
+					fill(lot[1], lot[2], w, d, 0)
+				end
 			end
 		end
 	end
@@ -2430,8 +2536,401 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 		wallsZ, wallsX = zs, xs
 	end
 
+	--[[
+		A woven twin's yard walls (Config/Woven): the streets are walled in. Every edge between a walkway
+		(street, square, a kept alley, the platform rows) and the open ground behind the frontage gets a
+		garden wall, so the ground behind each block is a walled yard and the streets are the only ways
+		through: the loops, the dead ends and the fallen-wall alleys are real. A yard with loot in it, or
+		with a walk-in building's back or side door onto it, keeps one gap to its nearest street; the rest
+		are shut (no Hollow spawns in them: LayoutGen.sealedAt).
+	]]
+	local yardWalls: { { gx: number, gz: number, axis: "X" | "Z" } }? = nil
+	local sealed: { [number]: boolean }? = nil
+	if twin and wallsZ and wallsX then
+		local zs, xs = wallsZ :: { [number]: boolean }, wallsX :: { [number]: boolean }
+		local function walk(gx: number, gz: number): boolean
+			local i = index(gx, gz)
+			return gz < safeRows or route[i] ~= nil or keptGround[i] == true
+		end
+		local function back(gx: number, gz: number): boolean
+			-- the edge ring is the boundary's: it would join every yard round the back into one
+			return gx >= 0
+				and gx < cols
+				and gz >= safeRows
+				and gz < rows
+				and not onEdge(gx, gz)
+				and not walk(gx, gz)
+				and occupancy[index(gx, gz)] == 0
+		end
+		-- the yards: open ground behind the frontage, in pockets
+		local pocketOf: { [number]: number } = {}
+		local pockets: { { number } } = {}
+		for gz = safeRows, rows - 1 do
+			for gx = 0, cols - 1 do
+				local k = gz * cols + gx
+				if back(gx, gz) and not pocketOf[k] then
+					local list = { k }
+					pocketOf[k] = #pockets + 1
+					local head = 1
+					while head <= #list do
+						local c = list[head]
+						head += 1
+						local cx, cz = c % cols, c // cols
+						for _, dir in DIRECTIONS do
+							local nx, nz = cx + dir[1], cz + dir[2]
+							local n = nz * cols + nx
+							-- a retaining wall parts two yards (the levels are not one yard)
+							local wall = if dir[2] ~= 0 then zs[math.min(c, n)] else xs[math.min(c, n)]
+							if back(nx, nz) and not pocketOf[n] and not wall then
+								pocketOf[n] = #pockets + 1
+								table.insert(list, n)
+							end
+						end
+					end
+					table.insert(pockets, list)
+				end
+			end
+		end
+		-- which yards need a way in: loot lies in them, or a walk-in building opens onto them
+		local needs: { [number]: boolean } = {}
+		local function mark(x: number, z: number)
+			local gx = math.clamp(math.floor((x + arch.length / 2) / tile), 0, cols - 1)
+			local gz = math.clamp(math.floor(z / tile), 0, rows - 1)
+			local p = pocketOf[gz * cols + gx]
+			if p then
+				needs[p] = true
+			end
+		end
+		for _, c in containers do
+			mark(c.x, c.z)
+		end
+		for _, item in loose do
+			mark(item.x, item.z)
+		end
+		for _, b in buildings do
+			for x = b.gx - 1, b.gx + b.w do
+				for z = b.gz - 1, b.gz + b.d do
+					local p = pocketOf[z * cols + x]
+					if p and x >= 0 and x < cols then
+						needs[p] = true
+					end
+				end
+			end
+		end
+		-- how far each walkway tile is from the platform along the streets (up the stairs only)
+		local far: { [number]: number } = {}
+		local queue: { number } = {}
+		for gx = 0, cols - 1 do
+			for gz = 0, safeRows - 1 do
+				far[gz * cols + gx] = 0
+				table.insert(queue, gz * cols + gx)
+			end
+		end
+		local head = 1
+		while head <= #queue do
+			local c = queue[head]
+			head += 1
+			local cx, cz = c % cols, c // cols
+			for _, dir in DIRECTIONS do
+				local nx, nz = cx + dir[1], cz + dir[2]
+				local n = nz * cols + nx
+				local wall = if dir[2] ~= 0 then zs[math.min(c, n)] else xs[math.min(c, n)]
+				if
+					nx >= 0
+					and nx < cols
+					and nz >= 0
+					and nz < rows
+					and not far[n]
+					and walk(nx, nz)
+					and not wall
+				then
+					far[n] = far[c] + 1
+					table.insert(queue, n)
+				end
+			end
+		end
+		-- each needed yard's gap: onto the street tile nearest the train, so the way out runs homeward
+		local gaps: { [string]: boolean } = {}
+		for p, list in pockets do
+			if needs[p] then
+				local best: string? = nil
+				local bestFar = math.huge
+				for _, c in list do
+					local cx, cz = c % cols, c // cols
+					for _, dir in DIRECTIONS do
+						local nx, nz = cx + dir[1], cz + dir[2]
+						local n = nz * cols + nx
+						local wall = if dir[2] ~= 0 then zs[math.min(c, n)] else xs[math.min(c, n)]
+						if far[n] and far[n] < bestFar and not wall then
+							best, bestFar = `{c}:{n}`, far[n]
+						end
+					end
+				end
+				if best then
+					gaps[best] = true
+				end
+			end
+		end
+		local edges: { { gx: number, gz: number, axis: "X" | "Z" } } = {}
+		local shut: { [number]: boolean } = {}
+		-- the edge ring is shut off the platform's ends too
+		for _, gx in { 0, cols - 1 } do
+			local key = (safeRows - 1) * cols + gx
+			if not zs[key] then
+				zs[key] = true
+				table.insert(edges, { gx = gx, gz = safeRows - 1, axis = "Z" })
+			end
+		end
+		for gz = safeRows, rows - 1 do
+			for gx = 0, cols - 1 do
+				local k = gz * cols + gx
+				local p = pocketOf[k]
+				if p and not needs[p] then
+					shut[k] = true
+				end
+				-- a yard meets a street, or anything open meets the edge ring (the strip inside the boundary
+				-- would otherwise be a way round the back of the whole town)
+				local open = p ~= nil or (not onEdge(gx, gz) and occupancy[index(gx, gz)] == 0)
+				if open then
+					for _, dir in DIRECTIONS do
+						local nx, nz = gx + dir[1], gz + dir[2]
+						local n = nz * cols + nx
+						local inside = nx >= 0 and nx < cols and nz >= safeRows and nz < rows
+						local meets = inside
+							and (
+								(p ~= nil and walk(nx, nz) and not gaps[`{k}:{n}`])
+								or (onEdge(nx, nz) and not onEdge(gx, gz))
+							)
+						if meets then
+							-- keyed by the lower tile of the pair, as wallsZ / wallsX are
+							if dir[2] ~= 0 then
+								local key = math.min(k, n)
+								if not zs[key] then
+									zs[key] = true
+									table.insert(edges, { gx = key % cols, gz = key // cols, axis = "Z" })
+								end
+							else
+								local key = math.min(k, n)
+								if not xs[key] then
+									xs[key] = true
+									table.insert(edges, { gx = key % cols, gz = key // cols, axis = "X" })
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+		-- every needed yard must be reached on foot: where one is not (a flight's cheek took its gap, a
+		-- shell closed it), open the wall between it and the nearest ground that is, and look again
+		local mine: { [string]: boolean } = {}
+		for _, wl in edges do
+			mine[`{wl.axis}{wl.gz * cols + wl.gx}`] = true
+		end
+		for _ = 1, #pockets do
+			local dist: { [number]: number } = {}
+			local q: { number } = {}
+			for gx = 0, cols - 1 do
+				for gz = 0, safeRows - 1 do
+					dist[gz * cols + gx] = 0
+					table.insert(q, gz * cols + gx)
+				end
+			end
+			local h = 1
+			while h <= #q do
+				local c = q[h]
+				h += 1
+				local cx, cz = c % cols, c // cols
+				for _, dir in DIRECTIONS do
+					local nx, nz = cx + dir[1], cz + dir[2]
+					local n = nz * cols + nx
+					local wall = if dir[2] ~= 0 then zs[math.min(c, n)] else xs[math.min(c, n)]
+					if
+						nx >= 0
+						and nx < cols
+						and nz >= 0
+						and nz < rows
+						and not dist[n]
+						and not wall
+						and occupancy[index(nx, nz)] == 0
+					then
+						dist[n] = dist[c] + 1
+						table.insert(q, n)
+					end
+				end
+			end
+			local opened = false
+			for p, list in pockets do
+				if needs[p] and not opened and not dist[list[1]] then
+					local bestKey: string? = nil
+					local bestAxis, bestIndex, bestD = "X", 0, math.huge
+					for _, c in list do
+						local cx, cz = c % cols, c // cols
+						for _, dir in DIRECTIONS do
+							local nx, nz = cx + dir[1], cz + dir[2]
+							local n = nz * cols + nx
+							local key = math.min(c, n)
+							local axis = if dir[2] ~= 0 then "Z" else "X"
+							-- only a yard wall of ours comes down, never the terrain's
+							if dist[n] and dist[n] < bestD and mine[`{axis}{key}`] then
+								bestKey, bestAxis, bestIndex, bestD = `{axis}{key}`, axis, key, dist[n]
+							end
+						end
+					end
+					if bestKey then
+						mine[bestKey] = nil
+						if bestAxis == "Z" then
+							zs[bestIndex] = nil
+						else
+							xs[bestIndex] = nil
+						end
+						opened = true
+					end
+				end
+			end
+			if not opened then
+				break
+			end
+		end
+		-- a yard no wall of ours can open (shut in by a flight's cheek and the retaining wall): what lies in
+		-- it moves to the nearest ground that is reached, and the yard is shut
+		do
+			local dist: { [number]: boolean } = {}
+			local q: { number } = {}
+			for gx = 0, cols - 1 do
+				for gz = 0, safeRows - 1 do
+					dist[gz * cols + gx] = true
+					table.insert(q, gz * cols + gx)
+				end
+			end
+			local h = 1
+			while h <= #q do
+				local c = q[h]
+				h += 1
+				local cx, cz = c % cols, c // cols
+				for _, dir in DIRECTIONS do
+					local nx, nz = cx + dir[1], cz + dir[2]
+					local n = nz * cols + nx
+					local wall = if dir[2] ~= 0 then zs[math.min(c, n)] else xs[math.min(c, n)]
+					if
+						nx >= 0
+						and nx < cols
+						and nz >= 0
+						and nz < rows
+						and not dist[n]
+						and not wall
+						and occupancy[index(nx, nz)] == 0
+					then
+						dist[n] = true
+						table.insert(q, n)
+					end
+				end
+			end
+			local function rehome(spot: any)
+				local gx = math.clamp(math.floor((spot.x + arch.length / 2) / tile), 0, cols - 1)
+				local gz = math.clamp(math.floor(spot.z / tile), 0, rows - 1)
+				local k = gz * cols + gx
+				local p = pocketOf[k]
+				if p == nil or dist[k] then
+					return
+				end
+				local best, bestD = nil :: number?, math.huge
+				for n in dist do
+					local nx, nz = n % cols, n // cols
+					local d = math.abs(nx - gx) + math.abs(nz - gz)
+					if
+						nz >= safeRows
+						and not onEdge(nx, nz)
+						and route[index(nx, nz)] == nil
+						and d < bestD
+					then
+						best, bestD = n, d
+					end
+				end
+				if best then
+					local nx, nz = best % cols, best // cols
+					spot.x, spot.z = tileX(nx), tileZ(nz)
+					spot.slab = slabOfTile[index(nx, nz)]
+					for _, t in pockets[p] do
+						shut[t] = true
+					end
+				end
+			end
+			for _, c in containers do
+				rehome(c)
+			end
+			for _, item in loose do
+				rehome(item)
+			end
+		end
+		-- yard trees (StationPlans yards): in the walled yards, the middle most, off the edges, never on a
+		-- gap, a door's step or a loot spot
+		if yards and yards.trees > 0 then
+			local busy: { [number]: boolean } = {}
+			for key in gaps do
+				local c = tonumber(string.match(key, "^(%d+):")) :: number
+				busy[c] = true
+			end
+			for _, list in { containers, loose } :: { { any } } do
+				for _, spot in list do
+					local gx = math.clamp(math.floor((spot.x + arch.length / 2) / tile), 0, cols - 1)
+					local gz = math.clamp(math.floor(spot.z / tile), 0, rows - 1)
+					busy[gz * cols + gx] = true
+				end
+			end
+			for _, b in buildings do
+				for x = b.gx - 1, b.gx + b.w do
+					for z = b.gz - 1, b.gz + b.d do
+						busy[z * cols + x] = true
+					end
+				end
+			end
+			local midX, midZ = (cols - 1) / 2, (safeRows + rows - 1) / 2
+			local spots: { Rng.Weighted<number> } = {}
+			for k in pocketOf do
+				local gx, gz = k % cols, k // cols
+				local inside = gx >= yards.edge
+					and gx <= cols - 1 - yards.edge
+					and gz <= rows - 1 - yards.edge
+				if inside and not busy[k] then
+					local near = (1 - math.abs(gx - midX) / midX)
+						* (1 - math.abs(gz - midZ) / (midZ - safeRows + 1))
+					table.insert(spots, { weight = 0.05 + math.max(near, 0) ^ 2, value = k })
+				end
+			end
+			for _ = 1, yards.trees do
+				if #spots == 0 then
+					break
+				end
+				local k = rng:weighted(spots)
+				for i = #spots, 1, -1 do
+					if spots[i].value == k then
+						table.remove(spots, i)
+					end
+				end
+				local gx, gz = k % cols, k // cols
+				table.insert(props, {
+					kind = "Tree",
+					slab = slabOfTile[index(gx, gz)],
+					x = tileX(gx) + rng:range(-1.5, 1.5),
+					z = tileZ(gz) + rng:range(-1.5, 1.5),
+					rot = rng:range(0, 360),
+					variant = StationPlans.variant(rng:pick(yards.species), rng:pick({ 2, 3, 3, 4 })),
+				})
+			end
+		end
+		local kept: { { gx: number, gz: number, axis: "X" | "Z" } } = {}
+		for _, wl in edges do
+			if mine[`{wl.axis}{wl.gz * cols + wl.gx}`] then
+				table.insert(kept, wl)
+			end
+		end
+		yardWalls, sealed = kept, shut
+	end
+
 	return {
 		archetype = archetypeId,
+		base = if twin then Stations.baseOf(archetypeId) else nil,
 		seed = seed,
 		length = arch.length,
 		depth = arch.depth,
@@ -2450,6 +2949,9 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 		sleepers = sleepers,
 		spawnLanes = lanes,
 		blocked = blocked,
+		noTeleport = if next(noTeleport) then noTeleport else nil,
+		yardWalls = yardWalls,
+		sealed = sealed,
 		payroll = if payrollCell
 			then {
 				x = tileX(payrollCell[1]),
@@ -2523,6 +3025,17 @@ function LayoutGen.turn(rot: number, dx: number, dz: number): (number, number)
 end
 
 -- Slab under a station-local point, or nil when the point is off the grid.
+-- Whether a station-local point lies in a woven twin's shut yard (LayoutGen yardWalls).
+function LayoutGen.sealedAt(plan: Plan, x: number, z: number): boolean
+	local sealed = plan.sealed
+	if not sealed then
+		return false
+	end
+	local gx = math.clamp(math.floor((x + plan.length / 2) / plan.tile), 0, plan.cols - 1)
+	local gz = math.clamp(math.floor(z / plan.tile), 0, plan.rows - 1)
+	return sealed[gz * plan.cols + gx] == true
+end
+
 function LayoutGen.slabAt(plan: Plan, x: number, z: number): Slab?
 	local gx = math.floor((x + plan.length / 2) / plan.tile)
 	local gz = math.floor(z / plan.tile)

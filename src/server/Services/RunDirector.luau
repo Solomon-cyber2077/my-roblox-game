@@ -20,6 +20,7 @@ local Tuning = require(Shared.Config.Tuning)
 local DifficultyModel = require(Shared.Logic.DifficultyModel)
 local Experiments = require(Shared.Logic.Experiments)
 local LayoutGen = require(Shared.Logic.LayoutGen)
+local Woven = require(Shared.Logic.Woven)
 local Ledger = require(Shared.Logic.Ledger)
 local Mystery = require(Shared.Logic.Mystery)
 local RouteGen = require(Shared.Logic.RouteGen)
@@ -396,8 +397,10 @@ Enter.Cruise = function()
 		-- the stop is known now: build its station during the ride, so arriving only slides it in
 		local ahead = state.params :: Types.HazardParams
 		local seed = Rng.derive(state.seed, "station", state.nextStop)
-		local plan = LayoutGen.generate(option.archetype, seed, ahead.lootMul)
-		state.ahead = { seed = seed, archetype = option.archetype, lootMul = ahead.lootMul, plan = plan }
+		-- a woven twin half the time at the stops that have one (Config/Woven, off by default)
+		local layoutId = Woven.pick(state.seed, state.nextStop, option.archetype)
+		local plan = LayoutGen.generate(layoutId, seed, ahead.lootMul)
+		state.ahead = { seed = seed, archetype = layoutId, lootMul = ahead.lootMul, plan = plan }
 		Registry.StationService.Prepare(plan, arch.name, seed)
 	end
 	local scripted = state.intro and state.nextStop == 1 -- the tutorial ride: one leak, in the newcomer's car
@@ -472,18 +475,21 @@ Enter.Arrival = function()
 	local params = state.params :: Types.HazardParams
 	local arch = Stations.List[option.archetype]
 	local layoutSeed = Rng.derive(state.seed, "station", state.nextStop)
+	local layoutId = Woven.pick(state.seed, state.nextStop, option.archetype)
 	local ahead = state.ahead
 	state.ahead = nil
 	local same = ahead ~= nil
 		and ahead.seed == layoutSeed
-		and ahead.archetype == option.archetype
+		and ahead.archetype == layoutId
 		and ahead.lootMul == params.lootMul
 	local plan = if same and ahead
 		then ahead.plan
-		else LayoutGen.generate(option.archetype, layoutSeed, params.lootMul)
+		else LayoutGen.generate(layoutId, layoutSeed, params.lootMul)
 	local startedAt = now() + Tuning.Run.ArrivalSeconds
 	local info: Types.StationInfo = {
-		archetype = option.archetype,
+		-- the layout built (a woven twin's own id; `base` names the stop it is a twin of)
+		archetype = layoutId,
+		base = plan.base,
 		name = arch.name,
 		tier = option.tier,
 		difficulty = params.difficulty,

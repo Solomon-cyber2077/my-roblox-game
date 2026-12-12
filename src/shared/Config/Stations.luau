@@ -17,6 +17,8 @@
 	            beside the routes. A stop without one is scattered at random.
 ]]
 
+local Woven = require(script.Parent.Woven)
+
 -- Street: a lane from the platform to the far edge and a cross street, lined with lots.
 -- Plaza: an open square in the middle zone, a structure in its centre, lanes in and out.
 -- Yard: an open forecourt by the platform with buildings round it and a lane on to the back.
@@ -93,6 +95,7 @@ export type Archetype = {
 	emergency: boolean?, -- the Emergency Village: no platform buildings, a cinder bank and the train's lights
 	yardLamps: number?, -- lamp pools at most (default Lamps.YardMax)
 	terrain: Terrain?, -- levels, banks and walls (only with the station remake's Ground part on)
+	base: string?, -- a woven twin (Config/Woven): the stop it is a twin of
 }
 
 local Archetypes: { [string]: Archetype } = {
@@ -871,6 +874,137 @@ do
 	Archetypes.Tutorial = tut
 end
 
+-- The woven twins (Config/Woven): each base stop again with each side at Woven.Scale (whole tiles), its
+-- ground's steps moved in with it, weight 0 (only ever reached through Logic/Woven.pick) and its own
+-- street plan (Config/StationPlans `<base>_W`). Names, loot and hazards stay the base's.
+local TWIN_LANDMARKS: { [string]: { landmarks: { LandmarkRule }, village: { LandmarkRule }? } } = {
+	-- Swinegate: the market hall and the inn on the square (the inn keeps its upstairs), the general store
+	-- on the Shambles, the chapel up the wall; the walk-in houses come from the plan's shells
+	Market = {
+		landmarks = {
+			{ kind = "MarketHall", zones = { "Mid" } },
+			{ kind = "GeneralStore", zones = { "Near" } },
+			{ kind = "Inn", zones = { "Mid" } },
+		},
+		village = {
+			{ kind = "Chapel", zones = { "Village" } },
+			{ kind = "House", zones = { "Village" }, decor = true },
+		},
+	},
+	-- Dogpole: the school and the schoolmaster's house keep their upstairs; the chapel up the wall
+	Schoolhouse = {
+		landmarks = {
+			{ kind = "School", zones = { "Mid" } },
+			{ kind = "SchoolmasterHouse", zones = { "Near", "Mid" } },
+			{ kind = "Chapel", zones = { "Far" } },
+		},
+		village = {
+			{ kind = "Terrace", zones = { "Village" } },
+			{ kind = "House", zones = { "Village" }, decor = true },
+		},
+	},
+	-- Butchery: the clinic and the doctor's house keep their upstairs; the mortuary up the wall
+	Infirmary = {
+		landmarks = {
+			{ kind = "Clinic", zones = { "Mid" } },
+			{ kind = "DoctorsHouse", zones = { "Near", "Mid" } },
+			{ kind = "Mortuary", zones = { "Far" } },
+			{ kind = "Laundry", zones = { "Mid", "Far" } },
+		},
+		village = {
+			{ kind = "GeneralStore", zones = { "Village" } },
+			{ kind = "House", zones = { "Village" }, decor = true },
+		},
+	},
+	-- Gallowgate: the hotel and the inn keep their upstairs
+	RailwayHotel = {
+		landmarks = {
+			{ kind = "Hotel", zones = { "Mid" } },
+			{ kind = "CoachHouse", zones = { "Mid", "Far" } },
+			{ kind = "Inn", zones = { "Near", "Mid" } },
+			{ kind = "GeneralStore", zones = { "Near" } },
+		},
+		village = {
+			{ kind = "Terrace", zones = { "Village" } },
+			{ kind = "House", zones = { "Village" }, decor = true },
+		},
+	},
+	-- Mardol: the counting house and the inn keep their upstairs (the post office has none)
+	PostTown = {
+		landmarks = {
+			{ kind = "PostOffice", zones = { "Mid" } },
+			{ kind = "CountingHouse", zones = { "Near", "Mid" } },
+			{ kind = "GeneralStore", zones = { "Near", "Mid", "Far" } },
+			{ kind = "Inn", zones = { "Mid", "Far" } },
+		},
+		village = {
+			{ kind = "Terrace", zones = { "Village" } },
+			{ kind = "House", zones = { "Village" }, decor = true },
+		},
+	},
+}
+do
+	local tile = 12
+	local function scaled(v: number): number
+		return math.max(1, math.floor(v * Woven.Scale / tile + 0.5)) * tile
+	end
+	for _, baseId in Woven.Bases do
+		local base = Archetypes[baseId]
+		assert(base, `woven base {baseId} is not a stop`)
+		local twin = table.clone(base) :: any
+		twin.id = baseId .. Woven.Suffix
+		twin.base = baseId
+		twin.weight = 0
+		-- its own ground shade, a step off its base's, so the dressing can tell the two apart
+		local palette = table.clone(base.palette :: any)
+		local g: { number } = palette.ground
+		palette.ground = { g[1], g[2] + 1, g[3] }
+		twin.palette = palette
+		twin.length = scaled(base.length)
+		twin.depth = scaled(base.depth)
+		if base.terrain then
+			local steps = {}
+			for _, step in base.terrain.steps do
+				local s = table.clone(step) :: any
+				s.row = math.floor(step.row * Woven.Scale)
+				if step.rows then
+					s.rows = math.max(1, math.floor(step.rows * Woven.Scale + 0.5))
+				end
+				if step.stairs then
+					s.stairs = math.floor(step.stairs * Woven.Scale)
+				end
+				table.insert(steps, s)
+			end
+			local terrain = table.clone(base.terrain) :: any
+			terrain.steps = steps
+			if terrain.trees then
+				terrain.trees = math.floor(terrain.trees * Woven.Scale * Woven.Scale)
+			end
+			twin.terrain = terrain
+		end
+		local own = TWIN_LANDMARKS[baseId]
+		if own then
+			twin.landmarks = own.landmarks
+		end
+		if base.village then
+			local village = table.clone(base.village) :: any
+			village.rows = math.max(1, math.floor(base.village.rows * Woven.Scale))
+			if own and own.village then
+				village.landmarks = own.village
+			end
+			twin.village = village
+		end
+		Archetypes[twin.id] = twin
+	end
+end
+
+-- The stop a woven twin is a twin of (its own id for any other stop): what keys the base's looks
+-- (biome, fog tint, colour grade, grime) and the station remake's switches.
+local function baseOf(id: string): string
+	local arch = Archetypes[id]
+	return if arch and arch.base then arch.base else id
+end
+
 local CANOPY_HALF_SPAN = 72 -- the platform canopy reaches at most this far either side of the middle
 local CANOPY_COLUMN_Z = 20.5 -- its columns stand at the back of the platform
 local CANOPY_BAY = 24 -- between columns
@@ -890,6 +1024,11 @@ end
 
 return table.freeze({
 	List = table.freeze(Archetypes),
+	baseOf = baseOf,
+	isTwin = function(id: string): boolean
+		local arch = Archetypes[id]
+		return arch ~= nil and arch.base ~= nil
+	end,
 	Footprints = table.freeze(Footprints),
 	CanopyHalfSpan = CANOPY_HALF_SPAN,
 	CanopyColumnZ = CANOPY_COLUMN_Z,

@@ -1639,7 +1639,7 @@ end
 ]]
 local function edgeGround(ctx: Context)
 	local look = Tuning.StationLook
-	local by = look.EdgeBy[stopOf(ctx) or ""] or look.EdgeBy.Default
+	local by = look.EdgeBy[Stations.baseOf(stopOf(ctx) or "")] or look.EdgeBy.Default
 	local total = 0
 	for _, w in by.lips do
 		total += w

@@ -287,7 +287,10 @@ describe("Town plan", function()
 	local PLAN = { Ground = true, Facing = true, Plan = true }
 	local ids: { string } = {}
 	for id in StationPlans.List do
-		table.insert(ids, id)
+		-- the woven twins have their own spec (WovenStations): smaller, walled, no full build
+		if not Stations.isTwin(id) then
+			table.insert(ids, id)
+		end
 	end
 	table.sort(ids)
 
@@ -434,7 +437,10 @@ describe("Town plan, full build", function()
 	local FULL = { Ground = true, Facing = true, Plan = true, Full = true }
 	local ids: { string } = {}
 	for id in StationPlans.List do
-		table.insert(ids, id)
+		-- the woven twins have their own spec (WovenStations): smaller, walled, no full build
+		if not Stations.isTwin(id) then
+			table.insert(ids, id)
+		end
 	end
 	table.sort(ids)
 

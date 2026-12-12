@@ -26,7 +26,16 @@
 	props:    single things put down where they belong ({kind, x, z, rot?, size?}; free: overhead, no tile)
 ]]
 
-export type Street = { along: "x" | "z", x: number, z: number, to: number, w: number?, style: string? }
+-- main: the stop's main street (a woven twin's spine): no Ember Watcher teleport lands on it (LayoutGen noTeleport)
+export type Street = {
+	along: "x" | "z",
+	x: number,
+	z: number,
+	to: number,
+	w: number?,
+	style: string?,
+	main: boolean?,
+}
 export type Piece = { kind: string, x: number, z: number, w: number, d: number, rot: number? }
 export type Planting = {
 	kind: "Line" | "Rows" | "Copse" | "Single" | "Belt" | "Poles",
@@ -58,6 +67,16 @@ export type Full = {
 	backland: { string }, -- what stands on the ground behind the frontage (Builders/TownKit)
 	more: number, -- back-land pieces at most
 }
+-- A woven twin's yards (Config/Woven): the walled ground behind its streets lived in, the middle of the
+-- stop most, the edges least. `more` back-land pieces at most (Builders/TownFull: yards, gardens, stables,
+-- stores...), `trees` yard trees at most, of `species`; nothing within `edge` tiles of the sides or the far end.
+export type Yards = {
+	backland: { string },
+	more: number,
+	trees: number,
+	species: { string },
+	edge: number,
+}
 export type Plan = {
 	theme: string,
 	streets: { Street },
@@ -70,6 +89,7 @@ export type Plan = {
 	planting: { Planting },
 	props: { PropSpot }?,
 	full: Full?,
+	yards: Yards?,
 }
 
 -- The tree species, in order: a tree's variant is (species - 1) * Forms + form (Builders/TreeVariety)
@@ -141,6 +161,301 @@ local Plans: { [string]: Plan } = {
 		props = {
 			{ kind = "Cart", x = 26, z = 21.3, rot = 80 },
 			{ kind = "PillarBox", x = 18.4, z = 2.6, rot = 0 },
+		},
+	},
+
+	-- Swinegate woven (Config/Woven; owner passed the street plan 2026-12-12): the Shambles climbs from the
+	-- station, doglegs east within 30 studs so the train drops out of sight, and crosses the bank to the
+	-- square; a flight up the wall at each end of the square to the chapel street. A side street loops off
+	-- each side and back; three short dead ends hold the best loot; three alleys are closed by fallen walls.
+	Market_W = {
+		theme = "hill market town, woven",
+		streets = {
+			road(2, 1, 28),
+			{ along = "z", x = 14, z = 3, to = 4, w = 2, style = "Timber", main = true },
+			{ along = "x", x = 14, z = 5, to = 19, w = 2, style = "Timber", main = true },
+			{ along = "z", x = 18, z = 7, to = 11, w = 2, style = "Timber", main = true },
+			{ along = "z", x = 21, z = 16, to = 18, main = true },
+			road(18, 5, 21),
+			-- the west loop, round behind the inn
+			road(8, 6, 17),
+			{ along = "z", x = 5, z = 3, to = 18 },
+			road(16, 6, 12),
+			-- the east loop, round behind the market hall
+			road(8, 20, 27),
+			{ along = "z", x = 28, z = 3, to = 16 },
+			road(16, 22, 27),
+			-- the dead ends
+			road(11, 2, 4),
+			road(10, 26, 27),
+			{ along = "z", x = 10, z = 19, to = 21 },
+		},
+		square = { 11, 12, 11, 4 },
+		-- the closed alleys behind their fallen walls, kept clear so they read as ways through
+		keep = { { 9, 4, 1, 4 }, { 21, 11, 6, 1 }, { 18, 19, 1, 2 } },
+		pieces = {
+			{ kind = "MarketCross", x = 15, z = 13, w = 2, d = 2 },
+			{ kind = "ClockTower", x = 19, z = 13, w = 2, d = 2 },
+			{ kind = "Stall", x = 12, z = 15, w = 1, d = 1 },
+			{ kind = "Stall", x = 13, z = 15, w = 1, d = 1, rot = 180 },
+			{ kind = "Stall", x = 17, z = 12, w = 1, d = 1 },
+			{ kind = "Stall", x = 18, z = 12, w = 1, d = 1, rot = 180 },
+			{ kind = "Churchyard", x = 1, z = 19, w = 4, d = 4 },
+			{ kind = "AlleyFall", x = 9, z = 3, w = 1, d = 1 },
+			{ kind = "AlleyFall", x = 20, z = 11, w = 1, d = 1, rot = 90 },
+			{ kind = "AlleyFall", x = 18, z = 21, w = 1, d = 1 },
+		},
+		homes = {
+			MarketHall = { 22, 12 },
+			Inn = { 6, 12 },
+			GeneralStore = { 11, 3 },
+			Chapel = { 11, 19 },
+		},
+		shells = {
+			max = 26,
+			widths = { 2, 2, 3, 4 },
+			depth = 2,
+			styles = { "Brick", "Shop" },
+			join = 0.9, -- rows joined wall to wall: the streets read walled in
+			open = 2, -- walk-in houses (with the stop's own five buildings: about one in three)
+		},
+		flights = { [17] = { 5, 21 } },
+		planting = {
+			{ kind = "Single", species = { "Lime" }, x = 21, z = 15, forms = { 2 } },
+			{ kind = "Belt", species = { "Elm", "Ash", "Oak" }, chance = 0.45 },
+		},
+		props = {
+			{ kind = "Cart", x = 20, z = 12.4, rot = 80 },
+			{ kind = "PillarBox", x = 13.4, z = 2.6, rot = 0 },
+		},
+		yards = {
+			backland = { "Yard", "Garden", "Stables", "Store" },
+			more = 12,
+			trees = 26,
+			species = { "Apple", "Elm", "Lime", "Ash" },
+			edge = 2,
+		},
+	},
+
+	-- Dogpole woven (draft for the owner's pass): the lane climbs from the station, doglegs west and crosses
+	-- the bank to the green, the school fronting it; a flight up the wall from each loop to the chapel lane.
+	Schoolhouse_W = {
+		theme = "village green and school, woven",
+		streets = {
+			road(2, 1, 28),
+			{ along = "z", x = 14, z = 3, to = 4, w = 2, main = true },
+			{ along = "x", x = 10, z = 5, to = 15, w = 2, main = true },
+			{ along = "z", x = 10, z = 7, to = 10, w = 2, main = true },
+			road(8, 6, 9),
+			road(8, 12, 23),
+			{ along = "z", x = 5, z = 3, to = 19 },
+			road(11, 6, 8),
+			{ along = "z", x = 24, z = 3, to = 19 },
+			road(12, 21, 23),
+			road(19, 5, 24),
+			road(11, 2, 4),
+			road(10, 25, 27),
+			{ along = "z", x = 18, z = 20, to = 22 },
+		},
+		square = { 9, 11, 12, 2 },
+		keep = { { 8, 4, 1, 4 }, { 21, 9, 1, 2 }, { 14, 20, 1, 3 } },
+		pieces = {
+			{ kind = "Churchyard", x = 1, z = 20, w = 4, d = 4 },
+			{ kind = "AlleyFall", x = 8, z = 3, w = 1, d = 1 },
+			{ kind = "AlleyFall", x = 21, z = 11, w = 1, d = 1 },
+			{ kind = "AlleyFall", x = 14, z = 23, w = 1, d = 1 },
+		},
+		homes = {
+			School = { 11, 13 },
+			SchoolmasterHouse = { 16, 3 },
+			Chapel = { 10, 20 },
+			Terrace = { 19, 20 },
+			House = { 15, 20 },
+		},
+		shells = {
+			max = 22,
+			widths = { 2, 2, 3 },
+			depth = 2,
+			styles = { "Cottage", "Brick" },
+			join = 0.9,
+			open = 2,
+		},
+		flights = { [18] = { 5, 24 } },
+		planting = {
+			{ kind = "Single", species = { "Oak" }, x = 19, z = 12, forms = { 3 } },
+			{ kind = "Belt", species = { "Oak", "Elm", "Ash" }, chance = 0.4 },
+		},
+		props = { { kind = "Swings", x = 12, z = 11.4, rot = 0 } },
+		yards = {
+			backland = { "Garden", "Stables", "Yard", "Ricks" },
+			more = 12,
+			trees = 28,
+			species = { "Apple", "Oak", "Elm", "Ash" },
+			edge = 2,
+		},
+	},
+
+	-- Butchery woven (draft): the beech walk doglegs west to the hospital court over the bank, the clinic on
+	-- its north side; the laundry off the east loop; a flight up the wall from each loop to the mortuary lane.
+	Infirmary_W = {
+		theme = "cottage hospital in the pines, woven",
+		streets = {
+			road(2, 1, 27),
+			{ along = "z", x = 13, z = 3, to = 4, w = 2, main = true },
+			{ along = "x", x = 9, z = 5, to = 14, w = 2, main = true },
+			{ along = "z", x = 9, z = 7, to = 9, w = 2, main = true },
+			road(6, 5, 8),
+			road(6, 15, 24),
+			{ along = "z", x = 4, z = 3, to = 18 },
+			road(11, 5, 8),
+			{ along = "z", x = 25, z = 3, to = 18 },
+			road(11, 20, 24),
+			road(18, 4, 25),
+			road(13, 2, 3),
+			road(9, 26, 27),
+			{ along = "z", x = 15, z = 19, to = 21 },
+		},
+		square = { 9, 10, 11, 2 },
+		keep = { { 7, 4, 1, 2 }, { 22, 7, 1, 3 }, { 12, 19, 1, 3 } },
+		pieces = {
+			{ kind = "Chimney", x = 26, z = 14, w = 2, d = 2 },
+			{ kind = "AlleyFall", x = 7, z = 3, w = 1, d = 1 },
+			{ kind = "AlleyFall", x = 22, z = 10, w = 1, d = 1 },
+			{ kind = "AlleyFall", x = 12, z = 22, w = 1, d = 1 },
+		},
+		homes = {
+			Clinic = { 12, 12 },
+			DoctorsHouse = { 20, 12 },
+			Laundry = { 21, 3 },
+			Mortuary = { 9, 19 },
+			GeneralStore = { 17, 19 },
+			House = { 21, 19 },
+		},
+		shells = {
+			max = 20,
+			widths = { 2, 3 },
+			depth = 2,
+			styles = { "Pavilion", "Villa" },
+			join = 0.9,
+			open = 1,
+		},
+		flights = { [17] = { 4, 25 } },
+		planting = {
+			{ kind = "Line", species = { "Beech" }, along = "z", x = 12, z = 3, to = 4, gap = 2 },
+			{ kind = "Copse", species = { "Pine" }, x = 2, z = 21, w = 6, d = 2, chance = 0.55 },
+			{ kind = "Belt", species = { "Pine", "Birch" }, chance = 0.5 },
+		},
+		yards = {
+			backland = { "Garden", "Store", "Stables" },
+			more = 10,
+			trees = 28,
+			species = { "Pine", "Birch", "Beech", "Apple" },
+			edge = 2,
+		},
+	},
+
+	-- Gallowgate woven (draft): the station drive doglegs east to the forecourt and its fountain, the hotel on
+	-- its north side, the coach house off the east loop; a flight up the wall from each loop.
+	RailwayHotel_W = {
+		theme = "formal hotel terrace, woven",
+		streets = {
+			road(2, 1, 28),
+			{ along = "z", x = 14, z = 3, to = 4, w = 2, main = true },
+			{ along = "x", x = 14, z = 5, to = 19, w = 2, main = true },
+			{ along = "z", x = 18, z = 7, to = 10, w = 2, main = true },
+			road(8, 5, 17),
+			road(8, 20, 26),
+			{ along = "z", x = 4, z = 3, to = 19 },
+			road(12, 5, 10),
+			{ along = "z", x = 27, z = 3, to = 19 },
+			road(12, 21, 26),
+			road(19, 4, 27),
+			road(15, 2, 3),
+			road(6, 25, 26),
+			{ along = "z", x = 16, z = 20, to = 22 },
+		},
+		square = { 11, 11, 10, 2 },
+		keep = { { 12, 4, 1, 3 }, { 23, 9, 1, 2 }, { 20, 20, 1, 2 } },
+		pieces = {
+			{ kind = "Fountain", x = 11, z = 11, w = 2, d = 2 },
+			{ kind = "AlleyFall", x = 12, z = 7, w = 1, d = 1 },
+			{ kind = "AlleyFall", x = 23, z = 11, w = 1, d = 1 },
+			{ kind = "AlleyFall", x = 20, z = 22, w = 1, d = 1 },
+		},
+		homes = {
+			Hotel = { 14, 13 },
+			CoachHouse = { 22, 13 },
+			Inn = { 6, 3 },
+			GeneralStore = { 21, 3 },
+			Terrace = { 7, 20 },
+			House = { 22, 20 },
+		},
+		shells = { max = 18, widths = { 2, 3 }, depth = 2, styles = { "Villa" }, join = 0.8, open = 1 },
+		flights = { [18] = { 4, 27 } },
+		planting = {
+			{ kind = "Line", species = { "Poplar" }, along = "z", x = 13, z = 3, to = 4, gap = 2 },
+			{ kind = "Belt", species = { "Lime", "Elm" }, chance = 0.35 },
+		},
+		yards = {
+			backland = { "Stables", "Garden", "Store" },
+			more = 12,
+			trees = 26,
+			species = { "Lime", "Yew", "Apple", "Poplar" },
+			edge = 2,
+		},
+	},
+
+	-- Mardol woven (draft): the street climbs from the station, doglegs east and crosses the bank to the
+	-- market place, the post office on its north side, the inn off the west loop; a flight from each loop.
+	PostTown_W = {
+		theme = "post town, woven",
+		streets = {
+			road(2, 1, 29),
+			{ along = "z", x = 15, z = 3, to = 4, w = 2, main = true },
+			{ along = "x", x = 15, z = 5, to = 20, w = 2, main = true },
+			{ along = "z", x = 19, z = 7, to = 10, w = 2, main = true },
+			road(8, 5, 18),
+			road(8, 21, 26),
+			{ along = "z", x = 4, z = 3, to = 19 },
+			road(12, 5, 11),
+			{ along = "z", x = 27, z = 3, to = 19 },
+			road(12, 24, 26),
+			road(19, 4, 27),
+			road(15, 2, 3),
+			road(10, 28, 29),
+			{ along = "z", x = 14, z = 20, to = 22 },
+		},
+		square = { 12, 11, 12, 2 },
+		keep = { { 7, 4, 1, 4 }, { 24, 9, 1, 2 }, { 22, 20, 1, 2 } },
+		pieces = {
+			{ kind = "AlleyFall", x = 7, z = 3, w = 1, d = 1 },
+			{ kind = "AlleyFall", x = 24, z = 11, w = 1, d = 1 },
+			{ kind = "AlleyFall", x = 22, z = 22, w = 1, d = 1 },
+		},
+		homes = {
+			PostOffice = { 15, 13 },
+			CountingHouse = { 9, 3 },
+			GeneralStore = { 22, 3 },
+			Inn = { 6, 13 },
+			Terrace = { 8, 20 },
+			House = { 17, 20 },
+		},
+		shells = {
+			max = 22,
+			widths = { 2, 2, 3 },
+			depth = 2,
+			styles = { "Brick", "Shop" },
+			join = 0.9,
+			open = 1,
+		},
+		flights = { [18] = { 4, 27 } },
+		planting = { { kind = "Belt", species = { "Elm", "Ash" }, chance = 0.4 } },
+		yards = {
+			backland = { "Yard", "Store", "Garden", "Stables" },
+			more = 12,
+			trees = 26,
+			species = { "Apple", "Elm", "Ash", "Lime" },
+			edge = 2,
 		},
 	},
 

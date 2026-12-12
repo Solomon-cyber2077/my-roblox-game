@@ -15,7 +15,7 @@
 	  Hut       a corrugated iron hut, half a cylinder, end on to its lane
 	A house may stand roofless, burnt out. Doors and windows are boarded or dark: none is entered.
 
-	Pieces: MarketCross, Churchyard, TitheBarn, Pond, Paddock, Staithes, Turntable, Viaduct, EngineHouse,
+	Pieces: MarketCross, AlleyFall, Churchyard, TitheBarn, Pond, Paddock, Staithes, Turntable, Viaduct, EngineHouse,
 	SpoilHeap, Playground, Allotments, WalledGarden. Props: LampPost, ViaductArch, Tree.
 
 	Quality build: every builder also hangs its fittings on (gutters, downpipes, sills, lintels, courses,
@@ -897,6 +897,129 @@ Builders.MarketCross = function(ctx)
 			)
 		end
 	end
+end
+
+-- A woven twin's closed alley (Config/Woven): the brick wall across it come down. A broken pier stands at
+-- each side with a ragged stub of wall, the fallen brickwork lies heaped between them in slabs and loose
+-- courses, a roof joist across the heap, bramble grown through it. Long fallen, not a barricade: nothing
+-- stacked, nothing tied (QUALITY-RULES 3). Its own wall of air stops anyone climbing the heap.
+Builders.AlleyFall = function(ctx)
+	local rng = ctx.rng
+	local w = ctx.width
+	local half = w / 2 - 0.8
+	local brick, dark = C.brick, C.brickDark
+	local function jit(a: number): number
+		return rng:NextNumber(-a, a)
+	end
+	-- the piers, one taller, their tops broken off in steps
+	local tall = if rng:NextNumber() < 0.5 then -1 else 1
+	for _, sx in { -1, 1 } do
+		local h = if sx == tall then rng:NextNumber(8.5, 10) else rng:NextNumber(5.2, 6.6)
+		part(ctx, Vector3.new(1.8, h, 1.8), at(ctx, sx * half, h / 2, 0), dark, M.Brick, true)
+		part(
+			ctx,
+			Vector3.new(1.1, 1.2, 1.3),
+			at(ctx, sx * (half - 0.25), h + 0.5, jit(0.2)) * Kit.angles(0, 0, sx * rng:NextNumber(4, 12)),
+			dark,
+			M.Brick
+		)
+		-- the stub of wall still standing against the pier, ragged in three steps toward the gap
+		local top = h - rng:NextNumber(1, 2)
+		local x = sx * (half - 0.9)
+		for step = 1, 3 do
+			local run = rng:NextNumber(0.9, 1.4)
+			local sh = top * (1 - 0.27 * (step - 1)) - jit(0.3)
+			part(ctx, Vector3.new(run, sh, 0.9), at(ctx, x - sx * run / 2, sh / 2, 0), brick, M.Brick, true)
+			x -= sx * run
+		end
+	end
+	-- the heap: a mound of broken masonry spilling both ways, highest a little off the middle, built of
+	-- tilted chunks (never one smooth ramp)
+	local peak = rng:NextNumber(3.8, 4.8)
+	local mx = jit(1)
+	local rubble = Kit.shade(C.stone, 0.78)
+	part(ctx, Vector3.new(w - 5.4, peak * 0.55, 3.2), at(ctx, mx * 0.5, peak * 0.27, 0), rubble, M.Slate)
+	for k = 1, 8 do
+		local side = if k % 2 == 0 then 1 else -1
+		local along = (k - 4.5) / 4 * (w / 2 - 3) + mx * 0.5
+		local height = peak * (1 - (math.abs(along - mx * 0.5) / (w / 2)) ^ 2) * rng:NextNumber(0.55, 0.9)
+		part(
+			ctx,
+			Vector3.new(rng:NextNumber(1.8, 3), rng:NextNumber(1.2, 2), rng:NextNumber(1.6, 2.6)),
+			at(ctx, along, height * 0.55, side * rng:NextNumber(0.6, 2.2))
+				* Kit.angles(jit(24), jit(40), jit(22)),
+			if k % 3 == 0 then Kit.shade(brick, 0.85) else Kit.shade(rubble, rng:NextNumber(0.9, 1.1)),
+			if k % 3 == 0 then M.Brick else M.Slate
+		)
+	end
+	-- slabs of the wall that came down whole, lying tilted on the heap
+	for k = 1, 3 do
+		local sx = (k - 2) * rng:NextNumber(2.2, 2.8) + mx
+		part(
+			ctx,
+			Vector3.new(rng:NextNumber(2.6, 3.6), 0.9, rng:NextNumber(1.8, 2.6)),
+			at(ctx, sx, peak * rng:NextNumber(0.55, 0.8), jit(1.6))
+				* Kit.angles(rng:NextNumber(14, 34) * (if k % 2 == 0 then 1 else -1), jit(25), jit(18)),
+			brick,
+			M.Brick
+		)
+	end
+	-- a roof joist fallen across it, one end on the ground
+	part(
+		ctx,
+		Vector3.new(w - 3.4, 0.6, 0.7),
+		at(ctx, jit(0.6), peak * 0.62, rng:NextNumber(-1.8, -0.8))
+			* Kit.angles(jit(6), rng:NextNumber(8, 18), rng:NextNumber(10, 16) * tall),
+		C.timber,
+		M.Wood
+	)
+	-- bramble through the heap and at a pier's foot (sight cover is not needed: the heap is low)
+	local green = rgb(50, 60, 38)
+	Kit.ball(ctx.parent, rng:NextNumber(3.2, 4), at(ctx, mx - 1.5, peak - 0.6, jit(0.8)), green, {
+		material = M.Grass,
+		collide = false,
+	})
+	Kit.ball(
+		ctx.parent,
+		rng:NextNumber(2.4, 3),
+		at(ctx, -tall * (half - 1.6), 1.1, jit(1.5)),
+		Kit.shade(green, 0.9),
+		{
+			material = M.Grass,
+			collide = false,
+		}
+	)
+	-- the wall of air: the heap cannot be climbed (crew or Hollows), and it is solid up past any jump
+	part(ctx, Vector3.new(w, 12, 2.4), at(ctx, 0, 6, 0), C.stone, M.SmoothPlastic, true, 1)
+
+	-- Quality: loose bricks and stones about the heap's foot, ivy down the taller pier, a second bramble
+	local dd = TownDetail.new(ctx.parent, ctx.frame)
+	for _ = 1, 9 do
+		local bx, bz = jit(w / 2 - 2), (if rng:NextNumber() < 0.5 then -1 else 1) * rng:NextNumber(2.2, 4.4)
+		TownDetail.block(
+			dd,
+			Vector3.new(0.9, 0.45, 0.45),
+			at(ctx, bx, 0.22, bz) * Kit.angles(jit(20), jit(180), jit(20)),
+			if rng:NextNumber() < 0.6 then brick else C.stone,
+			M.Brick
+		)
+	end
+	TownDetail.block(
+		dd,
+		Vector3.new(0.25, 5.5, 1.4),
+		at(ctx, tall * (half - 0.95), 4.2, -0.4),
+		Kit.shade(green, 1.1),
+		M.Grass
+	)
+	tag(
+		Kit.ball(
+			ctx.parent,
+			2.2,
+			at(ctx, mx + 2, peak - 1.2, 1.2),
+			green,
+			{ material = M.Grass, collide = false }
+		)
+	)
 end
 
 -- A churchyard: its low wall with a gap for the gate, leaning headstones, a table tomb and two old yews.

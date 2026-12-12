@@ -14,7 +14,7 @@ describe("Station edge as torn ground", function()
 			expect(piece.centre[3] + piece.size[3] / 2).toBeGreaterThan(Stations.Edge.RailBack)
 		end
 		for id in Stations.List do
-			local by = L.EdgeBy[id]
+			local by = L.EdgeBy[Stations.baseOf(id)] -- a woven twin takes its base's edge
 			expect(by ~= nil).toBe(true)
 			expect(#by.lips).toBe(#L.EdgeLips)
 			local total = 0

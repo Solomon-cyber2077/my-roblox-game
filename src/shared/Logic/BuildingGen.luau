@@ -163,7 +163,9 @@ local function footprint(kind: string, x: number, z: number, rot: number): Rect
 	return { x0 = x - hw, z0 = z - hd, x1 = x + hw, z1 = z + hd }
 end
 
-function BuildingGen.generate(kind: string, seed: number): Plan
+-- `closedUpper`: a House's upstairs is built shut (walls, floor and roof, no stair or rooms): a woven
+-- twin's walk-in houses (Config/Woven), where only the stop's landmarks keep an upstairs.
+function BuildingGen.generate(kind: string, seed: number, closedUpper: boolean?): Plan
 	local def = B.Defs[kind]
 	assert(def, `unknown building {kind}`)
 	local rng = Rng.new(Rng.derive(seed, "building", kind))
@@ -482,7 +484,9 @@ function BuildingGen.generate(kind: string, seed: number): Plan
 		local Y = H + 1
 		local top = Y + upper.height
 		local sz0, sz1 = -iz + Hs.FootLanding, iz - Hs.HeadLanding
-		table.insert(stairs, { x0 = -ix, x1 = ex, z0 = sz0, z1 = sz1, rise = Y, axis = "Z", open = 1 })
+		if not closedUpper then
+			table.insert(stairs, { x0 = -ix, x1 = ex, z0 = sz0, z1 = sz1, rise = Y, axis = "Z", open = 1 })
+		end
 
 		-- ground floor: the stairwell walled off from the front room and the kitchen east of it, a door
 		-- into it from each (at the flight's foot and behind its head), a partition between the two rooms
@@ -490,7 +494,13 @@ function BuildingGen.generate(kind: string, seed: number): Plan
 		local rx = ex + P -- the rooms' west wall face
 		line("Z", ex + P / 2, -iz, iz, P, false)
 		line("X", wz, rx, ix, P, false)
-		local stairwell = room("Stairwell", { x0 = -ix, z0 = -iz, x1 = ex, z1 = iz }, "E", 0, top)
+		local stairwell = room(
+			"Stairwell",
+			{ x0 = -ix, z0 = -iz, x1 = ex, z1 = iz },
+			"E",
+			0,
+			if closedUpper then H else top
+		)
 		frontRoom = room(def.front, { x0 = rx, z0 = -iz, x1 = ix, z1 = wz - P / 2 }, "S")
 		door(frontRoom, "S", rx + dw / 2 + Hs.Reveal, dw, nil, true)
 		door(frontRoom, "W", -iz + Hs.FootLanding / 2, Hs.FootLanding - 2 * Hs.Jamb, stairwell)
@@ -524,44 +534,58 @@ function BuildingGen.generate(kind: string, seed: number): Plan
 		line("X", oz - T / 2, -ox, ox, T, true, H, top)
 		line("Z", -ox + T / 2, -iz, iz, T, true, H, top)
 		line("Z", ox - T / 2, -iz, iz, T, true, H, top)
-		line("Z", ex + P / 2, -iz, iz, P, false, Y, top)
-		local ux = rx
-		line("X", wz, ux, ix, P, false, Y, top)
-		local back = room(
-			upper.rooms[2] or upper.rooms[1],
-			{ x0 = ux, z0 = wz + P / 2, x1 = ix, z1 = iz },
-			"W",
-			Y,
-			top
-		)
-		local front = room(upper.rooms[1], { x0 = ux, z0 = -iz, x1 = ix, z1 = wz - P / 2 }, "N", Y, top)
-		-- off the landing at the head of the flight, and through to the front
-		door(back, "W", (sz1 + iz) / 2, Hs.HeadLanding - 2 * Hs.Jamb, stairwell)
-		door(front, "N", (ux + ix) / 2, dw, back)
-		-- the second way down: a broken window low in the front bedroom's front wall
-		local exx = (ux + ix) / 2
-		cut("X", -oz + T / 2, exx, B.WindowWidth + 1, Y + B.EscapeSill, Y + B.EscapeTop)
-		table.insert(windows, {
-			x = exx,
-			z = -oz + T / 2,
-			axis = "X",
-			width = B.WindowWidth + 1,
-			outward = -1,
-			glass = "Broken",
-			room = front.id,
-			y0 = Y + B.EscapeSill,
-			y1 = Y + B.EscapeTop,
-		})
-		upperInfo = {
-			y = Y,
-			top = top,
-			rooms = {},
-			slab = { x0 = ex, z0 = -iz, x1 = ix, z1 = iz },
-			slabs = { { x0 = ex, z0 = -iz, x1 = ix, z1 = iz }, { x0 = -ix, z0 = sz1, x1 = ex, z1 = iz } },
-			full = true,
-			south = -oz + T / 2,
-			escape = { x = exx, z = -oz + T / 2 },
-		}
+		if closedUpper then
+			-- shut: one floor over the whole house and nothing above it but the outer walls and the roof
+			upperInfo = {
+				y = Y,
+				top = top,
+				rooms = {},
+				slab = { x0 = -ix, z0 = -iz, x1 = ix, z1 = iz },
+				slabs = { { x0 = -ix, z0 = -iz, x1 = ix, z1 = iz } },
+				full = true,
+				south = -oz + T / 2,
+				escape = { x = 0, z = -oz + T / 2 },
+			}
+		else
+			line("Z", ex + P / 2, -iz, iz, P, false, Y, top)
+			local ux = rx
+			line("X", wz, ux, ix, P, false, Y, top)
+			local back = room(
+				upper.rooms[2] or upper.rooms[1],
+				{ x0 = ux, z0 = wz + P / 2, x1 = ix, z1 = iz },
+				"W",
+				Y,
+				top
+			)
+			local front = room(upper.rooms[1], { x0 = ux, z0 = -iz, x1 = ix, z1 = wz - P / 2 }, "N", Y, top)
+			-- off the landing at the head of the flight, and through to the front
+			door(back, "W", (sz1 + iz) / 2, Hs.HeadLanding - 2 * Hs.Jamb, stairwell)
+			door(front, "N", (ux + ix) / 2, dw, back)
+			-- the second way down: a broken window low in the front bedroom's front wall
+			local exx = (ux + ix) / 2
+			cut("X", -oz + T / 2, exx, B.WindowWidth + 1, Y + B.EscapeSill, Y + B.EscapeTop)
+			table.insert(windows, {
+				x = exx,
+				z = -oz + T / 2,
+				axis = "X",
+				width = B.WindowWidth + 1,
+				outward = -1,
+				glass = "Broken",
+				room = front.id,
+				y0 = Y + B.EscapeSill,
+				y1 = Y + B.EscapeTop,
+			})
+			upperInfo = {
+				y = Y,
+				top = top,
+				rooms = {},
+				slab = { x0 = ex, z0 = -iz, x1 = ix, z1 = iz },
+				slabs = { { x0 = ex, z0 = -iz, x1 = ix, z1 = iz }, { x0 = -ix, z0 = sz1, x1 = ex, z1 = iz } },
+				full = true,
+				south = -oz + T / 2,
+				escape = { x = exx, z = -oz + T / 2 },
+			}
+		end
 	elseif def.layout == "Hall" then
 		local strip = math.min(12, 2 * iz * 0.32)
 		local wz = iz - strip - P / 2
@@ -776,7 +800,7 @@ function BuildingGen.generate(kind: string, seed: number): Plan
 		end
 		local first = #items + 1
 
-		if r.kind == "Stairwell" then
+		if r.kind == "Stairwell" and stairs[1] then
 			local s = stairs[1]
 			table.insert(occupied, { x0 = s.x0, z0 = s.z0, x1 = s.x1, z1 = s.z1 })
 			if s.axis == "Z" then
