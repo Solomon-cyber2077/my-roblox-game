@@ -796,6 +796,7 @@ function Outfitter.mount(gui: ScreenGui)
 		local profile = effectiveProfile(State.GetPrivate({ "profile" }) or {})
 		balance.Text = `{Format.thousands(profile.brass or 0)} BRASS`
 		local showTitles = inLobby and selectedCategory == "Titles"
+		modal.frame.Size = UDim2.fromOffset(if showTitles then 1100 else 860, 560)
 		grid.Visible = not showTitles
 		preview.Visible = not showTitles
 		titlePanel.Visible = showTitles

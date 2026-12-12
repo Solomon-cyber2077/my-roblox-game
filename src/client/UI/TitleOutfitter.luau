@@ -12,13 +12,84 @@ local TitleNameplate = require(script.Parent.TitleNameplate)
 local Ui = require(script.Parent.Ui)
 
 type ProfileView = { rank: number?, equippedTitle: string? }
-type Row = { button: TextButton, status: TextLabel }
+type Tile = { button: TextButton, border: UIStroke, status: TextLabel }
 
 local BODY = Font.fromEnum(Enum.Font.BuilderSans)
 local MEDIUM = Font.fromEnum(Enum.Font.BuilderSansMedium)
-local ROW_HEIGHT = 44
+local PAPER = Color3.fromHex("F4E5CD")
+local MUTED = Color3.fromHex("CEBDA6")
+local TILE = Color3.fromHex("302621")
+local SELECTED = Color3.fromHex("4A362B")
+local EDGE = Color3.fromHex("584537")
+local GOLD = Color3.fromHex("CCAA70")
+local GAP = 7
+local HEADER_HEIGHT = 26
+local MIN_TILE_HEIGHT = 49
 
 local TitleOutfitter = {}
+
+local function mountPortrait(parent: Frame): (Model?) -> ()
+	local view: ViewportFrame = Ui.new("ViewportFrame", {
+		Name = "CharacterPortrait",
+		Position = UDim2.fromOffset(0, 55),
+		Size = UDim2.new(1, 0, 1, -106),
+		BackgroundTransparency = 1,
+		Ambient = Color3.fromRGB(151, 139, 133),
+		LightColor = Color3.fromRGB(249, 215, 174),
+		LightDirection = Vector3.new(-3, -3, -5),
+		ZIndex = 33,
+		Parent = parent,
+	})
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 35
+	camera.Parent = view
+	view.CurrentCamera = camera
+	local world = Instance.new("WorldModel")
+	world.Parent = view
+
+	return function(character: Model?)
+		world:ClearAllChildren()
+		if not character or not character:FindFirstChild("Head") then
+			return
+		end
+		local archivable = character.Archivable
+		character.Archivable = true
+		local model = character:Clone()
+		character.Archivable = archivable
+		if not model then
+			return
+		end
+		for _, item in model:GetDescendants() do
+			if
+				item:IsA("BaseScript")
+				or item:IsA("LayerCollector")
+				or item:IsA("Tool")
+				or item:IsA("Sound")
+				or item:IsA("ParticleEmitter")
+				or item:IsA("Beam")
+				or item:IsA("Trail")
+				or item:IsA("ForceField")
+				or item:IsA("Highlight")
+			then
+				item:Destroy()
+			elseif item:IsA("BasePart") then
+				item.Anchored = true
+				item.LocalTransparencyModifier = 0
+			elseif item:IsA("Humanoid") then
+				item.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			end
+		end
+		model:PivotTo(CFrame.new())
+		local head = model:FindFirstChild("Head")
+		if head and head:IsA("BasePart") then
+			local focus = head.Position - Vector3.new(0, 0.62, 0)
+			camera.CFrame = CFrame.lookAt(focus + Vector3.new(1.2, 0.55, -5.4), focus)
+			model.Parent = world
+		else
+			model:Destroy()
+		end
+	end
+end
 
 function TitleOutfitter.mount(parent: Frame, modalFrame: ImageLabel): (Frame, (ProfileView) -> ())
 	local panel: Frame = Ui.new("Frame", {
@@ -39,120 +110,150 @@ function TitleOutfitter.mount(parent: Frame, modalFrame: ImageLabel): (Frame, (P
 	local contentScale = Instance.new("UIScale")
 	contentScale.Parent = content
 
+	local collection: Frame = Ui.new("Frame", {
+		Name = "TitleCollection",
+		Size = UDim2.fromScale(0.64, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 32,
+		Parent = content,
+	})
 	local progress = Ui.text({
 		Name = "TitleProgress",
-		Font = BODY,
-		Color = Theme.Color.boneDim,
-		TextSize = 12,
-		Size = UDim2.new(0.48, -4, 0, 21),
-		Position = UDim2.fromOffset(10, 0),
+		Font = MEDIUM,
+		Color = PAPER,
+		TextSize = 14,
+		Size = UDim2.new(0.6, 0, 0, 22),
+		Position = UDim2.fromOffset(1, 0),
 	})
 	progress.ZIndex = 33
-	progress.Parent = content
+	progress.Parent = collection
+	local crewRank = Ui.text({
+		Name = "CrewRank",
+		Font = BODY,
+		Color = MUTED,
+		TextSize = 12,
+		Size = UDim2.new(0.4, -2, 0, 22),
+		Position = UDim2.fromScale(0.6, 0),
+		XAlign = Enum.TextXAlignment.Right,
+	})
+	crewRank.ZIndex = 33
+	crewRank.Parent = collection
 
 	local list: ScrollingFrame = Ui.new("ScrollingFrame", {
 		Name = "TitleList",
-		Size = UDim2.new(0.48, 0, 1, -24),
-		Position = UDim2.fromOffset(0, 24),
+		Size = UDim2.new(1, 0, 1, -HEADER_HEIGHT),
+		Position = UDim2.fromOffset(0, HEADER_HEIGHT),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 3,
-		ScrollBarImageColor3 = Theme.Color.boneDim,
+		ScrollBarImageColor3 = GOLD,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		ZIndex = 32,
-		Parent = content,
+		Parent = collection,
 	})
-	Ui.list(Enum.FillDirection.Vertical, 2).Parent = list
+	local grid: UIGridLayout = Ui.new("UIGridLayout", {
+		CellPadding = UDim2.fromOffset(GAP, GAP),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Parent = list,
+	})
 
 	local details: Frame = Ui.new("Frame", {
 		Name = "TitleDetails",
-		Size = UDim2.new(0.52, -12, 1, 0),
+		Size = UDim2.new(0.36, -12, 1, 0),
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.fromScale(1, 0),
-		BackgroundColor3 = Theme.Color.inkDeep,
-		BackgroundTransparency = 0.22,
+		BackgroundColor3 = Color3.fromHex("312623"),
 		BorderSizePixel = 0,
 		ZIndex = 32,
 		Parent = content,
 	})
-	Ui.corner(6).Parent = details
+	Ui.corner(5).Parent = details
+	Ui.stroke(EDGE, 1).Parent = details
+	Ui.new("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(111, 101, 93)),
+		Parent = details,
+	})
 
 	local previewLabel = Ui.text({
 		Text = "Lobby preview",
 		Font = BODY,
-		Color = Theme.Color.boneDim,
-		TextSize = 12,
-		Size = UDim2.new(1, -24, 0, 18),
-		Position = UDim2.fromOffset(12, 8),
+		Color = MUTED,
+		TextSize = 11,
+		Size = UDim2.new(1, -12, 0, 16),
+		Position = UDim2.fromOffset(6, 5),
 		XAlign = Enum.TextXAlignment.Center,
 	})
-	previewLabel.ZIndex = 33
+	previewLabel.ZIndex = 34
 	previewLabel.Parent = details
 	local preview: Frame = Ui.new("Frame", {
 		Name = "PreviewNameplate",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0.5, -13),
-		Size = UDim2.new(1, -16, 0, TitleNameplate.Height),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 23),
+		Size = UDim2.new(1, -10, 0, TitleNameplate.Height),
 		BackgroundTransparency = 1,
-		ZIndex = 33,
+		ZIndex = 34,
 		Parent = details,
 	})
-	local previewLimit = Instance.new("UISizeConstraint")
-	previewLimit.MaxSize = Vector2.new(TitleNameplate.Width, TitleNameplate.Height)
-	previewLimit.Parent = preview
-	local previewName, setPreview = TitleNameplate.mount(preview, 34)
+	Ui.new("UISizeConstraint", {
+		MaxSize = Vector2.new(TitleNameplate.Width, TitleNameplate.Height),
+		Parent = preview,
+	})
+	local previewName, setPreview = TitleNameplate.mount(preview, 35)
 	local player = Players.LocalPlayer
 	PlusPin.beside(previewName, 12)(player)
+	local setPortrait = mountPortrait(details)
 
+	local passage: Frame = Ui.new("Frame", {
+		Name = "TitleAction",
+		Size = UDim2.new(1, 0, 0, 50),
+		Position = UDim2.new(0, 0, 1, -50),
+		BackgroundTransparency = 1,
+		ZIndex = 34,
+		Parent = details,
+	})
+	Ui.new("Frame", {
+		Size = UDim2.new(1, -16, 0, 1),
+		Position = UDim2.fromOffset(8, 0),
+		BackgroundColor3 = EDGE,
+		BorderSizePixel = 0,
+		ZIndex = 34,
+		Parent = passage,
+	})
 	local requirement = Ui.text({
 		Name = "UnlockRequirement",
 		Font = MEDIUM,
-		Color = Theme.Color.white,
+		Color = PAPER,
 		TextSize = 13,
-		Size = UDim2.new(1, -16, 0, 31),
-		Position = UDim2.new(0, 8, 1, -54),
+		Size = UDim2.new(1, -16, 1, -7),
+		Position = UDim2.fromOffset(8, 4),
 		XAlign = Enum.TextXAlignment.Center,
 		Wrapped = true,
 	})
-	requirement.ZIndex = 33
-	requirement.Parent = details
-	local rankLine = Ui.text({
-		Name = "CrewRank",
-		Font = BODY,
-		Color = Theme.Color.boneDim,
-		TextSize = 12,
-		Size = UDim2.new(1, -16, 0, 18),
-		Position = UDim2.new(0, 8, 1, -24),
-		XAlign = Enum.TextXAlignment.Center,
-	})
-	rankLine.ZIndex = 33
-	rankLine.Parent = details
+	requirement.ZIndex = 35
+	requirement.Parent = passage
+
 	local equip: TextButton = Ui.new("TextButton", {
 		Name = "EquipTitle",
 		Text = "Equip title",
 		FontFace = MEDIUM,
-		TextSize = 14,
 		TextColor3 = Theme.Color.inkDeep,
-		BackgroundColor3 = Theme.Color.bone,
+		TextSize = 14,
+		BackgroundColor3 = PAPER,
 		BorderSizePixel = 0,
-		AutoButtonColor = true,
-		Size = UDim2.new(1, -24, 0, ROW_HEIGHT),
-		Position = UDim2.new(0.5, 0, 1, -8),
-		AnchorPoint = Vector2.new(0.5, 1),
+		Size = UDim2.new(1, -12, 0, 44),
+		Position = UDim2.fromOffset(6, 3),
 		Visible = false,
-		ZIndex = 33,
-		Parent = details,
+		ZIndex = 35,
+		Parent = passage,
 	})
-	Ui.corner(5).Parent = equip
-	local equipLimit = Instance.new("UISizeConstraint")
-	equipLimit.MaxSize = Vector2.new(180, ROW_HEIGHT)
-	equipLimit.Parent = equip
+	Ui.corner(4).Parent = equip
 
 	local selected: Titles.Title? = nil
 	local profile: ProfileView = {}
-	local rows: { [string]: Row } = {}
+	local tiles: { [string]: Tile } = {}
 
 	local function render(nextProfile: ProfileView)
 		profile = nextProfile
@@ -162,89 +263,86 @@ function TitleOutfitter.mount(parent: Frame, modalFrame: ImageLabel): (Frame, (P
 		local title = selected or Titles.ById[equippedId] or Titles.List[1]
 		selected = title
 		setPreview(player, title)
+
 		local unlocked = Titles.isUnlocked(title, rank, visited)
 		local equipped = equippedId == title.id
 		equip.Visible = unlocked and not equipped
 		requirement.Visible = not equip.Visible
-		requirement.Position = UDim2.new(0, 8, 1, if equipped then -39 else -54)
 		requirement.Text = if equipped
-			then "Equipped"
+			then "Equipped in the Lobby"
 			elseif title.rank then string.format("Unlocks at crew rank %d", title.rank)
 			else "Unlocks on first Hall spawn"
-		rankLine.Visible = not unlocked
-		rankLine.Text = string.format("Your crew rank is %d", rank)
 
-		local unlockedCount = 0
+		local count = 0
+		local foundNext = false
 		for _, def in Titles.List do
-			local row = rows[def.id]
-			local rowUnlocked = Titles.isUnlocked(def, rank, visited)
-			if rowUnlocked then
-				unlockedCount += 1
+			local tile = tiles[def.id]
+			local earned = Titles.isUnlocked(def, rank, visited)
+			local isNext = not earned and not foundNext
+			if earned then
+				count += 1
 			end
-			row.button.BackgroundTransparency = if title == def then 0 else 1
-			row.status.Text = if equippedId == def.id
+			foundNext = foundNext or isNext
+			tile.button.BackgroundColor3 = if title == def then SELECTED else TILE
+			tile.border.Color = if title == def then GOLD else EDGE
+			tile.status.TextColor3 = if equippedId == def.id or isNext then PAPER else MUTED
+			tile.status.Text = if equippedId == def.id
 				then "Equipped"
-				elseif rowUnlocked then "Unlocked"
-				elseif def.rank then string.format("Rank %d", def.rank)
+				elseif earned then "Unlocked"
+				elseif def.rank then string.format(
+					if isNext then "Next · Rank %d" else "Rank %d",
+					def.rank
+				)
 				else "First Hall spawn"
-			row.status.TextColor3 = if equippedId == def.id then Theme.Color.white else Theme.Color.boneDim
 		end
-		progress.Text = string.format("%d of %d unlocked", unlockedCount, #Titles.List)
+		progress.Text = string.format("%d of %d earned", count, #Titles.List)
+		crewRank.Text = string.format("Crew rank %d", rank)
 	end
 
 	for order, title in Titles.List do
-		local row: TextButton = Ui.new("TextButton", {
+		local tile: TextButton = Ui.new("TextButton", {
 			Name = title.id,
 			Text = "",
-			Size = UDim2.new(1, -8, 0, ROW_HEIGHT),
 			LayoutOrder = order,
-			BackgroundColor3 = Theme.Color.steelLight,
-			BackgroundTransparency = 1,
+			BackgroundColor3 = TILE,
 			BorderSizePixel = 0,
 			ZIndex = 33,
 			Parent = list,
 		})
-		Ui.corner(5).Parent = row
-
-		local swatch = Ui.new("Frame", {
-			Name = "TitleColor",
-			Size = UDim2.fromOffset(5, 16),
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 9, 0.5, 0),
-			BackgroundColor3 = Color3.fromHex(title.color),
-			BorderSizePixel = 0,
-			ZIndex = 34,
-			Parent = row,
-		})
-		Ui.corner(2).Parent = swatch
+		Ui.corner(4).Parent = tile
+		local border = Ui.stroke(EDGE, 1)
+		border.Parent = tile
 
 		local label = Ui.text({
 			Name = "TitleName",
 			Text = title.name,
 			Font = MEDIUM,
-			Color = Theme.Color.white,
+			Color = Color3.fromHex(title.color),
 			TextSize = 14,
-			Size = UDim2.new(1, -27, 0, 19),
-			Position = UDim2.fromOffset(21, 5),
+			Size = UDim2.new(1, -12, 1, -24),
+			Position = UDim2.fromOffset(6, 4),
+			XAlign = Enum.TextXAlignment.Center,
+			Wrapped = true,
 		})
-		label.TextTruncate = Enum.TextTruncate.AtEnd
 		label.ZIndex = 34
-		label.Parent = row
+		label.Parent = tile
 
 		local status = Ui.text({
 			Name = "UnlockStatus",
 			Font = BODY,
-			TextSize = 12,
-			Size = UDim2.new(1, -27, 0, 16),
-			Position = UDim2.fromOffset(21, 23),
+			Color = MUTED,
+			TextSize = 11,
+			Size = UDim2.new(1, -8, 0, 16),
+			Position = UDim2.new(0, 4, 1, -19),
+			XAlign = Enum.TextXAlignment.Center,
 		})
 		status.ZIndex = 34
-		status.Parent = row
-		row.Activated:Connect(function()
+		status.Parent = tile
+		tile.Activated:Connect(function()
 			selected = title
 			render(profile)
 		end)
-		rows[title.id] = { button = row, status = status }
+		tiles[title.id] = { button = tile, border = border, status = status }
 	end
 
 	equip.Activated:Connect(function()
@@ -253,9 +351,15 @@ function TitleOutfitter.mount(parent: Frame, modalFrame: ImageLabel): (Frame, (P
 			Net.Fire("EquipTitle", title.id)
 		end
 	end)
-	player:GetAttributeChangedSignal("LobbyNameColor"):Connect(function()
-		if selected then
-			setPreview(player, selected)
+
+	local function refreshPortrait()
+		setPortrait(if panel.Visible and modalFrame.Visible then player.Character else nil)
+	end
+	panel:GetPropertyChangedSignal("Visible"):Connect(refreshPortrait)
+	modalFrame:GetPropertyChangedSignal("Visible"):Connect(refreshPortrait)
+	player.CharacterAppearanceLoaded:Connect(function()
+		if panel.Visible and modalFrame.Visible then
+			refreshPortrait()
 		end
 	end)
 
@@ -265,9 +369,18 @@ function TitleOutfitter.mount(parent: Frame, modalFrame: ImageLabel): (Frame, (P
 		if scale <= 0 or size.X <= 0 or size.Y <= 0 then
 			return
 		end
-		-- Keep tap targets and the nameplate at their intended pixel sizes.
+		-- Give the grid, action and nameplate a size in viewport pixels.
 		contentScale.Scale = 1 / scale
 		content.Size = UDim2.fromOffset(size.X, size.Y)
+		local width = size.X * collection.Size.X.Scale
+		local columns = if width >= 234 then 3 else 2
+		local rows = math.ceil(#Titles.List / columns)
+		local height = (size.Y - HEADER_HEIGHT - GAP * (rows - 1) - 2) / rows
+		grid.FillDirectionMaxCells = columns
+		grid.CellSize = UDim2.fromOffset(
+			math.floor((width - GAP * (columns - 1) - 5) / columns),
+			math.floor(math.clamp(height, MIN_TILE_HEIGHT, 84))
+		)
 	end
 	panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitContent)
 	fitContent()

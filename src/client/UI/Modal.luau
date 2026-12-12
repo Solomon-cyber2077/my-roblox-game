@@ -183,11 +183,18 @@ function Modal.new(gui: ScreenGui, titleText: string, size: Vector2): Modal
 		end
 		return fit
 	end
-	gui:GetAttributeChangedSignal("Compact"):Connect(function()
+	local opening: Tween?
+	local function refit()
 		if frame.Visible then
+			if opening then
+				opening:Cancel()
+				opening = nil
+			end
 			scale.Scale = fitScale()
 		end
-	end)
+	end
+	gui:GetAttributeChangedSignal("Compact"):Connect(refit)
+	frame:GetPropertyChangedSignal("Size"):Connect(refit)
 
 	local modal: Modal
 	local closeButton = Ui.button("CLOSE", "Secondary", function()
@@ -223,7 +230,7 @@ function Modal.new(gui: ScreenGui, titleText: string, size: Vector2): Modal
 			frame.Visible = true
 			local fit = fitScale()
 			scale.Scale = 0.94 * fit
-			Ui.tween(
+			opening = Ui.tween(
 				scale,
 				{ Scale = fit },
 				TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
