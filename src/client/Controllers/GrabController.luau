@@ -136,10 +136,19 @@ local function safely(name: string, step: () -> ())
 	end
 end
 
+local function clearCameraEye(focus: Vector3, eye: Vector3, params: RaycastParams): Vector3
+	local span = eye - focus
+	if span.Magnitude < 0.01 then
+		return eye
+	end
+	local hit = Workspace:Spherecast(focus, 0.35, span, params)
+	return if hit then focus + span.Unit * math.max(0, hit.Distance - 0.1) else eye
+end
+
 -- A woven twin's soft pull toward the train after an escape (Config/Woven Nudge, Logic/CameraFacing.nudge):
 -- for Window seconds the view eases round toward the train while the player moves, and only while it
 -- lies well behind them. The camera stays the player's: nothing is set while they stand still.
-local function softNudge(train: Model, root: BasePart)
+local function softNudge(train: Model, root: BasePart, params: RaycastParams)
 	local cfg = WovenConfig.Nudge
 	local started = os.clock()
 	local connection: RBXScriptConnection? = nil
@@ -165,7 +174,9 @@ local function softNudge(train: Model, root: BasePart)
 			if yaw ~= current then
 				local pivot = camera.Focus.Position
 				local turn = CFrame.new(pivot) * CFrame.Angles(0, yaw - current, 0) * CFrame.new(-pivot)
-				camera.CFrame = turn * camera.CFrame
+				local view = turn * camera.CFrame
+				local eye = clearCameraEye(pivot, view.Position, params)
+				camera.CFrame = CFrame.new(eye) * view.Rotation
 			end
 		end)
 	end)
@@ -423,7 +434,7 @@ local function unlock()
 			-- view, so the freed player could not see where to run (PC run, 12-05)
 			local own = player.Character
 			local root = own and own:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if root and eyeOffset then
+			if root and own and eyeOffset then
 				local look = root.Position + Vector3.yAxis * 1.5
 				local eye = root.Position + eyeOffset
 				-- the Hollow is still at your back or your face as it lets go: the view goes on your far side
@@ -453,6 +464,7 @@ local function unlock()
 						end
 					end)
 				end
+				local formerHolder = holder
 				holder = nil
 				-- every escape faces the view toward the train: freed players were left looking away
 				-- from it (owner, 12-10). The camera sits behind you on the far side from the train.
@@ -460,16 +472,27 @@ local function unlock()
 				-- camera at walls and gives the way home away.
 				local train = Workspace:FindFirstChild("Train")
 				local woven = Registry.StateController.Get({ "run", "station", "base" }) ~= nil
-				if woven and train and train:IsA("Model") then
-					softNudge(train, root)
+				local view = CFrame.lookAt(eye, look)
+				if woven then
+					local params = RaycastParams.new()
+					params.FilterType = Enum.RaycastFilterType.Exclude
+					params.FilterDescendantsInstances = if formerHolder
+						then { own, formerHolder }
+						else { own }
+					params.RespectCanCollide = true
+					view = CFrame.new(clearCameraEye(look, eye, params)) * view.Rotation
+					if train and train:IsA("Model") then
+						softNudge(train, root, params)
+					end
 				elseif train and train:IsA("Model") then
 					local toTrain = (train:GetPivot().Position - root.Position) * Vector3.new(1, 0, 1)
 					if toTrain.Magnitude > 0.1 then
 						eye = root.Position - toTrain.Unit * 9 + Vector3.yAxis * 3.5
 						look = root.Position + Vector3.yAxis * 1.5 + toTrain.Unit * 6
+						view = CFrame.lookAt(eye, look)
 					end
 				end
-				camera.CFrame = CFrame.lookAt(eye, look)
+				camera.CFrame = view
 				camera.Focus = CFrame.new(look)
 			end
 			camera.CameraType = Enum.CameraType.Custom
