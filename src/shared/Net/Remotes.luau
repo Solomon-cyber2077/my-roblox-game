@@ -109,7 +109,7 @@ local Remotes: { [string]: RemoteDef } = {
 	-- One press while a Hollow holds you. The client sends the start and duration of its press
 	-- window in server time. The server bounds the window and judges the result (Logic/SkillCheck).
 	SkillCheck = { direction = "ToServer", args = { "check", "time", "reading" }, rate = 10, burst = 10 },
-	-- boiler strain (TrainService.StrainBegin): one press on the ring check at the firebox, with the server time seen
+	-- boiler strain (TrainService.StrainBegin): one press on the timing check at the firebox, with the server time seen
 	BoilerPress = { direction = "ToServer", args = { "check", "time" }, rate = 6, burst = 6 },
 	-- the crew chest in the stores car: stow a backpack slot's consumable, or take one by item id
 	ChestStow = { direction = "ToServer", args = { "slot" }, rate = 6, burst = 6 },

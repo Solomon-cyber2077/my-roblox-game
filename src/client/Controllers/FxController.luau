@@ -453,6 +453,7 @@ function FxController.Init()
 end
 
 function FxController.Start()
+	BoilerGauge.mount(Registry.UIController.Gui())
 	Net.On("Fx", onFx)
 	Net.On("Notify", onNotify)
 	Registry.StateController.Observe("public", { "run", "phase" }, onPhase)

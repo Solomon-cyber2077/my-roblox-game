@@ -131,7 +131,10 @@ local function buildSmall(
 ): BillboardGui
 	local touch = inputType == Enum.ProximityPromptInputType.Touch
 	local pickup = prompt:GetAttribute("Action") == "Pickup"
-	local label = if pickup then prompt.ObjectText else prompt.ActionText
+	local label = if pickup
+		then prompt.ObjectText
+		elseif not touch and prompt.HoldDuration > 0 then "Hold to " .. string.lower(prompt.ActionText)
+		else prompt.ActionText
 	local item = prompt:GetAttribute("Item")
 	local k = if pickup and type(item) == "string" and LARGER[item] then 1.15 else 1
 	local billboard = Ui.new("BillboardGui", {
@@ -174,7 +177,7 @@ local function buildSmall(
 		Position = UDim2.new(0, 5 * k, 0.5, 0),
 		AnchorPoint = Vector2.new(0, 0.5),
 		BackgroundColor3 = Theme.Color.brass,
-		Text = if touch then "TAP" else glyph(prompt, inputType),
+		Text = glyph(prompt, inputType),
 		FontFace = Theme.Font.display,
 		TextSize = math.round((if touch then 12 else 16) * k),
 		TextColor3 = Theme.Color.ink,

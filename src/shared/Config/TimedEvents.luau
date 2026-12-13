@@ -32,7 +32,7 @@ local Events: { [string]: Def } = {
 		cue = "HollowScream",
 	},
 	-- the boiler in the Last Light strains during the stop (owner, 12-10): someone bleeds it at the
-	-- firebox with a ring check (TrainService.StrainBegin, UI/BoilerGauge) before `duration` runs out,
+	-- firebox with a timing check (TrainService.StrainBegin, UI/BoilerGauge) before `duration` runs out,
 	-- or two steam leaks burst once the train is moving (TrainService.OpenBreach). Never in the
 	-- stop's last 30 seconds
 	Breakdown = {
@@ -44,10 +44,10 @@ local Events: { [string]: Def } = {
 		breaks = 2,
 		clearOfEnd = 30,
 		relief = table.freeze({
-			Hits = 3, -- hits on the dial to ease it; a miss costs one back
-			Sweep = 1.6, -- seconds for the needle's one turn
-			Zone = 46, -- degrees of the zone
-			ZoneFrom = 70, -- where the zone may start, degrees from the top
+			Hits = 3, -- hits to ease it; a miss costs one back
+			Sweep = 1.6, -- seconds for the marker's sweep
+			Zone = 46, -- width of the zone in degrees
+			ZoneFrom = 70, -- where the zone may start, degrees from the left
 			ZoneTo = 290,
 			AfterHit = 0.35, -- seconds before the next check
 			AfterMiss = 0.8,

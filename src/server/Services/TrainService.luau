@@ -545,8 +545,8 @@ end
 
 --[[
 	Boiler strain (Config/TimedEvents Breakdown): during a stop the boiler in the Last Light builds
-	pressure. One crew member at a time bleeds it at the firebox with a ring check (UI/BoilerGauge):
-	a needle sweeps once round a dial, press while it is over the zone. Relief.Hits hits ease it;
+	pressure. One crew member at a time bleeds it at the firebox (UI/BoilerGauge).
+	Press while the marker crosses the zone. Relief.Hits hits ease it;
 	a miss costs one back. Not eased by the event's end: Breaks steam leaks burst once moving.
 	The server picks each check and judges each press (Logic/SkillCheck.pressTime/tolerance).
 ]]
@@ -556,7 +556,7 @@ type Strain = {
 	relief: { [string]: number },
 	prompt: ProximityPrompt?,
 	player: Player?,
-	check: { id: number, startsAt: number, sweep: number, zoneStart: number, zoneWidth: number }?,
+	check: SkillCheck.Check?,
 	eased: boolean,
 }
 local strain: Strain? = nil
@@ -575,10 +575,11 @@ local function strainCheck(s: Strain, delay: number)
 		sweep = r.Sweep,
 		zoneStart = rng:NextNumber(r.ZoneFrom, r.ZoneTo),
 		zoneWidth = r.Zone,
+		greatWidth = 0,
 	}
 	s.check = check
 	NetService.Fire("Fx", player, "BoilerCheck", { check = check, done = s.done, need = s.need })
-	-- no press within one turn of the dial counts as a miss
+	-- no press during the sweep counts as a miss
 	task.delay(delay + check.sweep + 0.4, function()
 		if strain == s and s.check == check and not s.eased then
 			-- the one at the valve left, died, was grabbed or walked off: it is free for anyone again
@@ -656,7 +657,7 @@ strainPress = function(player: Player, id: number, pressedAt: number)
 	end
 	local now = Workspace:GetServerTimeNow()
 	local at = SkillCheck.pressTime(pressedAt, now, SkillCheck.tolerance(player:GetNetworkPing())) or now
-	local angle = (at - check.startsAt) / check.sweep * 360
+	local angle = SkillCheck.angleAt(check, at)
 	local hit = angle >= check.zoneStart and angle <= check.zoneStart + check.zoneWidth
 	s.check = nil
 	if hit then
