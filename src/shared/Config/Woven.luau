@@ -7,17 +7,22 @@
 	walls), the Yard and Grounds parts on, and the upper floors of its walk-in houses closed (only the
 	stop's landmarks keep a real upstairs).
 
-	On a visit to a base stop, a coin seeded by the run and the stop picks the twin Share of the time
-	(Logic/Woven.pick). Off unless Enabled. Telemetry tags the twin's rows `woven` with the base id.
+	A fixed split, not a coin (owner, 2026-12-14: "I clearly stated when we developed the improved
+	stations, that we are halving the old ones and replacing them (the half gone)"). The stops in Bases
+	(5 of the 10 in Stations.Order) are replaced by their twins on every visit; the old layouts stay in
+	the code but leave rotation. The other half stays old (Logic/Woven.pick, Logic/Woven.group). Off unless
+	Enabled. Telemetry tags each stop's rows `woven_*` or `old_*` with the base id, so the two halves can
+	be set side by side.
 ]]
 
 return table.freeze({
 	Enabled = false,
-	Share = 0.5, -- the chance a visit to a base stop gets its twin
 	Scale = 0.75, -- each side (length and depth), rounded to whole tiles; the platform still fits the train
 	MinStop = 2, -- never at stop 1 until its frame rate has been measured there (constraints 10.7)
 	Suffix = "_W",
-	-- the stops with a woven twin (each needs a street plan in Config/StationPlans under `<base>_W`)
+	-- the half of the old stops replaced by their woven twins (each needs a street plan in
+	-- Config/StationPlans under `<base>_W`). Tiers 2,2,2,3,3 from stop 2 to 5 on; the half kept old
+	-- (Halt, CoalYard, SignalWorks, Viaduct, Minehead) is tiers 1,2,2,3,3 from stop 1 to 5
 	Bases = table.freeze({ "Market", "Schoolhouse", "Infirmary", "RailwayHotel", "PostTown" }),
 	-- the station remake parts a twin turns on over Tuning.StationRemake.Parts
 	Parts = table.freeze({ Yard = true, Grounds = true }) :: { [string]: boolean },

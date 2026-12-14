@@ -40,6 +40,7 @@ local Retry = require(Shared.Logic.Retry)
 local Telemetry = require(Shared.Logic.Telemetry)
 local TelemetrySink = require(Shared.Logic.TelemetrySink)
 local Trail = require(Shared.Logic.Trail)
+local Woven = require(Shared.Logic.Woven)
 local Safe = require(Shared.Util.Safe)
 local Types = require(Shared.Types)
 
@@ -107,7 +108,8 @@ type Run = {
 	openAt: number?,
 	closedAt: number?,
 	dwell: number?,
-	woven: string?, -- the open stop is a woven twin (Config/Woven): its base stop's id
+	woven: string?, -- the open stop is in the woven split (Config/Woven): its base stop's id
+	split: string?, -- and which half: "woven" (a twin) or "old" (a stop kept old)
 	villageAt: number?, -- the Emergency Village's doors, while it is open
 	logged: number,
 	stopsReached: number,
@@ -483,7 +485,11 @@ local function openStop(current: Run)
 	local info = StateService.Get({ "run", "station" }) :: Types.StationInfo?
 	current.stop, current.openAt, current.closedAt = stop, os.clock(), nil
 	current.dwell = if info then info.dwell else nil
-	current.woven = if info then info.base else nil
+	current.split, current.woven = nil, nil
+	if info then
+		local group, base = Woven.group(info.archetype)
+		current.split, current.woven = group, if group then base else nil
+	end
 	current.stopsReached = math.max(current.stopsReached, stop)
 	for _, participant in current.order do
 		local player = participant.player
@@ -519,18 +525,20 @@ local function stopResolved(current: Run, entry: Types.LogEntry)
 	crewEvent(current, "stop_resolved", round(share, 1), { stop, outcome, entry.bell or "none" })
 	crewEvent(current, "stop_archetype", 1, { stop, entry.archetype, crewSize })
 	crewEvent(current, "stop_timing", round(doors, 1), { stop, Telemetry.doorsOpen(doors), crewSize })
-	-- a woven twin's stop (Config/Woven): its own rows, tagged with the base stop, to set beside the
-	-- same stop's ordinary rows (stop_archetype): doors-open share, downs and players left behind
+	-- the woven split (Config/Woven): a twin's rows (`woven_*`) and a kept-old stop's (`old_*`), tagged
+	-- with the base stop, so the two halves set side by side: doors-open share, downs, close calls,
+	-- loot to boarding and players left behind
 	local woven = current.woven
-	if woven then
-		crewEvent(current, "woven_stop", round(share, 1), { stop, woven, outcome })
+	local split = current.split
+	if woven and split then
+		crewEvent(current, `{split}_stop`, round(share, 1), { stop, woven, outcome })
 		crewEvent(
 			current,
-			"woven_downs",
+			`{split}_downs`,
 			if entry.haul then entry.haul.downs else 0,
 			{ stop, woven, crewSize }
 		)
-		crewEvent(current, "woven_close_calls", if entry.closeCalls then #entry.closeCalls else 0, {
+		crewEvent(current, `{split}_close_calls`, if entry.closeCalls then #entry.closeCalls else 0, {
 			stop,
 			woven,
 			crewSize,
@@ -557,10 +565,10 @@ local function stopResolved(current: Run, entry: Types.LogEntry)
 					round(lootToBoard, 1),
 					playerFields(participant, stop)
 				)
-				if woven then
+				if woven and split then
 					TelemetryService.Event(
 						player,
-						"woven_loot_to_board",
+						`{split}_loot_to_board`,
 						round(lootToBoard, 1),
 						{ stop, woven, TelemetryService.Device(player) }
 					)
@@ -578,7 +586,7 @@ local function stopResolved(current: Run, entry: Types.LogEntry)
 		end
 	end
 	current.stop, current.openAt, current.closedAt, current.dwell = nil, nil, nil, nil
-	current.woven = nil
+	current.woven, current.split = nil, nil
 end
 
 -- New run.log entries are resolved stops.
@@ -1222,8 +1230,13 @@ function TelemetryService.Eliminated(player: Player, cause: string)
 		round(since, 1),
 		{ cause, stop, heldBy(player, cause) }
 	)
-	if current.woven then
-		TelemetryService.Event(player, "woven_eliminated", round(since, 1), { cause, stop, current.woven })
+	if current.woven and current.split then
+		TelemetryService.Event(
+			player,
+			`{current.split}_eliminated`,
+			round(since, 1),
+			{ cause, stop, current.woven }
+		)
 	end
 	setOutcome(player, "eliminated")
 end

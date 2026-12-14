@@ -149,12 +149,18 @@ local Events: { [string]: EventDef } = table.freeze({
 	stop_resolved = event("Stop", "StopOutcome", "Bell"),
 	stop_archetype = event("Stop", "Archetype", "CrewSize"),
 	stop_timing = event("Stop", "DoorsOpen", "CrewSize"),
-	-- the woven twins (Config/Woven): the same stop's rows again, tagged with the base stop they are a twin of
+	-- the woven split (Config/Woven): a twin's rows, tagged with the base stop it replaces ...
 	woven_stop = event("Stop", "Archetype", "StopOutcome"),
 	woven_downs = event("Stop", "Archetype", "CrewSize"),
 	woven_close_calls = event("Stop", "Archetype", "CrewSize"),
 	woven_loot_to_board = event("Stop", "Archetype", "Device"),
 	woven_eliminated = event("Cause", "Stop", "Archetype"),
+	-- ... and the same rows for the half kept old, to set beside them
+	old_stop = event("Stop", "Archetype", "StopOutcome"),
+	old_downs = event("Stop", "Archetype", "CrewSize"),
+	old_close_calls = event("Stop", "Archetype", "CrewSize"),
+	old_loot_to_board = event("Stop", "Archetype", "Device"),
+	old_eliminated = event("Cause", "Stop", "Archetype"),
 	player_stop_resolved = event("Stop", "Device", "Experience"),
 	player_eliminated = event("Cause", "Stop", "HeldBy"),
 	tell_exposure = event("TellBucket", "CrewNear", "Stop"),

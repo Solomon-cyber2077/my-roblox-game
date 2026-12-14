@@ -64,26 +64,50 @@ describe("Woven stations", function()
 		end
 	end)
 
-	it("picks the twin only when switched on, past stop 1, by a seeded coin", function()
+	it("replaces the chosen half for good when switched on, past stop 1", function()
 		local base = WovenConfig.Bases[1]
 		local twin = base .. WovenConfig.Suffix
-		expect(Woven.pick(5, 3, base)).toBe(if WovenConfig.Enabled then Woven.pick(5, 3, base) else base)
+		if not WovenConfig.Enabled then
+			expect(Woven.pick(5, 3, base)).toBe(base)
+		end
 		local on = table.clone(WovenConfig) :: any
-		on.Enabled, on.Share = true, 1
-		expect(Woven.pick(5, 3, base, on)).toBe(twin)
+		on.Enabled = true
+		for seed = 1, 50 do
+			expect(Woven.pick(seed, 4, base, on)).toBe(twin)
+		end
 		expect(Woven.pick(5, 1, base, on)).toBe(base)
 		expect(Woven.pick(5, 3, "Halt", on)).toBe("Halt")
-		on.Share = 0
+		-- a twin left out of the replaced half is never picked
+		on.Bases = {}
 		expect(Woven.pick(5, 3, base, on)).toBe(base)
-		on.Share = 0.5
-		local twins = 0
-		for seed = 1, 400 do
-			if Woven.pick(seed, 4, base, on) == twin then
-				twins += 1
+	end)
+
+	it("splits the old stops in half: one half woven, the other kept old", function()
+		local on = table.clone(WovenConfig) :: any
+		on.Enabled = true
+		local woven, old = 0, 0
+		for _, id in Stations.Order do
+			if Stations.List[id].weight <= 0 then
+				continue -- the tutorial's stop
 			end
-			expect(Woven.pick(seed, 4, base, on)).toBe(Woven.pick(seed, 4, base, on))
+			local twin = id .. WovenConfig.Suffix
+			if table.find(WovenConfig.Bases, id) then
+				expect(Stations.List[twin] ~= nil).toBe(true)
+				local group, base = Woven.group(twin, on)
+				expect(group).toBe("woven")
+				expect(base).toBe(id)
+				woven += 1
+			else
+				local group, base = Woven.group(id, on)
+				expect(group).toBe("old")
+				expect(base).toBe(id)
+				old += 1
+			end
 		end
-		expect(twins > 140 and twins < 260).toBe(true)
+		expect(woven).toBe(old)
+		local off = table.clone(WovenConfig) :: any
+		off.Enabled = false
+		expect(Woven.group("Halt", off)).toBe(nil)
 	end)
 
 	it("turns the yard and the grounds on for a twin, from its base's switch", function()

@@ -397,7 +397,7 @@ Enter.Cruise = function()
 		-- the stop is known now: build its station during the ride, so arriving only slides it in
 		local ahead = state.params :: Types.HazardParams
 		local seed = Rng.derive(state.seed, "station", state.nextStop)
-		-- a woven twin half the time at the stops that have one (Config/Woven, off by default)
+		-- the woven twin at the half of the stops it replaces (Config/Woven, off by default)
 		local layoutId = Woven.pick(state.seed, state.nextStop, option.archetype)
 		local plan = LayoutGen.generate(layoutId, seed, ahead.lootMul)
 		state.ahead = { seed = seed, archetype = layoutId, lootMul = ahead.lootMul, plan = plan }
