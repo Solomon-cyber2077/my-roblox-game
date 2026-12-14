@@ -33,6 +33,16 @@ local EmberWatcher = {
 	-- on Performance, past MidBeyond studs they update MidRate times a second (a phone keeps its frame time)
 	MidBeyond = 40,
 	MidRate = 30,
+	-- how often he comes and when he may chase (Logic/EmberDirector). Owner 2026-12-13: "i want him to be as
+	-- common as stalker or less or more". With Enabled on, the stop's kind roll gives him the Stalker's own
+	-- weight times Share, never more than MaxAlive at one stop, and never in the first run's planned Stalker
+	-- lessons (tutorial tier 1, stops below FirstRunFrom). With it off, the old late return (Logic/ReachIn) holds.
+	Director = {
+		Enabled = true,
+		Share = 1, -- his weight over the Stalker's: 1 = as common, below 1 rarer, above 1 more common
+		MaxAlive = 1,
+		FirstRunFrom = 4, -- first run: stop 1 sighting, stop 2 teaching grab, stop 3 the wandering Stalker
+	},
 }
 
 -- What players read for a kind of Hollow ("Stalker", "Ember Watcher" ...).

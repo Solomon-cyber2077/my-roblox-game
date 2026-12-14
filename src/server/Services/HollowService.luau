@@ -65,6 +65,7 @@ local InjuryConfig = require(Shared.Config.Injury)
 local ReachIn = require(Shared.Logic.ReachIn)
 local BruteFlank = require(Shared.Logic.BruteFlank)
 local EmberWatcher = require(Shared.Config.EmberWatcher)
+local EmberDirector = require(Shared.Logic.EmberDirector)
 local Rescue = require(Shared.Logic.Rescue)
 local SkillCheck = require(Shared.Logic.SkillCheck)
 local Sighting = require(Shared.Logic.Sighting)
@@ -244,6 +245,7 @@ local T = Difficulty.Tutorial
 local safeLights: { BasePart } = {} -- parts tagged SafeLight
 local lightScale = 0 -- the tutorial tier's safeLightScale; 0 past the tutorial
 local bruteDue = false -- this stop rolled the giant Brute's late return and it hasn't come yet
+local emberSpawned = 0 -- successful Director spawns this stop, even if a Hollow later leaves
 local bruteStop = false -- this stop rolled it at all (stays true after he comes: the Flashbulb boost)
 local offTrainAt: { [Player]: number } = {} -- os.clock() each player first stood off the train this stop
 -- the first run's teaching grab at its stop: pending until the teaching Hollow has come and gone
@@ -319,9 +321,30 @@ local function reachBetween(from: Vector3, to: Vector3): boolean
 	return Workspace:Raycast(origin, (to + Vector3.new(0, 1, 0)) - origin, sightParams) == nil
 end
 
-local function setState(hollow: Hollow, state: string)
+local CHASING = { Hunt = true, Windup = true, Grab = true }
+local EMBER: string = "Brute" -- the Ember Watcher's code id
+
+-- Whether `hollow` may start a chase now (Logic/EmberDirector: one chase at a time while the Ember Watcher is in it).
+local function grabFeedName(kind: string): string
+	return if kind == EMBER then "the " .. EmberWatcher.displayName(kind) else EmberWatcher.withArticle(kind)
+end
+
+local function mayChase(hollow: Hollow): boolean
+	local others: { EmberDirector.Chaser } = {}
+	for _, other in hollows do
+		if other ~= hollow then
+			table.insert(others, { kind = other.kind, chasing = CHASING[other.state] == true })
+		end
+	end
+	return EmberDirector.mayChase({ kind = hollow.kind, chasing = CHASING[hollow.state] == true }, others)
+end
+
+local function setState(hollow: Hollow, state: string): boolean
 	if hollow.state == state then
-		return
+		return true
+	end
+	if state == "Hunt" and not mayChase(hollow) then
+		return false -- another chase is on and the Ember Watcher is part of it: this one waits
 	end
 	hollow.state = state
 	hollow.stateAt = os.clock()
@@ -333,6 +356,7 @@ local function setState(hollow: Hollow, state: string)
 	end
 	hollow.model:SetAttribute("State", state)
 	hollow.model:SetAttribute("StateAt", serverNow())
+	return true
 end
 
 local function safeEdge(): number
@@ -686,14 +710,14 @@ local function release(hollow: Hollow, why: string)
 		NetService.FireAll(
 			"Notify",
 			"Crew",
-			`{hold.victim.DisplayName} fought free of {EmberWatcher.withArticle(hollow.kind)}!`
+			`{hold.victim.DisplayName} fought free of {grabFeedName(hollow.kind)}!`
 		)
 	elseif why == "Escaped" then
 		setState(hollow, "Recover")
 		NetService.FireAll(
 			"Notify",
 			"Crew",
-			`{hold.victim.DisplayName} fought free of {EmberWatcher.withArticle(hollow.kind)}!`
+			`{hold.victim.DisplayName} fought free of {grabFeedName(hollow.kind)}!`
 		)
 	elseif why == "Rescued" then
 		-- the crew tore them loose: it reels with what it kept
@@ -1112,7 +1136,7 @@ function rescueTick(hollow: Hollow)
 		NetService.FireAll(
 			"Notify",
 			"Crew",
-			`{if rescuer then rescuer.DisplayName else "The crew"} tore {victim.DisplayName} free of {EmberWatcher.withArticle(
+			`{if rescuer then rescuer.DisplayName else "The crew"} tore {victim.DisplayName} free of {grabFeedName(
 				hollow.kind
 			)}!`
 		)
@@ -2092,7 +2116,10 @@ local function think(hollow: Hollow)
 			end
 		end
 
-		setState(hollow, "Hunt")
+		if not setState(hollow, "Hunt") then
+			hollow.humanoid:MoveTo(position)
+			return
+		end
 		if giant(hollow) and reachIn(hollow, best, bestRoot, dt, chase) then
 			endFlank(hollow)
 			return
@@ -2175,7 +2202,10 @@ local function think(hollow: Hollow)
 		end
 	elseif hollow.lastSeen and clock - hollow.lastSeenAt < A.Persistence and hollow.state ~= "Stalk" then
 		-- lost sight: search where it saw them last
-		setState(hollow, "Hunt")
+		if not setState(hollow, "Hunt") then
+			hollow.humanoid:MoveTo(position)
+			return
+		end
 		endFlank(hollow)
 		hollow.model:SetAttribute("WarningCoil", nil)
 		hollow.humanoid.WalkSpeed = chase * H.SearchPace
@@ -2280,13 +2310,27 @@ local function pickKind(): string
 	end
 	local options: { { kind: string, weight: number } } = {}
 	local total = 0
+	-- the Ember Watcher's own place in the roll (Logic/EmberDirector): the Stalker's weight, one at a time
+	local alive = 0
+	for _, other in hollows do
+		if other.kind == "Brute" then
+			alive += 1
+		end
+	end
+	if
+		EmberDirector.rolls({ tutorial = p.tutorial, stop = p.stop, alive = math.max(alive, emberSpawned) })
+	then
+		local weight = EmberDirector.weight((Difficulty.HollowKinds :: any).Stalker, p.difficulty)
+		total += weight
+		table.insert(options, { kind = EMBER, weight = weight })
+	end
 	for kind, pair in Difficulty.HollowKinds :: { [string]: { number } } do
-		if Tuning.HollowBenched[kind] then
+		if Tuning.HollowBenched[kind] or (kind == "Brute" and EmberDirector.enabled()) then
 			continue
 		end
 		local weight = MathX.lerp(pair[1], pair[2], p.difficulty)
 		total += weight
-		table.insert(options, { kind = kind, weight = weight })
+		table.insert(options, { kind = kind :: string, weight = weight })
 	end
 	table.sort(options, function(a, b)
 		return a.kind < b.kind
@@ -2777,6 +2821,7 @@ end
 
 function HollowService.Configure(hazards: Types.HazardParams)
 	params = hazards
+	emberSpawned = 0
 	wandererPending = hazards.hollowCap > 0 and not hazards.dormantStart
 	local tier = Tutorial.def(hazards.tutorial)
 	lightScale = if tier then tier.safeLightScale else 0
@@ -2801,7 +2846,9 @@ function HollowService.Configure(hazards: Types.HazardParams)
 	local sightingOn = if hazards.sighting ~= nil then hazards.sighting else T.Sighting.Enabled
 	sightingPending = tier ~= nil and tier.sighting and sightingOn and (hazards.stop or 1) == 1
 	local info = StationService.Info()
-	bruteDue = Tuning.BruteRemake.Enabled
+	-- the old late return, only while Logic/EmberDirector is off (with it on, pickKind rolls him)
+	bruteDue = not EmberDirector.enabled()
+		and Tuning.BruteRemake.Enabled
 		and Tuning.BruteRemake.Returns
 		and info ~= nil
 		and info.emergency == nil
@@ -2969,7 +3016,8 @@ function HollowService.TrySpawn(
 	then
 		return false, nil
 	end
-	local chosen = if kind and (Tuning.HollowKinds :: any)[kind] then kind else pickKind()
+	local forced = if kind and (Tuning.HollowKinds :: any)[kind] then kind else nil
+	local chosen = forced or pickKind()
 	local localZ = if fromEdge then plan.depth - 3 else slab.z
 	local height = HollowBuilder.rootHeight(chosen) + StationService.Ground(slab.x, localZ)
 	local position = StationService.ToWorld(slab.x, height, localZ)
@@ -2982,6 +3030,9 @@ function HollowService.TrySpawn(
 	local facing = StationService.ToWorld(slab.x, height, 0)
 	local hollow =
 		add(CFrame.lookAt(position, facing), chosen, "Emerge", if fromEdge then "Climb" else "Rise")
+	if chosen == EMBER and not forced and EmberDirector.enabled() then
+		emberSpawned += 1
+	end
 	if wanderer then
 		hollow.model:SetAttribute("Wanderer", true)
 		wandererPending = false
