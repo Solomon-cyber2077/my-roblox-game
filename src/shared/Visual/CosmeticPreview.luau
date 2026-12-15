@@ -55,7 +55,7 @@ function Preview.build(def: Cosmetics.CosmeticDef): Model?
 	local body, trim, roof, accent =
 		Kit.rgb(look.body), Kit.rgb(look.trim), Kit.rgb(look.roof), Kit.rgb(look.accent)
 	local gilded = look.gilded == true
-	local tier = Cosmetics.OriginOrder[def.origin or "Bought"] -- earned and founder liveries carry a second stripe
+	local tier = Cosmetics.OriginOrder[def.origin or "Bought"] -- earned, Robux and founder liveries carry a second stripe
 	local chassis = Kit.block(model, Vector3.new(3.8, 0.18, 1.1), CFrame.new(0, -0.5, 0), DARK, METAL)
 	model.PrimaryPart = chassis
 	local shell = Kit.block(
@@ -83,7 +83,7 @@ function Preview.build(def: Cosmetics.CosmeticDef): Model?
 		for _, x in { -1.57, 1.57 } do
 			Kit.block(model, Vector3.new(0.17, 0.92, 0.035), CFrame.new(x, 0.14, side * 0.53), accent, METAL)
 		end
-		for stripe = 1, (if tier >= 3 then 2 else 1) do
+		for stripe = 1, (if tier >= 3 then 2 else 1) do -- Earned, Robux and Founder
 			Kit.block(
 				model,
 				Vector3.new(3.45, 0.025, 0.035),

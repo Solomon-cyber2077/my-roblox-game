@@ -4,6 +4,8 @@
 
 	Livery rule: in a private server the owner's livery wins while they ride;
 	otherwise the highest-ranked crew member wearing a non-default livery picks it.
+	That is the crew's livery, seen by everyone in the issued one; a player wearing their own
+	always sees theirs (owner 12-15, Controllers/LiveryController).
 ]]
 
 local Players = game:GetService("Players")
@@ -27,16 +29,27 @@ local appliedSelections: { [Player]: string } = {}
 local appliedCharacters: { [Player]: Model } = {}
 local requestTokens: { [Player]: number } = {}
 
+-- The uniform this player wears now, or nil for their own Roblox clothes. A hidden shelf wears
+-- nothing, so turning the flags on never dresses players in a uniform they cannot see in the shop.
+local function chosenUniform(player: Player): string?
+	if Cosmetics.Hidden.Uniform then
+		return nil
+	end
+	local profile = DataService.GetProfile(player)
+	if profile == nil or not CrewClothingRules.picked(profile) then
+		return nil -- own clothes until the first-join pick
+	end
+	local chosen = if type(profile.equipped.Uniform) == "string" then profile.equipped.Uniform else nil
+	return CrewClothingRules.resolve(chosen, profile.owned)
+end
+
 local function selectionSignature(player: Player): string
 	local profile = DataService.GetProfile(player)
 	local equippedItems: { [string]: string } = if profile then profile.equipped else {}
 	local parts = {}
-	for _, category in { "Lantern", "Headwear", "Livery", "Uniform" } do
+	for _, category in { "Lantern", "Livery", "Uniform" } do
 		if category == "Uniform" then
-			local chosen = if type(equippedItems.Uniform) == "string" then equippedItems.Uniform else nil
-			parts[#parts + 1] = category
-				.. ":"
-				.. tostring(CrewClothingRules.resolve(chosen, if profile then profile.owned else {}))
+			parts[#parts + 1] = category .. ":" .. tostring(chosenUniform(player))
 			continue
 		end
 		local override = player:GetAttribute("DevCosmetic_" .. category)
@@ -68,18 +81,6 @@ local function equipped(player: Player, category: string): Cosmetics.CosmeticDef
 		end
 	end
 	return Cosmetics.ById[id or ""] or Cosmetics.ById[Cosmetics.Defaults[category]]
-end
-
-local function attach(model: Model, to: BasePart)
-	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") then
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = to
-			weld.Part1 = part
-			weld.Parent = part
-			part.Anchored = false
-		end
-	end
 end
 
 local function attachLantern(model: Model, hip: BasePart, originalFrame: CFrame, character: Model)
@@ -196,21 +197,17 @@ function CosmeticService.Apply(player: Player)
 	if old and appliedCharacters[player] == character and appliedSelections[player] == signature then
 		return
 	end
-	local profile = DataService.GetProfile(player)
-	local uniformId = if profile and not Cosmetics.Hidden.Uniform then profile.equipped.Uniform else nil
-	local uniform = CrewClothingRules.resolve(uniformId, if profile then profile.owned else {})
+	local uniform = chosenUniform(player)
 	local uniformRecipe = if uniform then CrewClothingConfig.ById[uniform] else nil
-	local hasUniformSelection = uniformRecipe ~= nil
 	if uniformRecipe and not CrewClothing.Preload(uniformRecipe) then
-		return
+		uniformRecipe = nil
 	end
 	if player.Character ~= character or requestTokens[player] ~= token then
 		return
 	end
-	if uniformRecipe and CrewClothing.Apply(character, uniformRecipe) == nil then
-		return
-	end
-	if not hasUniformSelection then
+	-- A uniform that cannot go on (a missing limb, bad data) falls back to the player's own clothes;
+	-- the lantern below is still given, since it lights the way for the whole crew.
+	if uniformRecipe == nil or CrewClothing.Apply(character, uniformRecipe) == nil then
 		CrewClothing.Restore(character)
 	end
 	appliedSelections[player] = signature
@@ -231,37 +228,6 @@ function CosmeticService.Apply(player: Player)
 		local lantern = CosmeticModels.lantern(equipped(player, "Lantern").look, lanternFrame)
 		attachLantern(lantern, hip, lanternFrame, character)
 		lantern.Parent = folder
-	end
-
-	local head = character:FindFirstChild("Head") :: BasePart?
-	local hat = equipped(player, "Headwear")
-	local coversHair = uniformRecipe == nil and (hat.look.style ~= "None" and hat.look.style ~= "Goggles")
-	for _, accessory in character:GetChildren() do
-		if accessory:IsA("Accessory") and accessory.AccessoryType == Enum.AccessoryType.Hair then
-			for _, part in accessory:GetDescendants() do
-				if part:IsA("BasePart") then
-					local original = part:GetAttribute("CosmeticHairTransparency")
-					if typeof(original) ~= "number" then
-						original = part.Transparency
-						part:SetAttribute("CosmeticHairTransparency", original)
-					end
-					part.Transparency = if coversHair then 1 else original :: number
-				end
-			end
-		end
-	end
-	if head and uniformRecipe == nil and hat.look.style ~= "None" then
-		for _, accessory in character:GetChildren() do
-			if accessory:IsA("Accessory") and accessory.AccessoryType == Enum.AccessoryType.Hat then
-				accessory:Destroy()
-			end
-		end
-		local model =
-			CosmeticModels.headwear(hat.look, head.CFrame * CFrame.new(0, head.Size.Y / 2 - 0.05, 0))
-		if model then
-			attach(model, head)
-			model.Parent = folder
-		end
 	end
 end
 
@@ -292,7 +258,8 @@ function CosmeticService.ChooseLivery(): Cosmetics.CosmeticDef
 end
 
 function CosmeticService.RefreshLivery()
-	Registry.TrainService.ApplyLivery(CosmeticService.ChooseLivery().look)
+	local def = CosmeticService.ChooseLivery()
+	Registry.TrainService.ApplyLivery(def.look, def.id)
 end
 
 return CosmeticService

@@ -121,7 +121,7 @@ local List: { [string]: NpcDef } = {
 				{ name = "saloon door", x = -41.8, z = 0, r = 2.5 },
 			},
 		},
-		cosmetic = "hat_clerk",
+		-- no `cosmetic`: her chain's end is open, parked to come back to (owner 12-14)
 		-- the company's crimson jacket with a gold sash over a navy skirt, a company cap, her punch
 		look = {
 			skin = { 234, 196, 168 },

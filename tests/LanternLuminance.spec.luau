@@ -21,8 +21,8 @@ describe("Cosmetic lanterns cannot lose the crew", function()
 				expect(Luminance.of(look.light2)).toBeAtLeast(MIN.Glass)
 				expect(Luminance.of(look.light)).toBeAtLeast(MIN.Glass)
 			end
-			-- range and brightness stay shared: a look may only brighten (glow >= 1), never dim
-			expect(look.glow == nil or look.glow >= 1).toBe(true)
+			-- range and brightness stay shared: no look changes the light's strength (owner, 2026-12-15)
+			expect(look.glow).toBe(nil)
 		end
 		expect(lanterns).toBeGreaterThan(1)
 	end)
@@ -42,7 +42,7 @@ describe("Cosmetic lanterns cannot lose the crew", function()
 				expect(Luminance.of(look.light2)).toBeAtLeast(MIN.Glass)
 				expect(Luminance.of(look.light)).toBeAtLeast(MIN.Glass)
 			end
-			expect(look.glow == nil or look.glow >= 1).toBe(true)
+			expect(look.glow).toBe(nil)
 			-- a flame's colours: red the strongest channel and blue the weakest, so no green, blue
 			-- or violet glass (owner, 2026-11-17)
 			for _, colour in { look.glass, look.light, look.light2 or look.light } do

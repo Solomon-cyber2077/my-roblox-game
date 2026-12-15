@@ -955,7 +955,7 @@ local Tuning = {
 	-- A lantern's look changes only its colour, glow style and flicker (Config/Cosmetics,
 	-- Visual/CosmeticModels)
 	CarriedLantern = {
-		LightBrightness = 1.1, -- the pool's strength; a look's glow (>= 1) only adds to it
+		LightBrightness = 1.1, -- the pool's strength, the same for every lantern (owner 12-15)
 		ConeRange = 34, -- studs the forward cone reaches ahead of the bearer
 		ConeAngle = 62, -- degrees across the cone
 		ConeBrightness = 1.6,

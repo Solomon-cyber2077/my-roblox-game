@@ -56,9 +56,11 @@ def build(name,directory):
         tube([(x-w*.42,-.765,z+h*.12),(x,-.77,z+h*.02),(x+w*.42,-.765,z+h*.12)],.009,2,4)
     base=name.split('_')[0]
     if base=='stoker':
-        for x in (-.23,.23):
-            ring(x,.58,.19,.14)
-            front([(x+.16*math.cos(i*math.tau/12),-.683,.58+.11*math.sin(i*math.tau/12)) for i in range(12)],0)
+        # overall-strap buckles: a small iron frame where each strap meets the bib (the
+        # strap ends are painted on the shirt sheet, crew_uniforms.py bib_front)
+        for x,tilt in ((-.23,.012),(.23,-.02)):
+            ring(x,.58+tilt,.075,.055,.016,2,8)
+            block((x,-.66,.58+tilt-.005),(.05,.03,.085),2,.006)
         tube([(-.05,-.70,.59),(0,-.72,.62),(.05,-.70,.59)],.027,1)
         for s in (-1,1):tube([(s*.43,-.66,.59),(s*.60,-.57,.82),(s*.65,-.52,.96)],.035,1)
         pouch(.58,-.54,.36,.37)

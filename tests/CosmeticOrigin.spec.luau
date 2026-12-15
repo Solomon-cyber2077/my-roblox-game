@@ -8,11 +8,20 @@ describe("Cosmetic origin labels", function()
 		for _, def in Cosmetics.All do
 			local want = if def.default
 				then "Issued"
-				elseif def.robux or def.gamePass then "Founder"
+				elseif def.saleEnds and (def.robux or def.gamePass) then "Founder"
+				elseif def.robux or def.gamePass then "Robux"
 				elseif def.milestone or def.record or def.npc or def.charterStamps then "Earned"
 				else "Bought"
 			expect(def.origin).toBe(want)
 			expect(Cosmetics.OriginOrder[def.origin :: string] ~= nil).toBe(true)
+		end
+	end)
+
+	it("keeps Founder for limited sales only", function()
+		for _, def in Cosmetics.All do
+			if def.origin == "Founder" then
+				expect(def.saleEnds ~= nil and def.afterSale ~= nil).toBe(true)
+			end
 		end
 	end)
 

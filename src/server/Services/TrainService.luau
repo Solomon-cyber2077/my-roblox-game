@@ -1007,11 +1007,16 @@ function TrainService.DevSet(key: string, value: number)
 	publish(true)
 end
 
-function TrainService.ApplyLivery(look: { [string]: any })
+-- Paints the crew's livery and names it on the models (`CrewLivery`), so a client whose player wears
+-- the issued livery shows this one and a client whose player wears their own repaints over it
+-- (Controllers/LiveryController).
+function TrainService.ApplyLivery(look: { [string]: any }, id: string?)
 	TrainBuilder.applyLivery(built.model, look)
+	built.model:SetAttribute("CrewLivery", id)
 	local display = Registry.LobbyService.DisplayTrain()
 	if display then
 		TrainBuilder.applyLivery(display, look)
+		display:SetAttribute("CrewLivery", id)
 	end
 end
 

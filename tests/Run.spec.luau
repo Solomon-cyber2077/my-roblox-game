@@ -247,10 +247,12 @@ describe("Catalog and milestones", function()
 		end
 	end)
 	it("checks price and unlock path", function()
-		expect((Catalog.canBuyWithBrass({}, 10, "hat_goggles", 0))).toBe("Brass")
+		expect((Catalog.canBuyWithBrass({}, 10, "lantern_twintube", 0))).toBe("Brass")
 		expect((Catalog.canBuyWithBrass({}, 99999, "lantern_aurora", 0))).toBe("NotForBrass")
 		expect((Catalog.canBuyWithBrass({}, 99999, "lantern_ember", 0))).toBe("NotForBrass")
-		expect((Catalog.canBuyWithBrass({ hat_conductor = true }, 99999, "hat_conductor", 0))).toBe("Owned")
+		expect((Catalog.canBuyWithBrass({ lantern_twintube = true }, 99999, "lantern_twintube", 0))).toBe(
+			"Owned"
+		)
 	end)
 	it("rotates up to three discounted Brass items per day, none from a hidden shelf", function()
 		local a = Catalog.dailySpecials(20000)

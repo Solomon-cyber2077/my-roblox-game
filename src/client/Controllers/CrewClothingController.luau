@@ -7,8 +7,12 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config.CrewClothing)
 local Rules = require(Shared.Logic.CrewClothing)
 local Safe = require(Shared.Util.Safe)
+local Visual = require(Shared.Visual.CrewClothing)
 
 local CrewClothingController = {}
+
+local PRELOAD_ATTEMPTS = Config.PreloadAttempts
+local PRELOAD_RETRY_SECONDS = Config.PreloadRetrySeconds
 
 local phase = ""
 local stop = 0
@@ -16,6 +20,11 @@ local tokens: { [Model]: number } = {}
 local connections: { [Model]: { RBXScriptConnection } } = {}
 local playerConnections: { [Player]: { RBXScriptConnection } } = {}
 local refreshers: { [Model]: () -> () } = {}
+
+local SETTING = "GraphicsQuality"
+local function performance(): boolean
+	return Players.LocalPlayer:GetAttribute(SETTING) == "Performance"
+end
 
 local function asset(id: number): string
 	return `rbxassetid://{id}`
@@ -42,13 +51,18 @@ local function apply(model: Model, recipe: Config.Recipe, worn: boolean)
 	if shirt == nil or not shirt:IsA("Shirt") or pants == nil or not pants:IsA("Pants") then
 		return
 	end
-	local shirtId = if worn then recipe.wornShirt else recipe.shirt
-	local pantsId = if worn then recipe.wornPants else recipe.pants
-	if shirtId <= 0 or pantsId <= 0 then
+	local shirtId, pantsId = Rules.garments(recipe, worn)
+	if shirtId == nil or pantsId == nil then
 		return
 	end
-	shirt.ShirtTemplate = asset(shirtId)
-	pants.PantsTemplate = asset(pantsId)
+	-- only write on a change, so phones do not refetch the sheet every phase
+	local shirtTemplate, pantsTemplate = asset(shirtId), asset(pantsId)
+	if shirt.ShirtTemplate ~= shirtTemplate then
+		shirt.ShirtTemplate = shirtTemplate
+	end
+	if pants.PantsTemplate ~= pantsTemplate then
+		pants.PantsTemplate = pantsTemplate
+	end
 end
 
 local function watch(model: Model)
@@ -59,20 +73,27 @@ local function watch(model: Model)
 	connections[model] = list
 	local loaded = false
 	local loading = false
+	local attempts = 0
 	local function refresh()
 		local id = model:GetAttribute("CrewUniformId")
 		local recipe = if type(id) == "string" then Config.ById[id] else nil
 		if recipe == nil or recipe.shirt <= 0 or recipe.pants <= 0 then
 			return
 		end
+		-- the pieces' mesh for this client's setting (lighter ones on Performance)
+		Visual.SetDetail(model, recipe, performance())
+		if not Config.WearEnabled then
+			return -- no worn swap, so the worn sheets are never fetched
+		end
 		if loaded then
 			apply(model, recipe, Rules.wear(stop, phase))
 			return
 		end
-		if loading then
+		if loading or attempts >= PRELOAD_ATTEMPTS then
 			return
 		end
 		loading = true
+		attempts += 1
 		task.defer(function()
 			Safe.call("CrewClothingPreload", function()
 				local success = true
@@ -117,6 +138,15 @@ local function watch(model: Model)
 				end
 			end)
 			loading = false
+			-- a slow phone connection can miss a sheet; try again once before giving up, and until
+			-- then the body keeps the clean pair the server put on
+			if not loaded and attempts < PRELOAD_ATTEMPTS and tokens[model] == token then
+				task.delay(PRELOAD_RETRY_SECONDS, function()
+					if tokens[model] == token and model.Parent ~= nil then
+						refresh()
+					end
+				end)
+			end
 		end)
 	end
 	refreshers[model] = refresh
@@ -162,7 +192,7 @@ end
 function CrewClothingController.Init() end
 
 function CrewClothingController.Start()
-	if not Config.Enabled or not Config.WearEnabled then
+	if not Config.Enabled then
 		return
 	end
 	for _, player in Players:GetPlayers() do
@@ -181,6 +211,10 @@ function CrewClothingController.Start()
 			clear(player.Character)
 		end
 	end)
+	Players.LocalPlayer:GetAttributeChangedSignal(SETTING):Connect(refreshLoaded)
+	if not Config.WearEnabled then
+		return
+	end
 	local state = require(script.Parent.StateController)
 	state.Observe("public", { "run", "phase" }, function(value)
 		phase = if type(value) == "string" then value else ""

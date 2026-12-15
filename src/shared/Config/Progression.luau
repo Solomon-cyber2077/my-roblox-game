@@ -114,7 +114,7 @@ local Milestones: { Milestone } = {
 		description = "Reach Crew Rank 10.",
 		stat = "rank",
 		goal = 10,
-		reward = { cosmetic = "livery_smokebox" },
+		reward = { brass = 250 }, -- was Smokebox Black, now bought (owner 12-14 "Yes, make them paid")
 	},
 	{
 		id = "AuroraWatch",
@@ -159,8 +159,8 @@ local Milestones: { Milestone } = {
 	},
 }
 
--- The line's-end records (Config/Endings), only while their switches are on: the First Line's receipt
--- (no Brass, no item: the record itself is the keepsake) and the Long Line's prestige livery.
+-- The First Line's record (Config/Endings), only while its switch is on: the receipt
+-- (no Brass, no item: the record itself is the keepsake).
 if Endings.FirstLine.Enabled then
 	table.insert(Milestones, {
 		id = "FirstLine",

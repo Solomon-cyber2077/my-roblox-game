@@ -73,6 +73,51 @@ local function today(): number
 	return Catalog.dayNumber(math.floor(workspace:GetServerTimeNow()))
 end
 
+-- A limited sale that has ended: the item is retired, owners keep it.
+local function retired(def: Cosmetics.CosmeticDef): boolean
+	return def.saleEnds ~= nil and workspace:GetServerTimeNow() >= def.saleEnds
+end
+
+local function descriptionOf(def: Cosmetics.CosmeticDef): string
+	return if retired(def) and def.afterSale then def.afterSale else def.description
+end
+
+-- Robux prices as Roblox will charge them (regional prices and price tests included), read once per
+-- product; the catalog price shows until the answer arrives or if the lookup fails.
+local livePrice: { [string]: number } = {}
+local priceAsked: { [string]: boolean } = {}
+local priceArrived: (() -> ())? = nil
+local function robuxPrice(isPass: boolean, id: number, fallback: number): number
+	local key = `{if isPass then "pass" else "product"}:{id}`
+	local known = livePrice[key]
+	if known then
+		return known
+	end
+	if not priceAsked[key] then
+		priceAsked[key] = true
+		task.spawn(function()
+			local infoType = if isPass then Enum.InfoType.GamePass else Enum.InfoType.Product
+			local market = MarketplaceService :: any
+			-- the Async call returns the player's regional price; older engines only have GetProductInfo
+			local ok, info = pcall(function()
+				return market:GetProductInfoAsync(id, infoType)
+			end)
+			if not ok then
+				ok, info = pcall(function()
+					return MarketplaceService:GetProductInfo(id, infoType)
+				end)
+			end
+			if ok and typeof(info) == "table" and typeof(info.PriceInRobux) == "number" then
+				livePrice[key] = info.PriceInRobux
+				if priceArrived then
+					priceArrived()
+				end
+			end
+		end)
+	end
+	return fallback
+end
+
 local function canUse(owned: { [string]: boolean }, id: string): boolean
 	return Catalog.canUse(owned, id, Players.LocalPlayer.UserId, RunService:IsStudio())
 end
@@ -634,9 +679,6 @@ function Outfitter.mount(gui: ScreenGui)
 			model = CosmeticModels.lantern(look, CFrame.new(0, 0.9, 0))
 			-- far enough back that the cap and bail stay in frame on the small cards
 			cam.CFrame = CFrame.lookAt(Vector3.new(0, 0.55, 5.2), Vector3.new(0, 0.55, 0))
-		elseif def.category == "Headwear" then
-			model = CosmeticModels.headwear(look, CFrame.new())
-			cam.CFrame = CFrame.lookAt(Vector3.new(3, 1.85, -4), Vector3.new(0, 0.65, 0))
 		elseif def.category == "Uniform" then
 			model = CosmeticPreview.build(def)
 			cam.CFrame = CFrame.lookAt(Vector3.new(3, 2, -9), Vector3.new(0, 1.5, 0))
@@ -690,13 +732,16 @@ function Outfitter.mount(gui: ScreenGui)
 					end
 					else nil
 		end
+		if retired(def) then
+			return "RETIRED", "Secondary", nil
+		end
 		if (def.robux or def.gamePass) and not Cosmetics.PaidOnSale then
 			return "COMING SOON", "Secondary", nil
 		end
 		if def.robux then
 			local productId = def.robux.productId
 			if productId then
-				return `ROBUX · {def.robux.price}`,
+				return `ROBUX · {robuxPrice(false, productId, def.robux.price)}`,
 					"Primary",
 					function()
 						MarketplaceService:PromptProductPurchase(Players.LocalPlayer, productId)
@@ -707,7 +752,7 @@ function Outfitter.mount(gui: ScreenGui)
 		if def.gamePass then
 			local passId = def.gamePass.id
 			if passId then
-				return `ROBUX · {def.gamePass.price}`,
+				return `ROBUX · {robuxPrice(true, passId, def.gamePass.price)}`,
 					"Primary",
 					function()
 						MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer, passId)
@@ -730,12 +775,12 @@ function Outfitter.mount(gui: ScreenGui)
 		previewName.Text = string.upper(def.name)
 		previewOrigin.Text = string.upper(def.origin or "")
 		previewOrigin.TextColor3 = Theme.Color.brass
-		previewDesc.Text = def.description
+		previewDesc.Text = descriptionOf(def)
 		local unlockText = if canUse(profile.owned or {}, def.id)
 			then "In your locker"
 			else Catalog.unlockText(def)
 		previewUnlock.Text = if def.category == "Uniform"
-			then `{unlockText}\nUniform required; Roblox clothes stay yours.`
+			then `{unlockText}\nWorn on the train. Your own clothes come back when you change.`
 			else unlockText
 		local text, style, onClick = actionFor(def, profile)
 		action.Text = text
@@ -754,6 +799,8 @@ function Outfitter.mount(gui: ScreenGui)
 			end)
 		end
 	end
+	-- a live Robux price that arrives after the first render updates the button
+	priceArrived = renderPreview
 
 	-- what was owned and worn at the last render, so a card bought or put on while the window is open
 	-- gets its sound (the till itself is FxController's); nil until the window's first render
@@ -985,6 +1032,8 @@ function Outfitter.mount(gui: ScreenGui)
 				local value, goal =
 					Milestones.progress(profile.stats or {}, Rank.fromXp(profile.xp or 0), def.milestone)
 				tagText, tagColor = `RECORD {value}/{goal}`, Theme.Color.inkSoft
+			elseif (def.robux or def.gamePass) and retired(def) then
+				tagText, tagColor = "RETIRED", Theme.Color.inkSoft
 			elseif (def.robux or def.gamePass) and not Cosmetics.PaidOnSale then
 				tagText, tagColor = "COMING SOON", Theme.Color.inkSoft
 			elseif def.robux or def.gamePass then

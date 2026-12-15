@@ -15,6 +15,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local Cosmetics = require(Shared.Config.Cosmetics)
+local CrewClothing = require(Shared.Config.CrewClothing)
 local Supplies = require(Shared.Config.Supplies)
 local SupplyLogic = require(Shared.Logic.Supplies)
 local Tuning = require(Shared.Config.Tuning)
@@ -26,7 +27,8 @@ local Registry = require(script.Parent.Parent.Registry)
 
 local ShopService = {}
 
-local productToItem: { [number]: string } = {}
+-- a developer product grants one item, or a pack's three (Config/Cosmetics Packs)
+local productToItems: { [number]: { string } } = {}
 local passToItem: { [number]: string } = {}
 
 local function canShop(player: Player): boolean
@@ -69,19 +71,23 @@ local function processReceipt(receipt: { [string]: any }): Enum.ProductPurchaseD
 	if profile.receipts[purchaseId] then
 		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
-	local itemId = productToItem[receipt.ProductId]
-	if itemId == nil then
+	local items = productToItems[receipt.ProductId]
+	if items == nil then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	DataService.Update(player, function(p)
-		p.owned[itemId] = true
+		for _, itemId in items do
+			p.owned[itemId] = true
+		end
 		p.receipts[purchaseId] = os.time()
 		trimReceipts(p.receipts)
 	end)
 	if not DataService.SaveNow(player) then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
-	NetService.Fire("Fx", player, "Purchased", { id = itemId })
+	for _, itemId in items do
+		NetService.Fire("Fx", player, "Purchased", { id = itemId })
+	end
 	return Enum.ProductPurchaseDecision.PurchaseGranted
 end
 
@@ -103,10 +109,16 @@ end
 function ShopService.Init()
 	for _, def in Cosmetics.List do
 		if def.robux and def.robux.productId then
-			productToItem[def.robux.productId] = def.id
+			productToItems[def.robux.productId] = { def.id }
 		end
 		if def.gamePass and def.gamePass.id then
 			passToItem[def.gamePass.id] = def.id
+		end
+	end
+	for _, pack in Cosmetics.Packs do
+		local productId = pack.robux.productId
+		if productId then
+			productToItems[productId] = { pack.livery, pack.uniform, pack.lantern }
 		end
 	end
 end
@@ -154,6 +166,9 @@ function ShopService.Start()
 		-- survives a reserved-server teleport and later character rebuilds.
 		DataService.Update(player, function(p)
 			p.equipped[def.category] = itemId
+			if def.category == "Uniform" then
+				p.seenHints[CrewClothing.PickHint] = true -- the first-join pick, or any later choice
+			end
 		end)
 		Registry.TelemetryService.Feature(player, "cosmetics", "equipped")
 		if isDev then

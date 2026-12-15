@@ -15,9 +15,10 @@
 	  npc         granted for finishing that resident's errand chain (Config/Npcs)
 ]]
 
-export type Category = "Lantern" | "Headwear" | "Livery" | "Uniform"
+export type Category = "Lantern" | "Livery" | "Uniform"
 -- Where an item comes from, shown on its locker tag; derived from its unlock path below.
-export type Origin = "Issued" | "Bought" | "Earned" | "Founder"
+-- Founder is only for an item sold for a limited time (saleEnds); every other Robux item reads Robux.
+export type Origin = "Issued" | "Bought" | "Earned" | "Robux" | "Founder"
 
 -- A lifetime stat (Config/Progression.Stats) reaching a goal.
 export type Requirement = { stat: string, goal: number }
@@ -36,6 +37,10 @@ export type CosmeticDef = {
 	gamePass: { id: number?, price: number }?,
 	charterStamps: number?,
 	npc: string?,
+	-- a limited sale: after this time (Unix seconds, server clock) the item is retired from sale,
+	-- owners keep it, and afterSale replaces its description
+	saleEnds: number?,
+	afterSale: string?,
 	look: { [string]: any },
 	-- a lantern's remade name, description and look, swapped in when Tuning.LanternForms is on
 	remake: { name: string?, description: string?, look: { [string]: any } }?,
@@ -70,7 +75,7 @@ local Catalog: { CosmeticDef } = {
 		name = "Signal Green",
 		category = "Lantern",
 		description = "Green, like a clear signal.",
-		robux = { productId = 3741393101, price = 50 },
+		robux = { productId = 3741393101, price = 49 },
 		look = {
 			body = { 40, 46, 42 },
 			glass = { 80, 222, 112 }, -- signal-lamp green, lit: deep green read too dark at a distance
@@ -94,12 +99,11 @@ local Catalog: { CosmeticDef } = {
 		name = "Ember Lamp",
 		category = "Lantern",
 		description = "Burns like a stoked firebox.",
-		robux = { productId = 3741393354, price = 60 },
+		robux = { productId = 3741393354, price = 49 },
 		look = {
 			body = { 58, 30, 28 },
 			glass = { 255, 170, 96 }, -- a coal's hot heart: crimson glass vanished on a dim screen
 			light = { 255, 100, 52 }, -- the pool it throws stays ember red
-			glow = 1.4,
 			style = "Squat",
 		}, -- ember
 		remake = {
@@ -110,7 +114,6 @@ local Catalog: { CosmeticDef } = {
 				trim = { 150, 108, 56 }, -- sooted brass
 				glass = { 255, 170, 96 },
 				light = { 255, 100, 52 },
-				glow = 1.4,
 			},
 		},
 	},
@@ -119,22 +122,21 @@ local Catalog: { CosmeticDef } = {
 		name = "Shambles Lantern",
 		category = "Lantern",
 		description = "A gilded lantern with fine filigree work.",
-		robux = { productId = 3741393528, price = 70 },
+		robux = { productId = 3741393528, price = 99 },
 		look = {
 			body = { 201, 160, 82 },
 			glass = { 255, 214, 140 },
 			light = { 255, 196, 104 },
-			glow = 1.5, -- a collector's lamp: burns brighter than standard issue
 			style = "Filigree",
 		},
 		remake = {
+			description = "Dark bronze pierced all round, gilt at the rims.",
 			look = {
 				form = "Pierced",
 				body = { 92, 66, 34 }, -- dark bronze
 				trim = { 201, 160, 82 }, -- gilt
 				glass = { 255, 220, 160 },
 				light = { 255, 200, 112 },
-				glow = 1.5,
 			},
 		},
 	},
@@ -143,13 +145,12 @@ local Catalog: { CosmeticDef } = {
 		name = "Ogleforth Lamp",
 		category = "Lantern",
 		description = "The flame shifts from teal to violet.",
-		robux = { productId = 3741393681, price = 80 },
+		robux = { productId = 3741393681, price = 99 },
 		look = {
 			body = { 36, 34, 48 },
 			glass = { 90, 255, 230 },
 			light = { 40, 235, 215 },
 			light2 = { 216, 176, 255 }, -- the lens takes this too: a lavender violet that still reads
-			glow = 1.6,
 			style = "Prism",
 		},
 		remake = {
@@ -161,7 +162,6 @@ local Catalog: { CosmeticDef } = {
 				glass = { 255, 214, 190 },
 				light = { 255, 178, 150 }, -- rose
 				light2 = { 255, 226, 168 }, -- straw
-				glow = 1.6,
 			},
 		},
 	},
@@ -169,13 +169,16 @@ local Catalog: { CosmeticDef } = {
 		id = "lantern_founder",
 		name = "Founder's Lantern",
 		category = "Lantern",
-		description = "For the first crews to ride the line.",
-		gamePass = { id = 2113062465, price = 249 },
+		-- sold only before the official release (1 Jan 2027 00:00 UTC), then never again; the pass must
+		-- also be taken off sale on Creator Hub at that time, since the game page sells passes too
+		description = "Black enamel and gilt. Sold only until the line opens on 1 January 2027, never again.",
+		saleEnds = 1798761600,
+		afterSale = "Black enamel and gilt. Carried by the Hands who rode before the line opened.",
+		gamePass = { id = 2113062465, price = 99 },
 		look = {
 			body = { 206, 164, 72 }, -- gilt
 			glass = { 255, 222, 140 },
 			light = { 255, 204, 96 },
-			glow = 1.3,
 			style = "Crown",
 			sparkle = true,
 		},
@@ -186,7 +189,6 @@ local Catalog: { CosmeticDef } = {
 				trim = { 206, 164, 72 }, -- gilt
 				glass = { 255, 224, 160 },
 				light = { 255, 204, 110 },
-				glow = 1.3,
 			},
 		},
 	},
@@ -224,74 +226,6 @@ local Catalog: { CosmeticDef } = {
 		},
 	},
 
-	-- Headwear: welded to the head, built from primitives.
-	{
-		id = "hat_none",
-		name = "Bare Head",
-		category = "Headwear",
-		description = "Go bareheaded.",
-		default = true,
-		look = { style = "None" },
-	},
-	{
-		id = "hat_conductor",
-		name = "Conductor's Cap",
-		category = "Headwear",
-		description = "A navy wool cap with a brass badge.",
-		brass = 1200,
-		look = { style = "Conductor", primary = { 34, 42, 66 }, secondary = { 201, 160, 82 } },
-	},
-	{
-		id = "hat_signalman",
-		name = "Signalman's Cap",
-		category = "Headwear",
-		description = "A signalman's peaked cap.",
-		brass = 1500, -- off the shelf with all Headwear (Hidden); its milestone pays Brass now
-		look = {
-			style = "Conductor",
-			primary = { 140, 34, 30 },
-			secondary = { 220, 228, 232 },
-			detail = "Rescue",
-		},
-	},
-	{
-		id = "hat_clerk",
-		name = "Clerk's Punch Cap",
-		category = "Headwear",
-		description = "Mabel's spare cap, with her ticket punch pinned on.",
-		npc = "Mabel",
-		look = {
-			style = "Conductor",
-			detail = "Punch",
-			primary = { 40, 50, 78 },
-			secondary = { 214, 178, 96 },
-		},
-	},
-	{
-		id = "hat_goggles",
-		name = "Stoker's Goggles",
-		category = "Headwear",
-		description = "Soot-proof brass goggles.",
-		brass = 2250,
-		look = { style = "Goggles", primary = { 92, 64, 40 }, secondary = { 201, 160, 82 } },
-	},
-	{
-		id = "hat_lampcap",
-		name = "Miner's Lamp Cap",
-		category = "Headwear",
-		description = "A hard cap with a lamp on the front.",
-		brass = 2700, -- off the shelf with all Headwear (Hidden); its milestone pays Brass now
-		look = { style = "LampCap", primary = { 70, 66, 58 }, secondary = { 255, 230, 170 } },
-	},
-	{
-		id = "hat_topper",
-		name = "Stationmaster's Topper",
-		category = "Headwear",
-		description = "A tall silk hat. Hard to miss.",
-		brass = 3600, -- off the shelf with all Headwear (Hidden); its milestone pays Brass now
-		look = { style = "TopHat", primary = { 26, 24, 26 }, secondary = { 132, 46, 52 } },
-	},
-
 	-- Liveries: the train's paint for the whole crew (see CosmeticService for who chooses).
 	{
 		id = "livery_heritage",
@@ -311,8 +245,9 @@ local Catalog: { CosmeticDef } = {
 		id = "livery_smokebox",
 		name = "Smokebox Black",
 		category = "Livery",
-		description = "For crews who reached Crew Rank 10.",
-		milestone = "OldHand",
+		description = "Soot black with a red line, for running at night.",
+		-- bought, no longer earned (owner 12-14 "Yes, make them paid"); Old Hand pays Brass
+		robux = { productId = 3746335669, price = 199 },
 		look = {
 			body = { 28, 28, 30 },
 			trim = { 168, 54, 42 },
@@ -340,8 +275,9 @@ local Catalog: { CosmeticDef } = {
 		id = "livery_crimson",
 		name = "Charter Crimson",
 		category = "Livery",
-		description = "Earned by private-server owners with five Charter Stamps.",
-		charterStamps = 5,
+		description = "Crimson lake lined in gold, the colours of a chartered train.",
+		-- bought, no longer five Charter Stamps (owner 12-14 "Yes, make them paid")
+		robux = { productId = 3746335765, price = 199 },
 		look = {
 			body = { 120, 30, 34 },
 			trim = { 201, 160, 82 },
@@ -370,7 +306,7 @@ local Catalog: { CosmeticDef } = {
 		name = "Midnight Mail",
 		category = "Livery",
 		description = "Indigo with silver lining, in night-mail colours.",
-		robux = { productId = 3741394274, price = 299 },
+		robux = { productId = 3741394274, price = 249 },
 		look = {
 			gilded = true, -- metal trim and shell
 			body = { 26, 24, 54 },
@@ -412,8 +348,9 @@ for _, recipe in CrewClothing.List do
 		id = recipe.id,
 		name = recipe.name,
 		category = "Uniform",
-		description = "What every Hand wears on their first run.",
+		description = recipe.description,
 		default = if recipe.starter then true else nil,
+		robux = if recipe.price then { productId = nil, price = recipe.price } else nil,
 		milestone = if recipe.record then recipe.id else nil,
 		record = recipe.record,
 		look = { uniform = recipe.id },
@@ -431,7 +368,8 @@ for _, def in Catalog do
 	end
 	def.origin = if def.default
 		then "Issued"
-		elseif def.robux or def.gamePass then "Founder"
+		elseif def.saleEnds and (def.robux or def.gamePass) then "Founder"
+		elseif def.robux or def.gamePass then "Robux"
 		elseif def.milestone or def.record or def.npc or def.charterStamps then "Earned"
 		else "Bought"
 	assert(ById[def.id] == nil, `duplicate cosmetic id {def.id}`)
@@ -445,6 +383,61 @@ for _, def in Catalog do
 	end
 end
 Defaults.Uniform = CrewClothing.Default
+
+-- Packs (owner 12-14: "Make packs that purchase one livery, one outfit, and one lantern"): one developer
+-- product grants all three. Off sale (PacksOnSale) until the uniforms are on (Config/CrewClothing, frozen in
+-- AFTER-METRICS Q-12) and the products exist on Roblox (productId bound after publishing). Prices are the
+-- estimates put to the owner: about a quarter under the three bought apart, an outfit valued at 99
+-- (between a hip lamp, 49-99, and a livery the whole crew rides in, 199-249). Status (record) items never go in
+-- a pack. Each pack carries its livery's name, so no new player-facing name is needed.
+export type Pack = {
+	id: string,
+	name: string,
+	description: string,
+	livery: string,
+	uniform: string,
+	lantern: string,
+	robux: { productId: number?, price: number },
+}
+local OUTFIT_ESTIMATE = 99 -- Config/CrewClothing price of a paid uniform
+local Packs: { Pack } = {
+	{
+		id = "pack_midnight",
+		name = "Midnight Mail Pack",
+		description = "", -- filled from the items below
+		livery = "livery_midnight",
+		uniform = "uniform_conductor",
+		lantern = "lantern_aurora",
+		robux = { productId = nil, price = 349 }, -- parts 249 + 99 + 99 = 447
+	},
+	{
+		id = "pack_smokebox",
+		name = "Smokebox Pack",
+		description = "", -- filled from the items below
+		livery = "livery_smokebox",
+		uniform = "uniform_brakeman",
+		lantern = "lantern_ember",
+		robux = { productId = nil, price = 249 }, -- parts 199 + 99 + 49 = 347
+	},
+	{
+		id = "pack_crimson",
+		name = "Charter Crimson Pack",
+		description = "", -- filled from the items below
+		livery = "livery_crimson",
+		uniform = "uniform_wayfarer",
+		lantern = "lantern_curio",
+		robux = { productId = nil, price = 299 }, -- parts 199 + 99 + 99 = 397
+	},
+}
+for _, pack in Packs do
+	for field, category in { livery = "Livery", uniform = "Uniform", lantern = "Lantern" } do
+		local def = ById[(pack :: any)[field]]
+		assert(def ~= nil and def.category == category, `{pack.id}: {field} is not a {category}`)
+		assert(def.record == nil, `{pack.id}: {def.id} is a status item`)
+	end
+	-- read from the items, so a renamed lamp (LanternForms) stays right in the shop
+	pack.description = `{ById[pack.livery].name}, {ById[pack.uniform].name} and {ById[pack.lantern].name}.`
+end
 
 -- Robux items are on sale from 2026-12-07 (owner: "Show them now"); each carries its product or pass
 -- id. Turning this off hides them again. List is what players are shown; All is every item.
@@ -465,9 +458,10 @@ return table.freeze({
 	-- (docs/visibility/gates_45_fix1.md; tests/LanternLuminance.spec)
 	LanternMinLuminance = table.freeze({ Glass = 0.5, Light = 0.3 }),
 	PaidItemsShown = PAID_ITEMS_SHOWN,
-	-- Robux items off sale (owner, 12-08: "drop the robux items, label the ones that need robux with
-	-- 'coming soon'"): still listed, darkened, COMING SOON in place of the buy button. Owned ones still equip.
-	PaidOnSale = false,
+	-- Robux items on sale (owner, 12-15: "turn the shop on now with your suggestions and it should be
+	-- ready for the animation post"). False puts them back to COMING SOON, darkened (owner 12-08); an
+	-- item without a bound product id reads COMING SOON either way. Owned ones always equip.
+	PaidOnSale = true,
 	-- the Outfitter's Roblox Plus button (owner, 12-09: "yes go"), hidden from players already
 	-- subscribed. A sign-up through it pays 250 Robux a month for the first three paid months.
 	PlusPromptShown = true,
@@ -475,16 +469,22 @@ return table.freeze({
 	-- Plus members can send; Roblox runs the prompt and its checks. The game keeps 10%.
 	GiftsShown = true,
 	GiftAmounts = table.freeze({ 10, 50, 100, 500 }),
+	Packs = table.freeze(Packs),
+	PacksOnSale = false,
+	OutfitEstimate = OUTFIT_ESTIMATE,
 	List = table.freeze(Shown),
 	All = table.freeze(Catalog),
 	ById = table.freeze(ById),
 	Defaults = table.freeze(Defaults),
-	Categories = table.freeze({ "Lantern", "Headwear", "Livery", "Uniform" }),
-	-- Headwear and Uniform are off the shelf for now (owner, 12-04): no tab, not sold, not worn.
-	-- Saves keep what players own, so the sections can come back by emptying this table.
-	Hidden = table.freeze({ Headwear = true, Uniform = true } :: { [string]: boolean }),
+	Categories = table.freeze({ "Lantern", "Livery", "Uniform" }),
+	-- Hats and caps are out of the range (owner, 12-07 "erase hats"; 12-14 "Not hats or caps"). Old saves
+	-- may still list hat_* ids in owned or equipped.Headwear: every lookup treats an unknown id as
+	-- nothing, and the saves are left as they are.
+	-- Uniform is off the shelf for now (owner, 12-04): no tab, not sold, not worn. Saves keep what
+	-- players own, so the section comes back by emptying this table.
+	Hidden = table.freeze({ Uniform = true } :: { [string]: boolean }),
 	ShownCategories = table.freeze({ "Lantern", "Livery" }),
-	OriginOrder = table.freeze({ Issued = 1, Bought = 2, Earned = 3, Founder = 4 }),
+	OriginOrder = table.freeze({ Issued = 1, Bought = 2, Earned = 3, Robux = 4, Founder = 5 }),
 	DailySpecialCount = 3,
 	DailySpecialDiscount = 0.2,
 })

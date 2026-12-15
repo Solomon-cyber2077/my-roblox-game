@@ -97,7 +97,7 @@ describe("CrewClothing", function()
 		expect(invalid.equipped.Uniform).toBe(Config.Default)
 	end)
 
-	it("exposes five free starter identities without a dev bypass", function()
+	it("exposes the free starter identities without a dev bypass", function()
 		local starterCount = 0
 		for _, recipe in Config.List do
 			if recipe.starter then
@@ -110,12 +110,12 @@ describe("CrewClothing", function()
 				expect(Catalog.canUse({}, recipe.id, Cosmetics.DevUnlock.UserId, true)).toBe(false)
 			end
 		end
-		expect(starterCount).toBe(5)
+		expect(starterCount).toBe(2) -- the two spawn uniforms; the rest are bought (owner 12-14, 12-15)
 	end)
 
 	it("derives both accomplishment uniforms from their records", function()
 		for _, recipe in Config.List do
-			if not recipe.starter then
+			if not recipe.starter and recipe.price == nil then
 				local def = Cosmetics.ById[recipe.id]
 				expect(def ~= nil).toBe(true)
 				assert(def ~= nil, "uniform catalog entry missing")
@@ -143,7 +143,7 @@ describe("CrewClothing", function()
 
 	it("awards accomplishment uniforms at the exact threshold once", function()
 		for _, recipe in Config.List do
-			if not recipe.starter then
+			if not recipe.starter and recipe.price == nil then
 				local def = Cosmetics.ById[recipe.id]
 				assert(def ~= nil, "uniform catalog entry missing")
 				local milestone = nil

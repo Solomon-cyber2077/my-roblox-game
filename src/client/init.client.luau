@@ -23,6 +23,7 @@ local ORDER = {
 	"HallLife",
 	"SceneryController",
 	"TrainVisualsController",
+	"LiveryController",
 	"StationVisualsController",
 	"StationLifeController",
 	"HollowAnimator",

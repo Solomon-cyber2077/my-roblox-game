@@ -20,7 +20,8 @@
 	Ahead text may use {station} (the stop ahead), {haul} (`haul[kind]`), {want} and {brought}.
 
 	Errands pay story, not Brass (docs/FINAL-DESIGN.md Design step 8): each stage tells its `story` line to
-	the Hand who finishes it, and the chain's last stage gives the resident's cosmetic (Config/Npcs).
+	the Hand who finishes it. A resident with a `cosmetic` (Config/Npcs) grants it at the chain's last stage;
+	none has one today.
 ]]
 
 export type QuestKind = "Find" | "Survive" | "Ahead"

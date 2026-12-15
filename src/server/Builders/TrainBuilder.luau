@@ -29,6 +29,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Visual.Kit)
 local InteriorLight = require(ReplicatedStorage.Shared.Config.InteriorLight)
 local GasFlame = require(ReplicatedStorage.Shared.Visual.GasFlame)
+local Livery = require(ReplicatedStorage.Shared.Visual.Livery)
 local Tuning = require(ReplicatedStorage.Shared.Config.Tuning)
 
 local InteriorDress = require(script.Parent.InteriorDress)
@@ -2019,35 +2020,9 @@ function TrainBuilder.build(origin: CFrame, parent: Instance?): Built
 	}
 end
 
--- Recolours every part tagged with a Livery role.
+-- The crew's livery on the shared train (each client then repaints its own view: Visual/Livery)
 function TrainBuilder.applyLivery(model: Model, look: { [string]: any })
-	local colors = {
-		Body = Kit.rgb(look.body),
-		Trim = Kit.rgb(look.trim),
-		Roof = Kit.rgb(look.roof),
-		Accent = Kit.rgb(look.accent),
-		Lamp = Kit.rgb(look.lamp),
-	}
-	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") then
-			local role = part:GetAttribute("Livery")
-			if type(role) == "string" and colors[role] then
-				part.Color = colors[role]
-				if role == "Trim" or role == "Accent" then
-					if part:GetAttribute("OriginalLiveryMaterial") == nil then
-						part:SetAttribute("OriginalLiveryMaterial", part.Material.Name)
-						part:SetAttribute("OriginalLiveryReflectance", part.Reflectance)
-					end
-					part.Material = if look.gilded == true
-						then Enum.Material.Metal
-						else (Enum.Material :: any)[part:GetAttribute("OriginalLiveryMaterial") :: string]
-					part.Reflectance = if look.gilded == true
-						then 0.18
-						else part:GetAttribute("OriginalLiveryReflectance") :: number
-				end
-			end
-		end
-	end
+	Livery.apply(model, look)
 end
 
 return TrainBuilder

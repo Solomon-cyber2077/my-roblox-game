@@ -120,8 +120,8 @@ local function lens(b: Build, part: BasePart, speed: number, amount: number, tra
 	part:SetAttribute("FlickerSpeed", speed)
 	part:SetAttribute("FlickerAmount", amount)
 	local lamp = Tuning.CarriedLantern
-	local glow = if typeof(b.look.glow) == "number" then math.max(b.look.glow, 1) else 1
-	Kit.pointLight(part, Kit.rgb(b.look.light), lamp.LightBrightness * glow, Tuning.Visibility.Radius, false).Name =
+	-- every lantern throws the same light, bought or not (owner, 2026-12-15)
+	Kit.pointLight(part, Kit.rgb(b.look.light), lamp.LightBrightness, Tuning.Visibility.Radius, false).Name =
 		"Glow"
 	cycle(part, b.look)
 end

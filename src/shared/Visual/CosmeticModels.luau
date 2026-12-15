@@ -127,13 +127,13 @@ function CosmeticModels.lantern(look: { [string]: any }, frame: CFrame): Model
 	)
 
 	-- one light per lamp: a warm pool all round the bearer, as far as the readability floor
-	-- (Tuning.Visibility.Radius) for every lantern. A look's `glow` only brightens it; its
-	-- colour, flicker and glow style are all a cosmetic changes, never the reach. The client
+	-- (Tuning.Visibility.Radius) and the same brightness for every lantern, bought or not (owner,
+	-- 2026-12-15: paid lamps throw the Brass lamps' light). Colour, flicker and glow style are a
+	-- cosmetic's changes, never the reach or the strength. The client
 	-- (Controllers/VisibilityController) keeps the reach on the floor and adds the bearer's
 	-- forward cone
 	local lamp = Tuning.CarriedLantern
-	local glow = if typeof(look.glow) == "number" then math.max(look.glow, 1) else 1
-	Kit.pointLight(lens, Kit.rgb(look.light), lamp.LightBrightness * glow, Tuning.Visibility.Radius, false).Name =
+	Kit.pointLight(lens, Kit.rgb(look.light), lamp.LightBrightness, Tuning.Visibility.Radius, false).Name =
 		"Glow"
 	if look.light2 then
 		lens:SetAttribute("CycleA", Kit.rgb(look.light))
@@ -154,129 +154,6 @@ function CosmeticModels.lantern(look: { [string]: any }, frame: CFrame): Model
 	end
 	Details.lantern(model, look, frame)
 	model.PrimaryPart = handle
-	return finish(model)
-end
-
--- Headwear sitting on a head whose top-centre is `frame`.
-function CosmeticModels.headwear(look: { [string]: any }, frame: CFrame): Model?
-	local style = look.style
-	if style == nil or style == "None" then
-		return nil
-	end
-	local model = Kit.model("Headwear")
-	local primary = Kit.rgb(look.primary)
-	local secondary = Kit.rgb(look.secondary)
-	local anchor: BasePart
-
-	if style == "Conductor" then
-		anchor = Kit.cylinder(
-			model,
-			0.62,
-			1.58,
-			frame * CFrame.new(0, 0.05, 0) * Kit.angles(0, 0, 90),
-			primary,
-			{ material = Enum.Material.Fabric }
-		)
-		Kit.cylinder(
-			model,
-			0.18,
-			1.9,
-			frame * CFrame.new(0, 0.38, 0) * Kit.angles(0, 0, 90),
-			primary,
-			{ material = Enum.Material.Fabric }
-		)
-		Kit.block(
-			model,
-			Vector3.new(0.9, 0.08, 0.5),
-			frame * CFrame.new(0, -0.18, -0.85) * Kit.angles(-12, 0, 0),
-			Kit.shade(primary, 0.6),
-			{ material = Enum.Material.SmoothPlastic }
-		)
-		Kit.block(
-			model,
-			Vector3.new(0.3, 0.22, 0.06),
-			frame * CFrame.new(0, 0.2, -0.74),
-			secondary,
-			{ material = Enum.Material.Metal }
-		)
-	elseif style == "Goggles" then
-		anchor = Kit.block(
-			model,
-			Vector3.new(1.32, 0.18, 1.32),
-			frame * CFrame.new(0, -0.35, 0),
-			primary,
-			{ material = Enum.Material.Leather }
-		)
-		for _, side in { -1, 1 } do
-			local lens = Kit.cylinder(
-				model,
-				0.2,
-				0.42,
-				frame * CFrame.new(0.28 * side, -0.25, -0.66) * Kit.angles(0, 90, 0),
-				secondary,
-				{ material = Enum.Material.Metal }
-			)
-			Kit.cylinder(
-				model,
-				0.06,
-				0.32,
-				lens.CFrame * CFrame.new(0.1, 0, 0),
-				Color3.fromRGB(150, 210, 220),
-				{ material = Enum.Material.Glass, transparency = 0.2 }
-			)
-		end
-	elseif style == "LampCap" then
-		local shell =
-			Kit.ball(model, 1.95, frame * CFrame.new(0, 0.18, 0), primary, { material = Enum.Material.Metal })
-		shell.Size = Vector3.new(2.2, 0.9, 1.65)
-		anchor = shell
-		Kit.cylinder(
-			model,
-			0.12,
-			2.05,
-			frame * CFrame.new(0, -0.3, 0) * Kit.angles(0, 0, 90),
-			primary,
-			{ material = Enum.Material.Metal }
-		)
-		local lamp = Kit.cylinder(
-			model,
-			0.25,
-			0.45,
-			frame * CFrame.new(0, 0.05, -0.95) * Kit.angles(0, 90, 0),
-			secondary,
-			{ material = Enum.Material.Neon }
-		)
-		local beam = Kit.spotLight(lamp, secondary, 1.4, 28, 50, Enum.NormalId.Left)
-		beam.Shadows = false
-	else -- TopHat
-		anchor = Kit.cylinder(
-			model,
-			1.35,
-			1.45,
-			frame * CFrame.new(0, 0.55, 0) * Kit.angles(0, 0, 90),
-			primary,
-			{ material = Enum.Material.Fabric }
-		)
-		Kit.cylinder(
-			model,
-			0.12,
-			2.05,
-			frame * CFrame.new(0, -0.08, 0) * Kit.angles(0, 0, 90),
-			primary,
-			{ material = Enum.Material.Fabric }
-		)
-		Kit.cylinder(
-			model,
-			0.22,
-			1.47,
-			frame * CFrame.new(0, 0.12, 0) * Kit.angles(0, 0, 90),
-			secondary,
-			{ material = Enum.Material.Fabric }
-		)
-	end
-
-	Details.headwear(model, look, frame)
-	model.PrimaryPart = anchor
 	return finish(model)
 end
 

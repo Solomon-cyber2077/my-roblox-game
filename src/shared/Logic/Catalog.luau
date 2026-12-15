@@ -38,6 +38,20 @@ function Catalog.canUse(owned: OwnedSet, id: string, userId: number, isStudio: b
 	return Catalog.isOwned(owned, id) or Catalog.devUnlocked(userId, isStudio)
 end
 
+-- The livery a player's own screen shows (owner 12-15: "make each player see their own"): their own
+-- when they wear one they may use, otherwise the crew's pick, otherwise the issued livery.
+function Catalog.liveryToShow(ownId: string?, ownUsable: boolean, crewId: any): string
+	local own = if ownId then Cosmetics.ById[ownId] else nil
+	if own and own.category == "Livery" and not own.default and ownUsable then
+		return own.id
+	end
+	local crew = if type(crewId) == "string" then Cosmetics.ById[crewId] else nil
+	if crew and crew.category == "Livery" then
+		return crew.id
+	end
+	return Cosmetics.Defaults.Livery
+end
+
 function Catalog.dayNumber(unixSeconds: number): number
 	return unixSeconds // 86400
 end

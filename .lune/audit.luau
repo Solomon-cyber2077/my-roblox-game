@@ -705,10 +705,7 @@ table.insert(targets, {
 		local list: { Item } = {}
 		for i, def in Cosmetics.List do
 			local frame = CFrame.new(i * 12, 0, 0)
-			local model = if def.category == "Lantern"
-				then CosmeticModels.lantern(def.look, frame)
-				elseif def.category == "Headwear" then CosmeticModels.headwear(def.look, frame)
-				else nil
+			local model = if def.category == "Lantern" then CosmeticModels.lantern(def.look, frame) else nil
 			if model then
 				solveJoints(model)
 				table.insert(list, { instance = model, label = def.id })
