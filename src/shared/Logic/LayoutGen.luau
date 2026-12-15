@@ -1950,6 +1950,34 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 			})
 		end
 	end
+	-- the full build's packed lanes can leave too few clear corners: top up to the floor, the gap still kept
+	local limit = arch.yardLamps or Stations.Lamps.YardMax
+	if full and #pools < math.min(6, limit) then
+		for _, cell in routeCells do
+			if #pools >= math.min(6, limit) then
+				break
+			end
+			local i = index(cell[1], cell[2])
+			local apart = not claimed[i]
+			for _, other in pools do
+				if (other[1] - cell[1]) ^ 2 + (other[2] - cell[2]) ^ 2 < gap * gap then
+					apart = false
+					break
+				end
+			end
+			if apart then
+				table.insert(pools, cell)
+				claimed[i] = true
+				table.insert(props, {
+					kind = "YardLamp",
+					slab = slabOfTile[i],
+					x = tileX(cell[1]) + tile / 2 - 1,
+					z = tileZ(cell[2]) + tile / 2 - 1,
+					rot = 0,
+				})
+			end
+		end
+	end
 	if #routeCells == 0 then
 		for _ = 1, cols // 5 do
 			onTile("Lamp", 0, true)

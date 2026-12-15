@@ -1104,6 +1104,8 @@ local Tuning = {
 				"Copse",
 				"WallRun",
 			},
+			ExtraCopses = 30, -- copses at most past Kinds on the full plan, added only while cover is under CoverFloor
+			CoverFloor = 0.66, -- share of route tiles with cover in the Stalker band the full plan tops up to
 			Clear = 2, -- studs between one cluster's pieces and another's
 			WallClear = 4, -- studs between any piece and a building's walls
 			YardLamp = 14, -- studs: a yard gas lamp's pool (a ceiling lamp's is Tuning.Stalk.LampPool)

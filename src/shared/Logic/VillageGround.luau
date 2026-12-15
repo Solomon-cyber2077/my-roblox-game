@@ -967,7 +967,7 @@ function VillageGround.grounds(plan: Plan, ground: { [number]: Ground }, cover: 
 	rng:shuffle(kinds)
 	local spots: { CoverSpot } = {}
 	local centres: { { number } } = {}
-	for pick, kind in kinds do
+	local function place(pick: number, kind: string, needGain: boolean)
 		-- the most new cover first; with none left to add, the furthest from the clusters already placed
 		local ranked = {}
 		for _, cand in candidates do
@@ -981,7 +981,9 @@ function VillageGround.grounds(plan: Plan, ground: { [number]: Ground }, cover: 
 			for _, c in centres do
 				spread = math.min(spread, (c[1] - cand.x) ^ 2 + (c[2] - cand.z) ^ 2)
 			end
-			table.insert(ranked, { cand = cand, gain = gain, spread = spread })
+			if not needGain or gain > 0 then
+				table.insert(ranked, { cand = cand, gain = gain, spread = spread })
+			end
 		end
 		table.sort(ranked, function(a, b)
 			if a.gain ~= b.gain then
@@ -1012,6 +1014,25 @@ function VillageGround.grounds(plan: Plan, ground: { [number]: Ground }, cover: 
 				table.insert(centres, { cand.x, cand.z })
 				break
 			end
+		end
+	end
+	for pick, kind in kinds do
+		place(pick, kind, false)
+	end
+	-- a packed town plan leaves little open ground: copses more, one at a time, only while the yard's
+	-- route tiles with cover stay under the floor, and only where one adds cover still missing
+	if (plan :: any).full then
+		local coverFloor = G.CoverFloor or 0
+		for extra = 1, G.ExtraCopses or 0 do
+			local all = table.clone(cover)
+			for _, sp in spots do
+				table.insert(all, sp)
+			end
+			local _, _, share = VillageGround.coverage(plan, ground, all, 1)
+			if share >= coverFloor then
+				break
+			end
+			place(#kinds + extra, "Copse", true)
 		end
 	end
 	return spots
