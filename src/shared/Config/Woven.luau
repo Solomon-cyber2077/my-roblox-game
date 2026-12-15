@@ -16,7 +16,7 @@
 ]]
 
 return table.freeze({
-	Enabled = false,
+	Enabled = true,
 	Scale = 0.75, -- each side (length and depth), rounded to whole tiles; the platform still fits the train
 	MinStop = 2, -- never at stop 1 until its frame rate has been measured there (constraints 10.7)
 	Suffix = "_W",

@@ -71,6 +71,13 @@ local Vocab = table.freeze({
 	}),
 	Milestone = list({ "control", "run_start", "first_stop", "first_hollow_seen" }),
 	Entry = list({ "hall", "car", "join_in_progress" }),
+	BoardingProgress = list({ "playable", "door_seen", "start_pressed", "start_accepted", "car_boarded" }),
+	TransferStage = list({ "requested", "arrived", "request_failed", "init_failed" }),
+	TransferDestination = list({ "hall", "car" }),
+	FirstStopProgress = list({ "doors_open", "stepped_off", "looted", "back_aboard" }),
+	RunCardAction = list({ "card_seen", "again_tap", "again_tap_early", "again_tap_ineligible", "accepted" }),
+	TutorialChoice = list({ "ride_along", "skipped" }),
+	ExitReason = list({ "Unknown", "PlatformKick", "CreatorKick" }),
 	InviteSource = list({ "depot", "runcard" }),
 	Scene = list({ "hall", "train", "stop" }), -- where a client health report was taken
 	VoteResult = list({ "majority", "tie", "none" }), -- how a junction ballot was decided (Logic/Vote.result)
@@ -175,7 +182,13 @@ local Events: { [string]: EventDef } = table.freeze({
 	player_run_outcome = event("PlayerOutcome", "Device", "Experience"),
 	player_progress = event("Device", "Experience", "CrewSize"),
 	again_pressed = event("RunOutcome", "Device", "Experience"),
+	boarding_progress = event("BoardingProgress", "Device", "Entry"), -- seconds since this server's join
+	train_transfer = event("TransferStage", "TransferDestination", false), -- one count per rider and stage
+	first_stop_progress = event("FirstStopProgress", "Device", "Experience"), -- seconds since doors opened
+	run_card_action = event("RunCardAction", "Device", "Experience"),
+	tutorial_choice = event("TutorialChoice", "Device", false),
 	session_ended = event("Phase", "Device", "Experience"),
+	session_exit_reason = event("ExitReason", "Phase", "Device"), -- same duration as session_ended
 	quit_after_outcome = event("PlayerOutcome", "Device", "Experience"),
 	first_session_timing = event("Milestone", "Device", "Entry"),
 	cohort_assigned = event("ExperimentId", "Arm", "Device"),
@@ -212,8 +225,8 @@ local Events: { [string]: EventDef } = table.freeze({
 	came_back = event("Feature", "UsedFirstDay", "ReturnGap"),
 })
 
--- Steps on the way onto a train the client reports itself (remote BoardStep), kept in the session
--- recorder only. Step -> true when it is kept once per server session.
+-- Boarding and run-card signals reported by the client (remote BoardStep).
+-- Step -> true when the raw board_step record is kept once per server session.
 local BoardSteps: { [string]: boolean } = table.freeze({
 	door_seen = true, -- a car's Board prompt came into range
 	start_pressed = true, -- START (ready) pressed in the hall

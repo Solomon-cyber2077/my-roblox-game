@@ -263,6 +263,9 @@ function LobbyService.Start()
 		end
 		publishReady()
 		publishAgain()
+		if isReady then
+			Registry.TelemetryService.BoardingProgress(player, "start_accepted")
+		end
 	end, function(player)
 		local phase = Registry.RunDirector.Phase()
 		return (phase == "Lobby" or phase == "Countdown")

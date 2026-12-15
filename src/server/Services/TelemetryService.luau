@@ -76,7 +76,7 @@ type Visitor = {
 	lastOutcome: string?,
 	lastOutcomeAt: number?,
 	lastGrab: { kind: string, at: number, escaped: boolean }?,
-	steps: { [string]: boolean }, -- once-per-session BoardSteps already kept
+	steps: { [string]: boolean }, -- boarding and run-card signals already kept
 	acts: number, -- act records kept this session (capped at ACT_CAP)
 	trail: Trail.State, -- movement and dead time (Logic/Trail)
 	trailRows: number, -- trail, still, lull and input records kept this session (capped at TRAIL_CAP)
@@ -95,6 +95,8 @@ type Participant = {
 	cashedOut: boolean, -- took the stop-five cash-out: their run ended there, not at run end
 	lootAt: number?, -- their last loot at the open stop (LootService)
 	aboard: boolean, -- aboard at the last poll
+	firstStopOff: boolean, -- observed off the train at the first stop
+	firstStopBack: boolean, -- observed back aboard after firstStopOff
 	lootToBoard: number?, -- seconds from that loot to their latest boarding after it
 }
 
@@ -313,11 +315,15 @@ function TelemetryService.TutorialStep(player: Player, name: string)
 		return
 	end
 	keep(player, "tutorial_step", 1, { name, TelemetryService.Device(player) })
+	if name == "ride_along" then
+		TelemetryService.Event(player, "tutorial_choice", 1, { name, TelemetryService.Device(player) })
+	end
 	milestone(player, "tutorial", step)
 end
 
 function TelemetryService.TutorialSkipped(player: Player)
 	keep(player, "tutorial_skipped", 1, { "welcome", TelemetryService.Device(player) })
+	TelemetryService.Event(player, "tutorial_choice", 1, { "skipped", TelemetryService.Device(player) })
 end
 
 -- A team test account (Tuning.Telemetry.TeamUserIds) or any Studio session.
@@ -342,6 +348,22 @@ local function entryOf(player: Player): string
 		return participant.entry
 	end
 	return if IS_CAR_SERVER then "car" else "hall"
+end
+
+-- Each checkpoint is independent: the hall can ready a player without a Start click.
+function TelemetryService.BoardingProgress(player: Player, step: string)
+	local visitor = visitors[player]
+	local key = `boarding:{step}`
+	if visitor == nil or visitor.steps[key] then
+		return
+	end
+	visitor.steps[key] = true
+	TelemetryService.Event(
+		player,
+		"boarding_progress",
+		round(os.clock() - visitor.joinedAt, 2),
+		{ step, visitor.device, entryOf(player) }
+	)
 end
 
 -- First-session timing (first visit only), sent once the profile and the device report are in.
@@ -406,6 +428,15 @@ local function playerFields(participant: Participant, first: string): Fields
 	return { first, TelemetryService.Device(participant.player), participant.experience }
 end
 
+local function firstStopProgress(participant: Participant, step: string, seconds: number)
+	TelemetryService.Event(
+		participant.player,
+		"first_stop_progress",
+		round(seconds, 2),
+		playerFields(participant, step)
+	)
+end
+
 local function participate(current: Run, player: Player, entry: string): Participant?
 	if current.byPlayer[player] or not connected(player) then
 		return nil
@@ -420,6 +451,8 @@ local function participate(current: Run, player: Player, entry: string): Partici
 		eliminations = 0,
 		cashedOut = false,
 		aboard = false,
+		firstStopOff = false,
+		firstStopBack = false,
 	}
 	current.byPlayer[player] = participant
 	table.insert(current.order, participant)
@@ -496,6 +529,9 @@ local function openStop(current: Run)
 		if connected(player) and Registry.CrewService.IsAlive(player) then
 			participant.deepest = math.max(participant.deepest, stop)
 			timing(player, "first_stop")
+			if stop == 1 then
+				firstStopProgress(participant, "doors_open", 0)
+			end
 			if stop == 3 and participant.entry ~= "join_in_progress" then
 				milestone(player, "onboarding", 5) -- reached_stop3
 			end
@@ -764,7 +800,11 @@ function TelemetryService.Looted(player: Player)
 	local current = run
 	local participant = current and current.byPlayer[player]
 	if current and participant and current.stop and current.openAt and current.villageAt == nil then
-		participant.lootAt = os.clock()
+		local now = os.clock()
+		if current.stop == 1 and current.closedAt == nil and participant.lootAt == nil then
+			firstStopProgress(participant, "looted", now - current.openAt)
+		end
+		participant.lootAt = now
 	end
 end
 
@@ -1032,9 +1072,23 @@ function TelemetryService.SaveFailed(player: Player, kind: string, reason: strin
 	end
 end
 
+local function runCardAction(player: Player, action: string)
+	local visitor = visitors[player]
+	if visitor == nil then
+		return
+	end
+	local key = `card:{visitor.lastOutcomeAt or 0}:{action}`
+	if visitor.steps[key] then
+		return
+	end
+	visitor.steps[key] = true
+	TelemetryService.Event(player, "run_card_action", 1, { action, visitor.device, experienceOf(player) })
+end
+
 -- AGAIN accepted on the run card (LobbyService), once per player per card: seconds after the card
 -- opened, and the run it followed.
 function TelemetryService.AgainPressed(player: Player, secondsAfterCard: number, outcome: string)
+	runCardAction(player, "accepted")
 	TelemetryService.Feature(player, "again", "used")
 	TelemetryService.Event(player, "again_pressed", round(secondsAfterCard, 2), {
 		string.lower(outcome),
@@ -1480,6 +1534,7 @@ end
 function TelemetryService.Transferring(players: { Player }, to: string, matchId: string?, trace: string?)
 	for _, player in players do
 		keep(player, "transfer_out", #players, { to, matchId or "none", trace or "none" })
+		TelemetryService.Event(player, "train_transfer", 1, { "requested", to })
 	end
 end
 
@@ -1491,6 +1546,8 @@ function TelemetryService.TransferFailed(
 	reason: string
 )
 	keep(player, "transfer_failed", 1, { to, matchId or "none", trace, reason })
+	local stage = if reason == "request_error" then "request_failed" else "init_failed"
+	TelemetryService.Event(player, "train_transfer", 1, { stage, to })
 end
 
 -- A short opaque token for one teleport (no user id in it).
@@ -1547,11 +1604,13 @@ local function onPlayerAdded(player: Player)
 	-- the arriving end of a CarService teleport: the token its transfer_out kept on the other server
 	local data: any = joinData and joinData.TeleportData
 	if type(data) == "table" and type(data.trace) == "string" then
+		local destination = if IS_CAR_SERVER then "car" else "hall"
 		keep(player, "transfer_in", 1, {
 			string.sub(data.trace, 1, 16),
-			if IS_CAR_SERVER then "car" else "hall",
+			destination,
 			if type(data.matchId) == "string" then string.sub(data.matchId, 1, 40) else "none",
 		})
+		TelemetryService.Event(player, "train_transfer", 1, { "arrived", destination })
 	end
 	if isTeam(player) then
 		keep(player, "team_session", 1, { if RunService:IsStudio() then "studio" else "roster" })
@@ -1590,7 +1649,7 @@ local function onPlayerAdded(player: Player)
 	sendTimings(player)
 end
 
-local function onPlayerRemoving(player: Player)
+local function onPlayerRemoving(player: Player, reason: Enum.PlayerExitReason?)
 	early[player] = nil
 	sessionCohorts[player] = nil
 	hollowSeen[player] = nil
@@ -1601,12 +1660,13 @@ local function onPlayerRemoving(player: Player)
 	end
 	local experience = experienceOf(player)
 	local phase = Registry.RunDirector.Phase()
-	TelemetryService.Event(
-		player,
-		"session_ended",
-		round((os.clock() - visitor.joinedAt) / 60, 2),
-		{ phase, visitor.device, experience }
-	)
+	local minutes = round((os.clock() - visitor.joinedAt) / 60, 2)
+	TelemetryService.Event(player, "session_ended", minutes, { phase, visitor.device, experience })
+	local reasonName = if reason then reason.Name else "Unknown"
+	if not table.find(Config.Vocab.ExitReason, reasonName) then
+		reasonName = "Unknown"
+	end
+	TelemetryService.Event(player, "session_exit_reason", minutes, { reasonName, phase, visitor.device })
 	if visitor.lastOutcome and visitor.lastOutcomeAt then
 		TelemetryService.Event(
 			player,
@@ -1630,9 +1690,23 @@ local function poll()
 	local phase = Registry.RunDirector.Phase()
 	if current then
 		-- loot_to_board: the latest boarding after a stop's last loot
+		local firstStopOpened = if current.stop == 1
+				and current.villageAt == nil
+				and current.closedAt == nil
+			then current.openAt
+			else nil
 		for _, participant in current.order do
 			local player = participant.player
 			local aboard = connected(player) and Registry.CrewService.IsAboard(player)
+			if firstStopOpened then
+				if aboard and participant.firstStopOff and not participant.firstStopBack then
+					participant.firstStopBack = true
+					firstStopProgress(participant, "back_aboard", os.clock() - firstStopOpened)
+				elseif not participant.firstStopOff and Registry.CrewService.Status(player) == "Afield" then
+					participant.firstStopOff = true
+					firstStopProgress(participant, "stepped_off", os.clock() - firstStopOpened)
+				end
+			end
 			if aboard and not participant.aboard and participant.lootAt then
 				participant.lootToBoard = os.clock() - participant.lootAt
 			end
@@ -1698,6 +1772,11 @@ function TelemetryService.Start()
 		end
 		visitor.steps[step] = true
 		keep(player, "board_step", 1, { step, TelemetryService.Device(player) })
+		if table.find(Config.Vocab.BoardingProgress, step) then
+			TelemetryService.BoardingProgress(player, step)
+		elseif table.find(Config.Vocab.RunCardAction, step) then
+			runCardAction(player, step)
+		end
 		if step == "playable" then
 			Safe.call("TelemetryService.playable", Registry.LobbyService.Playable, player)
 		end

@@ -56,10 +56,11 @@ function VillageDress.enabled(archetype: string, part: string?): boolean
 end
 
 -- Whether a piece is needed by the parts that are on: with only the trees and cover on, only the
--- pieces on the tree atlas load.
+-- pieces on the tree atlas load. Woven twins (Config/Woven, when on) add their own parts.
 local function needed(piece: any): boolean
 	local parts = Tuning.StationRemake.Parts
-	return parts.Buildings or parts.Yard or parts.Grounds or piece.atlas == "Trees"
+	local twin = WovenConfig.Enabled and (WovenConfig.Parts.Yard == true or WovenConfig.Parts.Grounds == true)
+	return parts.Buildings or parts.Yard or parts.Grounds or twin or piece.atlas == "Trees"
 end
 
 -- Loads every piece that has a mesh id. Yields; call it from a spawned thread.
@@ -1052,7 +1053,13 @@ function VillageDress.ground(
 	slabParts: { [number]: BasePart },
 	L: (number, number, number) -> CFrame
 )
-	local parts = Tuning.StationRemake.Parts
+	-- each part through enabled(), so a woven twin's own parts (Config/Woven Parts) count too
+	local arch = plan.archetype
+	local parts = {
+		Yard = VillageDress.enabled(arch, "Yard"),
+		Cover = VillageDress.enabled(arch, "Cover"),
+		Grounds = VillageDress.enabled(arch, "Grounds"),
+	}
 	local ground = VillageGround.classify(plan)
 	local tile = plan.tile
 	local function slabAt(x: number, z: number): BasePart?

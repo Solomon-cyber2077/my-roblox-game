@@ -435,7 +435,8 @@ Builders.FenceIron = function(ctx)
 	local length = ctx.width
 	for _, x in stations(length, 4) do
 		block(ctx, Vector3.new(0.36, 4.0, 0.36), f(ctx, x, 2.0, 0), C.iron, M.Metal, true)
-		block(ctx, Vector3.new(0.5, 0.36, 0.5), f(ctx, x, 4.18, 0), C.iron, M.Metal) -- a cap: a ball is 432 tris
+		-- a cap (a ball is 432 tris), tipped 2 degrees so its faces never lie level with a tree's parts
+		block(ctx, Vector3.new(0.5, 0.36, 0.5), f(ctx, x, 4.18, 0) * Kit.angles(0, 0, 2), C.iron, M.Metal)
 	end
 	for _, y in { 0.6, 3.4 } do
 		block(ctx, Vector3.new(length, 0.16, 0.16), f(ctx, 0, y, 0.24), C.iron, M.Metal, true)

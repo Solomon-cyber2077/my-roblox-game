@@ -137,6 +137,7 @@ local function board(player: Player, index: number)
 	car.soloSince = CarBoarding.afterChange(rules(car), now())
 	place(player, slot(car, #car.players))
 	publish()
+	Registry.TelemetryService.BoardingProgress(player, "car_boarded")
 end
 
 local function leave(player: Player, index: number)
