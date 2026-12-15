@@ -203,7 +203,11 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 		then StationPlans.List[archetypeId]
 		else nil
 	-- the full build over the town plan (Config/StationPlans full): back plots, back land and landmarks
-	local full: StationPlans.Full? = if town and remakePart("Full") then town.full else nil
+	local full: StationPlans.Full? = if town
+			and remakePart("Full")
+			and not Tuning.StationRemake.FullSkip[archetypeId]
+		then town.full
+		else nil
 
 	local tile = Tuning.World.TileSize
 	local safe = Tuning.World.SafeStrip

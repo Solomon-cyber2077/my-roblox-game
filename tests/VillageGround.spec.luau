@@ -11,14 +11,15 @@ local function cellOf(plan, x, z)
 end
 
 describe("VillageGround", function()
-	it("opens with only the trees and cover on, and only names stops that exist", function()
+	it("opens with every part on, and only names stops that exist", function()
 		local parts = Tuning.StationRemake.Parts
 		expect(Tuning.StationRemake.Enabled).toBe(true)
 		expect(parts.Trees).toBe(true)
 		expect(parts.Cover).toBe(true)
-		expect(parts.Grounds).toBe(false)
-		expect(parts.Buildings).toBe(false)
-		expect(parts.Yard).toBe(false)
+		expect(parts.Grounds).toBe(true)
+		expect(parts.Buildings).toBe(true)
+		expect(parts.Yard).toBe(true)
+		expect(parts.Full).toBe(true)
 		for id in Tuning.StationRemake.Archetypes do
 			expect(Stations.List[id] ~= nil).toBe(true)
 		end

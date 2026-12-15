@@ -978,14 +978,16 @@ local Tuning = {
 		Parts = {
 			Trees = true, -- the layout's trees drawn as the kit's dead and dying ones
 			Cover = true, -- hedges, thickets and saplings, with their sight-only boxes
-			Grounds = false, -- the stalking grounds (ruins, well yards, copses, wall and fence runs) and the patient stalk
-			Buildings = false, -- the kit over every building (windows, roofs, chimneys, landmarks)
-			Yard = false, -- yard surfaces, seam plates, verge weeds and the canopy's valance
+			Grounds = true, -- the stalking grounds (ruins, well yards, copses, wall and fence runs) and the patient stalk
+			Buildings = true, -- the kit over every building (windows, roofs, chimneys, landmarks)
+			Yard = true, -- yard surfaces, seam plates, verge weeds and the canopy's valance
 			Ground = true, -- levels, banks, retaining walls and stairs (Config/Stations terrain), cobbled lanes, dead gas posts, tree belts
 			Facing = true, -- every building and structure turned to front its nearest lane (the platform row faces the train)
 			Plan = true, -- each stop laid out as a place (Config/StationPlans): streets, frontage, signature pieces, planted trees; no name boards (needs Ground and Facing)
-			Full = false, -- the town plan built out (Config/StationPlans full): back plots behind the closed houses, back land, each stop's landmarks; lighter boundary walls and fences (needs Plan)
+			Full = true, -- the town plan built out (Config/StationPlans full): back plots behind the closed houses, back land, each stop's landmarks; lighter boundary walls and fences (needs Plan)
 		} :: { [string]: boolean },
+		-- stops kept on the plain town plan: built out they pass the phone triangle budget (lune run audit)
+		FullSkip = { RailwayHotel = true, Schoolhouse = true } :: { [string]: boolean },
 		-- the Ground part: what goes with the levels (the same on both graphics settings: it all changes play)
 		Ground = {
 			StairSteps = 6, -- treads in a flight (the tile in front of a wall)

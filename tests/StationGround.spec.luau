@@ -509,6 +509,9 @@ describe("Town plan, full build", function()
 
 	it("stands every landmark, gives the closed houses their plots and builds up the back land", function()
 		for _, id in ids do
+			if Tuning.StationRemake.FullSkip[id] then
+				continue -- kept on the plain town plan (the phone triangle budget)
+			end
 			local full = StationPlans.List[id].full :: any
 			for seed = 1, 3 do
 				local plan = LayoutGen.generate(id, seed * 7919 + 11, 1.35, FULL)
