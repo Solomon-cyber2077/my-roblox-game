@@ -41,7 +41,7 @@ export type Cue = {
 }
 
 local Cues: { [string]: Cue } = {
-	Whistle = { id = 9119628070, start = 0.23, volume = 6.96, maxSeconds = 4 }, -- 30% under 9.94 (owner, 12-04)
+	Whistle = { id = 9119628070, start = 0.23, volume = 4.872, maxSeconds = 4 }, -- 30% under 6.96 (owner, 12-14)
 	-- the co-op ping: two soft knocks from the pinger ("Window Knocks 5", light and short)
 	Ping = {
 		id = 9120758253,
@@ -142,7 +142,7 @@ local Cues: { [string]: Cue } = {
 	-- from takes already in the game. The air-brake hiss settling the train
 	EndBrakes = { id = 9114659986, volume = 1.4, maxSeconds = 3, pitch = 0.92 },
 	-- a second, short crow of the whistle after the first (the same "Single Blows Airy 2" take, cut short)
-	EndWhistleCrow = { id = 9119628070, start = 0.23, volume = 8.5, maxSeconds = 0.9, pitch = 1.04 },
+	EndWhistleCrow = { id = 9119628070, start = 0.23, volume = 5.95, maxSeconds = 0.9, pitch = 1.04 },
 	-- the buffers closing up as she stops ("Door Bang Rattle 8", far lower: iron on iron)
 	EndBuffers = { id = 9114129572, start = 0.08, volume = 2.2, maxSeconds = 1.3, pitch = 0.52 },
 	-- the firebox door shut for the last time ("Stove Doors 8", the Stoker's take, low and close)
@@ -150,7 +150,7 @@ local Cues: { [string]: Cue } = {
 	-- the safety valve lifting: the steam release, long and lower
 	EndBlowOff = { id = 9116496074, volume = 1.7, maxSeconds = 3.2, pitch = 0.82 },
 	-- the long whistle that closes the Long Line, held and a little lower
-	EndWhistleLong = { id = 9119628070, start = 0.23, volume = 9.5, maxSeconds = 5.5, pitch = 0.86 },
+	EndWhistleLong = { id = 9119628070, start = 0.23, volume = 6.65, maxSeconds = 5.5, pitch = 0.86 },
 	Victory = { id = 9112766203, volume = 3.62, maxSeconds = 6 },
 	Purchase = { id = 9113728042, volume = 0.95, mix = "Feedback" },
 	-- a stop's Brass banked (FxController): the same till, shorter and a touch brighter
@@ -208,7 +208,7 @@ local Cues: { [string]: Cue } = {
 	WarnWhistleLong = {
 		id = 9119628070,
 		start = 0.23,
-		volume = 7, -- 30% under 10, with the train whistle (owner, 12-04)
+		volume = 4.9, -- 30% under 7, with the train whistle (owner, 12-14)
 		maxSeconds = 6,
 		pitch = 0.9,
 		spatial = true,
