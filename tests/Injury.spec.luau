@@ -2,8 +2,8 @@ local Config = require(Shared.Config.Injury)
 local Injury = require(Shared.Logic.Injury)
 
 describe("Injury", function()
-	it("ships with the feature flag off", function()
-		expect(Config.Enabled).toBe(false)
+	it("ships with the feature flag on", function()
+		expect(Config.Enabled).toBe(true)
 	end)
 
 	it("takes the arm on the Hollow's side, never one already gone", function()

@@ -10,7 +10,7 @@
 ]]
 
 return table.freeze({
-	Enabled = false,
+	Enabled = true,
 
 	-- the rescue: an invitation, then one rescuer's three beats (Logic/Rescue)
 	Rescue = table.freeze({

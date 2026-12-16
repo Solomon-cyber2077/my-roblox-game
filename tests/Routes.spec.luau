@@ -139,9 +139,9 @@ describe("The First Line (Config/Endings.FirstLine)", function()
 		expect(Routes.level("First", 9)).toBe(3) -- clamped to its last stop
 	end)
 
-	it("ships off", function()
-		expect(Endings.FirstLine.Enabled).toBe(false)
-		expect(Routes.firstLine(1, 1)).toBe(false) -- the shipped switch
+	it("ships on", function()
+		expect(Endings.FirstLine.Enabled).toBe(true)
+		expect(Routes.firstLine(1, 1)).toBe(true) -- the shipped switch
 	end)
 
 	it("counts a player brand-new until a line's end is reached, on any line", function()

@@ -410,7 +410,7 @@ local Tuning = {
 	-- so every client sees the same. Storms and thick fog cut a Hollow's sight too. Off keeps today's
 	-- showers and the snowy countries' thin snow sheet.
 	Weather = {
-		Enabled = false,
+		Enabled = true,
 		Force = nil :: string?, -- a Config/Weather kind every stop gets (Studio looks); nil rolls it
 		RampIn = 12, -- seconds before the doors open that the weather starts rolling in (full as they open)
 		CoverStep = 0.04, -- settled snow redraws when its cover has moved this much
@@ -506,7 +506,7 @@ local Tuning = {
 
 	-- The Depot Hall idle view (docs/direction/2026-10-23_lobby-idle-final.md). Provisional.
 	LobbyIdle = {
-		Enabled = false, -- off until the owner's audition (design step 7)
+		Enabled = true,
 		Delay = 12, -- seconds of continuous quiet before the view drifts
 		YawSpeed = 2, -- degrees per second once up to speed (180 s a turn)
 		Ramp = 6, -- seconds the turn eases in over (smoothstep speed, no start jolt); was a 1.5 s linear ramp

@@ -9,7 +9,7 @@
 ]]
 
 return table.freeze({
-	Enabled = false,
+	Enabled = true,
 
 	BleedSeconds = 20, -- one fixed deadline from entry; never extended, never paused
 	BleedCandidates = table.freeze({ 15, 20, 25 }), -- swept by `lune run downed`

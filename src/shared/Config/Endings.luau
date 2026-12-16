@@ -15,7 +15,7 @@
 
 local Endings = {
 	FirstLine = table.freeze({
-		Enabled = false,
+		Enabled = true,
 		Stops = 3,
 		Levels = table.freeze({ 1, 2, 3 }),
 		CrewShare = 0.5, -- First Line when at least this share of the crew is brand-new

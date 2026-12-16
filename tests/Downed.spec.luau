@@ -10,8 +10,8 @@ local function rescuer(arriveIn: number?)
 end
 
 describe("Downed", function()
-	it("is off by default and needs the injury feature too", function()
-		expect(Config.Enabled).toBe(false)
+	it("is on, and needs the injury feature too", function()
+		expect(Config.Enabled).toBe(true)
 		expect((Downed.eligible({ downed = true, injury = false }, { hasArm = true }, { rescuer() }))).toBe(
 			false
 		)

@@ -3,9 +3,9 @@ local EndingLogic = require(Shared.Logic.Endings)
 local Progression = require(Shared.Config.Progression)
 
 describe("Line's end", function()
-	it("keeps the First Line record out until switched on", function()
-		expect(Endings.FirstLine.Enabled).toBe(false)
-		expect(Progression.ById.FirstLine).toBe(nil)
+	it("has the First Line record once switched on", function()
+		expect(Endings.FirstLine.Enabled).toBe(true)
+		expect(Progression.ById.FirstLine ~= nil).toBe(true)
 	end)
 
 	it("keeps a First Line end out of the victories, so Last Stop Gold stays with 5 and 10", function()
