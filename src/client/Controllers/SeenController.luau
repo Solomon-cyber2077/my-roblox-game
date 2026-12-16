@@ -235,7 +235,14 @@ function SeenController.Start()
 	watchErrors()
 	task.spawn(watchSigns)
 	task.spawn(watchChat)
-	task.delay(3, reportDevice) -- a phone can read a 1x1 viewport for its first seconds
+	-- Wait for both the initial viewport and the server's session record.
+	task.delay(3, function()
+		local player = Players.LocalPlayer
+		while player:GetAttribute("TelemetryReady") ~= true do
+			player:GetAttributeChangedSignal("TelemetryReady"):Wait()
+		end
+		reportDevice()
+	end)
 end
 
 return SeenController

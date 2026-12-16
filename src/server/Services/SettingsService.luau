@@ -8,7 +8,8 @@ local SettingsService = {}
 
 local function publish(player: Player)
 	local profile = Registry.DataService.GetProfile(player)
-	for key, value in Settings.read(if profile then profile.settings else nil) do
+	local values = Settings.read(if profile then profile.settings else nil)
+	for key, value in values do
 		player:SetAttribute(key, value)
 	end
 	player:SetAttribute(
@@ -19,6 +20,10 @@ local function publish(player: Player)
 		)
 	)
 	player:SetAttribute("GraphicsChosen", profile ~= nil and profile.settings.GraphicsQuality ~= nil)
+	if profile then
+		Registry.TelemetryService.Preference(player, "Ambience", values.Ambience)
+		Registry.TelemetryService.Preference(player, "GraphicsQuality", values.GraphicsQuality)
+	end
 	player:SetAttribute("SettingsReady", profile ~= nil)
 end
 

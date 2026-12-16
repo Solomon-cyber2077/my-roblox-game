@@ -37,6 +37,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config.Telemetry)
 local Cosmetics = require(Shared.Config.Cosmetics)
+local SettingsConfig = require(Shared.Config.Settings)
 local Tuning = require(Shared.Config.Tuning)
 local Experiments = require(Shared.Logic.Experiments)
 local Retry = require(Shared.Logic.Retry)
@@ -96,6 +97,8 @@ type Visitor = {
 	inputAt: number?, -- last input summary taken
 	seenCounts: { [string]: number }, -- client Seen reports kept this session, per kind (Logic/Signals)
 	seenKeys: { [string]: boolean }, -- client Seen reports already kept (kind|detail)
+	preferences: { [string]: string }, -- latest audio and graphics values seen this session
+	preferenceRows: number,
 	posX: number?, -- the last kept position sample (pos records: the heatmaps)
 	posZ: number?,
 	posAt: number?,
@@ -1224,12 +1227,64 @@ function TelemetryService.Act(player: Player, verb: string, what: any, where: st
 	keep(player, "act", 1, { verb, short(what), where or whereNow() })
 end
 
+local AMBIENCE_LEVELS = SettingsConfig.AmbienceLevels :: { [string]: number }
+local PREFERENCE_CAP = 120 -- per session, shared by the three tracked settings
+
+-- The first observation is the session baseline. Repeated values do not become changes.
+function TelemetryService.Preference(player: Player, key: string, value: string)
+	local visitor = visitors[player]
+	if visitor == nil or visitor.preferenceRows >= PREFERENCE_CAP then
+		return
+	end
+	if key == "Ambience" then
+		local gain = AMBIENCE_LEVELS[value]
+		if gain == nil then
+			return
+		end
+		value = `{value} ({math.round(gain * 100)}%)`
+	elseif key ~= "GraphicsQuality" and key ~= "RobloxGraphics" then
+		return
+	end
+	local previous = visitor.preferences[key]
+	if previous == value then
+		return
+	end
+	visitor.preferences[key] = value
+	visitor.preferenceRows += 1
+
+	local director = Registry.RunDirector
+	local phase = if director then director.Phase() else "unknown"
+	local stop = if run and run.stop then `stop {run.stop}` else "-"
+	local root = rootOf(player)
+	local location = if root then spotOf(root) else "character unavailable"
+	local riding = if root then (if aboardOf(player) == "on" then "aboard" else "off train") else "-"
+	local context = `{phase} / {stop} / {location} / {riding}`
+	local fields: Fields = { key, `{previous or "start"}>{value}`, (string.gsub(context, "[,\r\n]", " ")) }
+	keep(player, "preference", 1, fields)
+	diagnose(player, "trail", "preference", 1, fields)
+end
+
 -- Something the client saw or did that the server can't see (remote Seen; Logic/Signals ClientKinds):
 -- seen {kind, detail, where}. Kinds the list doesn't name, repeats of a once-kind and anything past
 -- a kind's cap are dropped.
 function TelemetryService.Seen(player: Player, kind: string, detail: string, value: number)
 	local visitor = visitors[player]
-	if visitor == nil or Signals.accept(visitor.seenCounts, visitor.seenKeys, kind, detail) == nil then
+	if visitor == nil then
+		return
+	end
+	if kind == "gfx" then
+		if detail == "level" and value >= 0 and value <= 10 and value % 1 == 0 then
+			local selected = if value == 0 then "Automatic" else tostring(value)
+			if
+				visitor.preferences.RobloxGraphics ~= selected
+				and Signals.accept(visitor.seenCounts, visitor.seenKeys, kind, detail)
+			then
+				TelemetryService.Preference(player, "RobloxGraphics", selected)
+			end
+		end
+		return
+	end
+	if Signals.accept(visitor.seenCounts, visitor.seenKeys, kind, detail) == nil then
 		return
 	end
 	keep(player, "seen", round(value, 1), { kind, detail, whereNow() })
@@ -1834,10 +1889,13 @@ local function onPlayerAdded(player: Player)
 		trailRows = 0,
 		seenCounts = {},
 		seenKeys = {},
+		preferences = {},
+		preferenceRows = 0,
 		posTick = 0,
 		posRows = 0,
 	}
 	visitors[player] = visitor
+	player:SetAttribute("TelemetryReady", true)
 	-- server arrival, before any wait on the profile or device: value is the UTC start (os.time),
 	-- fields the place version, this server's role and whether the player came by teleport
 	local joinData = player:GetJoinData()

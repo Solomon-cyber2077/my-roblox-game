@@ -34,6 +34,7 @@ end
 type Row = {
 	key: string,
 	s: string,
+	seq: number,
 	t: number,
 	name: string,
 	value: number,
@@ -51,6 +52,7 @@ for _, file in files do
 			local row: Row = {
 				key = c[1],
 				s = c[2],
+				seq = tonumber(c[3]) or 0,
 				t = t,
 				name = c[5],
 				value = tonumber(c[6]) or 0,
@@ -90,7 +92,7 @@ local sessionCount = 0
 
 for id, rows in sessions do
 	table.sort(rows, function(a, b)
-		return a.t < b.t
+		return if a.t == b.t then a.seq < b.seq else a.t < b.t
 	end)
 	sessionCount += 1
 	local finish = rows[#rows].t
@@ -247,6 +249,13 @@ local fearAboard: { [string]: number } = {}
 local social: { [string]: number } = {}
 local crews: { [string]: number } = {}
 local settingsChanged: { [string]: number } = {}
+local startingPreferences: { [string]: number } = {}
+local preferenceHistory: { [string]: { string } } = {}
+local preferenceLabels: { [string]: string } = {
+	Ambience = "LTO ambience",
+	GraphicsQuality = "LTO graphics mode",
+	RobloxGraphics = "Roblox graphics quality",
+}
 local devices: { [string]: number } = {}
 local gfx: { [string]: number } = {}
 local pings: { [string]: { number } } = {}
@@ -263,13 +272,40 @@ local function cellOf(at: string): (number?, number?)
 end
 
 for _, rows in sessions do
-	table.sort(rows, function(a, b)
-		return a.t < b.t
-	end)
 	local zones = 0
 	local chatted = false
+	local previousActivity: Row? = nil
 	for _, r in rows do
-		if r.name == "pos" then
+		if
+			r.name == "tutorial_step"
+			or r.name == "at"
+			or (r.name == "act" and r.f1 ~= "setting" and not string.match(r.f2, "^SetSetting|"))
+		then
+			previousActivity = r
+		end
+		if r.name == "preference" then
+			local label = preferenceLabels[r.f1] or r.f1
+			local from, to = string.match(r.f2, "^([^>]+)>(.+)$")
+			local lines = preferenceHistory[r.s] or {}
+			if from == "start" and to then
+				bump(startingPreferences, `{label} • {to}`)
+				table.insert(lines, `  - {r.t} s · {label} started at {to}`)
+			elseif from and to then
+				local context = ""
+				if previousActivity and r.t - previousActivity.t <= 30 then
+					local action = if previousActivity.name == "tutorial_step"
+						then `tutorial {previousActivity.f1}`
+						elseif previousActivity.name == "at" then previousActivity.f1
+						else `{previousActivity.f1} {previousActivity.f2}`
+					context =
+						` (previous activity {action}, {math.round(r.t - previousActivity.t)} s earlier)`
+				end
+				table.insert(lines, `  - {r.t} s · {label} {from} → {to} · {r.f3}{context}`)
+			end
+			if #lines > 0 then
+				preferenceHistory[r.s] = lines
+			end
+		elseif r.name == "pos" then
 			local cx, cz = cellOf(r.f2)
 			if cx and cz then
 				if r.f1 == "lobby" or r.f1 == "countdown" then
@@ -437,8 +473,26 @@ list("Fear: after first seeing a Hollow", fear)
 list("How they came (followed a friend, invited, voice)", social)
 list("Crews: friends aboard and players kept from the last run", crews)
 list("Settings changed (which, to what)", settingsChanged)
+list("Starting audio and graphics settings (sessions)", startingPreferences)
+table.insert(report, "")
+table.insert(report, "## Audio and graphics settings by session")
+table.insert(report, "")
+local recordedSessions: { string } = {}
+for session in preferenceHistory do
+	table.insert(recordedSessions, session)
+end
+table.sort(recordedSessions)
+if #recordedSessions == 0 then
+	table.insert(report, "- none recorded")
+end
+for _, session in recordedSessions do
+	table.insert(report, `- **{session}**`)
+	for _, line in preferenceHistory[session] do
+		table.insert(report, line)
+	end
+end
 list("Devices", devices)
-list("Graphics levels", gfx)
+list("Roblox graphics samples (older recorder)", gfx)
 local pingLines: { [string]: number } = {}
 for scene, values in pings do
 	pingLines[`{scene}: median {math.round(median(table.clone(values)))} ms over {#values} reports`] = #values
