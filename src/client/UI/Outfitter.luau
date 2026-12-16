@@ -698,6 +698,15 @@ function Outfitter.mount(gui: ScreenGui)
 		return model
 	end
 
+	-- shop signals for the recorder (Controllers/SeenController): tabs, items looked at, BUY presses
+	local function shopSignal(kind: string, detail: string, value: number?)
+		local seen = Registry.SeenController
+		if seen then
+			seen.Report(kind, detail, value)
+		end
+	end
+	local lastLooked: string? = nil
+
 	local function setPreview(def: Cosmetics.CosmeticDef)
 		dress(viewport, camera, def, 34, true)
 	end
@@ -744,6 +753,7 @@ function Outfitter.mount(gui: ScreenGui)
 				return `ROBUX · {robuxPrice(false, productId, def.robux.price)}`,
 					"Primary",
 					function()
+						shopSignal("shop_buy", def.id, def.robux and def.robux.price or 0)
 						MarketplaceService:PromptProductPurchase(Players.LocalPlayer, productId)
 					end
 			end
@@ -755,6 +765,7 @@ function Outfitter.mount(gui: ScreenGui)
 				return `ROBUX · {robuxPrice(true, passId, def.gamePass.price)}`,
 					"Primary",
 					function()
+						shopSignal("shop_buy", def.id, def.gamePass and def.gamePass.price or 0)
 						MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer, passId)
 					end
 			end
@@ -772,6 +783,18 @@ function Outfitter.mount(gui: ScreenGui)
 			return
 		end
 		setPreview(def)
+		if lastLooked ~= def.id then
+			-- an item looked at: 2 already theirs, 1 they can buy now, 0 not (yet)
+			lastLooked = def.id
+			local owns = canUse(profile.owned or {}, def.id)
+			local affordable = def.brass ~= nil
+				and Catalog.canBuyWithBrass(profile.owned or {}, profile.brass or 0, def.id, today())
+					== "Ok"
+			local onSale = (def.robux ~= nil or def.gamePass ~= nil)
+				and Cosmetics.PaidOnSale
+				and not retired(def)
+			shopSignal("shop_item", def.id, if owns then 2 elseif affordable or onSale then 1 else 0)
+		end
 		previewName.Text = string.upper(def.name)
 		previewOrigin.Text = string.upper(def.origin or "")
 		previewOrigin.TextColor3 = Theme.Color.brass
@@ -794,6 +817,7 @@ function Outfitter.mount(gui: ScreenGui)
 		elseif TILES.Enabled and def.brass and not canUse(profile.owned or {}, def.id) then
 			-- a BUY the purse can't cover answers with the dull knock of a refused use
 			actionConnection = action.Activated:Connect(function()
+				shopSignal("shop_refused", def.id, def.brass or 0)
 				sound("Deny")
 				refuse()
 			end)
@@ -1091,6 +1115,7 @@ function Outfitter.mount(gui: ScreenGui)
 		end
 		for i, category in categories do
 			local function choose()
+				shopSignal("shop_tab", category)
 				selectedCategory = category
 				selectedId = nil
 				renderTabs()

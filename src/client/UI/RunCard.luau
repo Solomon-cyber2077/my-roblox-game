@@ -10,6 +10,8 @@
 	leaves them unready in the hall and closes the card; the backdrop just closes it. H hides the
 	buttons and the hint for a clean screenshot. Only the ended run's members see AGAIN.
 	INVITE (UI/Invite) opens Roblox's invite prompt; hidden when this player may not invite.
+	GOOD RUN? YES / NO sits above the ticket on a player's 2nd finished run and every 3rd after
+	(Logic/Signals.askRating); one tap, sent once (RateRun, telemetry only), then it thanks and goes.
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -19,6 +21,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local RunTicketModel = require(ReplicatedStorage.Shared.Logic.RunTicketModel)
 local Catalog = require(ReplicatedStorage.Shared.Logic.Catalog)
+local Signals = require(ReplicatedStorage.Shared.Logic.Signals)
 
 local Net = require(script.Parent.Parent.Net)
 local Registry = require(script.Parent.Parent.Registry)
@@ -40,6 +43,10 @@ local countLabel: TextLabel
 local inviteButton: TextButton
 local inviteAllowed = false
 local hint: TextLabel
+local rating: Frame -- GOOD RUN? YES / NO
+local ratingLabel: TextLabel
+local ratingButtons: { TextButton } = {}
+local ratedFor: string? = nil -- the run this player already rated
 
 -- The H hint names a key: only where there is a keyboard (a phone has no H). Android phones
 -- report KeyboardEnabled with no keyboard attached, so a touch screen without a mouse counts as none.
@@ -145,6 +152,7 @@ local function show()
 		countLabel.Parent = root
 		inviteButton.Parent = root
 		hint.Parent = root
+		rating.Parent = root
 		ticket:Destroy()
 	end
 	local built, play = RunTicket.build(runData(), Z + 1, true)
@@ -159,8 +167,19 @@ local function show()
 	countLabel.Parent = built
 	inviteButton.Parent = built
 	hint.Parent = built
+	rating.Parent = built
 	closeButton.Visible = true
 	hint.Visible = hasKeyboard()
+	local profile = Registry.StateController.GetPrivate({ "profile" })
+	local runs = if type(profile) == "table" and type(profile.stats) == "table"
+		then profile.stats.runs or 0
+		else 0
+	local runId = Registry.StateController.Get({ "run", "runId" })
+	rating.Visible = Signals.askRating(runs) and runId ~= nil and ratedFor ~= runId
+	ratingLabel.Text = "GOOD RUN?"
+	for _, button in ratingButtons do
+		button.Visible = true
+	end
 	refreshAgain()
 
 	shownAt = os.clock()
@@ -173,6 +192,9 @@ local function show()
 		if input.KeyCode == Enum.KeyCode.H then
 			closeButton.Visible = not closeButton.Visible
 			hint.Visible = closeButton.Visible and hasKeyboard()
+			if not closeButton.Visible then
+				rating.Visible = false
+			end
 			refreshAgain()
 		elseif input.KeyCode == Enum.KeyCode.ButtonA then
 			pressAgain()
@@ -298,6 +320,72 @@ function RunCard.mount(gui: ScreenGui)
 	hint.ZIndex = Z + 12
 	hint.TextStrokeColor3 = Theme.Color.black
 	hint.TextStrokeTransparency = 0.25
+
+	-- GOOD RUN? above the ticket's top edge, in the hint's lettering; the buttons are the leather tabs
+	rating = Ui.new("Frame", {
+		Name = "Rating",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 0, -8),
+		Size = UDim2.fromOffset(300, 34),
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = Z + 12,
+		Parent = root,
+	})
+	ratingLabel = Ui.text({
+		Name = "Question",
+		Text = "GOOD RUN?",
+		Font = Theme.Font.type,
+		TextSize = 16,
+		Color = Theme.Color.bone,
+		Position = UDim2.fromOffset(0, 0),
+		Size = UDim2.new(0, 132, 1, 0),
+		XAlign = Enum.TextXAlignment.Right,
+	})
+	ratingLabel.ZIndex = Z + 12
+	ratingLabel.TextStrokeColor3 = Theme.Color.black
+	ratingLabel.TextStrokeTransparency = 0.25
+	ratingLabel.Parent = rating
+	local function rate(good: boolean)
+		local runId = Registry.StateController.Get({ "run", "runId" })
+		if ratedFor == runId then
+			return
+		end
+		ratedFor = runId
+		Net.Fire("RateRun", good)
+		ratingLabel.Text = "THANK YOU"
+		for _, button in ratingButtons do
+			button.Visible = false
+		end
+		if good then
+			local seen = Registry.SeenController
+			if seen then
+				seen.AfterGoodRun()
+			end
+		end
+		task.delay(1.2, function()
+			if ratedFor == runId then
+				rating.Visible = false
+			end
+		end)
+	end
+	local choices: { { label: string, good: boolean } } = {
+		{ label = "YES", good = true },
+		{ label = "NO", good = false },
+	}
+	for i, choice in choices do
+		local button = Ui.button(choice.label, "Secondary", function()
+			rate(choice.good)
+		end, {
+			Name = choice.label,
+			Size = UDim2.fromOffset(66, 30),
+			Position = UDim2.fromOffset(140 + (i - 1) * 74, 2),
+			TextSize = 15,
+		})
+		button.ZIndex = Z + 13
+		button.Parent = rating
+		table.insert(ratingButtons, button)
+	end
 
 	-- keep gamepad selection on AGAIN (or DEPOT) while the ticket is up
 	GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function()

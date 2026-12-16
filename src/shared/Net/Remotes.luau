@@ -53,6 +53,11 @@ local Remotes: { [string]: RemoteDef } = {
 	},
 	-- a screen or camera this client opened (telemetry only; Config/Telemetry ClientFeatures)
 	FeatureSeen = { direction = "ToServer", args = { "id" }, rate = 1, burst = 6 },
+	-- something this client saw or did that the server can't see: a prompt shown, a sign on screen, a shop
+	-- item looked at, chat count, a script error (telemetry only; Logic/Signals ClientKinds)
+	Seen = { direction = "ToServer", args = { "id", "id", "reading" }, rate = 3, burst = 30 },
+	-- the run card's "good run?": true yes, false no (telemetry only; once per player per run)
+	RateRun = { direction = "ToServer", args = { "boolean" }, rate = 1, burst = 2 },
 	-- a step on the way onto a train (telemetry only; Config/Telemetry BoardSteps)
 	BoardStep = { direction = "ToServer", args = { "id" }, rate = 1, burst = 6 },
 	-- the tutorial ride's welcome card: true RIDE ALONG, false SKIP (Services/TutorialService)

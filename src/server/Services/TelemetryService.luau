@@ -26,19 +26,23 @@ local AnalyticsService = game:GetService("AnalyticsService")
 local BadgeService = game:GetService("BadgeService")
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ScriptContext = game:GetService("ScriptContext")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config.Telemetry)
+local Cosmetics = require(Shared.Config.Cosmetics)
 local Tuning = require(Shared.Config.Tuning)
 local Experiments = require(Shared.Logic.Experiments)
 local Retry = require(Shared.Logic.Retry)
 local Telemetry = require(Shared.Logic.Telemetry)
 local TelemetrySink = require(Shared.Logic.TelemetrySink)
+local Signals = require(Shared.Logic.Signals)
 local Trail = require(Shared.Logic.Trail)
 local Woven = require(Shared.Logic.Woven)
 local Safe = require(Shared.Util.Safe)
@@ -49,6 +53,14 @@ local Registry = require(script.Parent.Parent.Registry)
 local StateService = require(script.Parent.StateService)
 
 local T = Tuning.Telemetry
+local S = Config.Signals
+-- Brass list prices of everything the shop sells for Brass (the wallet record's "can buy" test)
+local BRASS_PRICES: { [string]: number } = {}
+for _, def in Cosmetics.List do
+	if def.brass then
+		BRASS_PRICES[def.id] = def.brass
+	end
+end
 local FIELD_KEYS = {
 	Enum.AnalyticsCustomFieldKeys.CustomField01.Name,
 	Enum.AnalyticsCustomFieldKeys.CustomField02.Name,
@@ -82,6 +94,15 @@ type Visitor = {
 	trailRows: number, -- trail, still, lull and input records kept this session (capped at TRAIL_CAP)
 	stillSpot: { string }?, -- where the current stand-still began: spot and nearest prompt
 	inputAt: number?, -- last input summary taken
+	seenCounts: { [string]: number }, -- client Seen reports kept this session, per kind (Logic/Signals)
+	seenKeys: { [string]: boolean }, -- client Seen reports already kept (kind|detail)
+	posX: number?, -- the last kept position sample (pos records: the heatmaps)
+	posZ: number?,
+	posAt: number?,
+	posTick: number, -- the last position check
+	posRows: number, -- pos and at records kept this session (capped at Signals PositionCap)
+	zone: string?, -- the hall zone the player is in (nearest prompt, or "floor")
+	zoneAt: number?, -- when they entered it
 }
 
 type Participant = {
@@ -98,6 +119,7 @@ type Participant = {
 	firstStopOff: boolean, -- observed off the train at the first stop
 	firstStopBack: boolean, -- observed back aboard after firstStopOff
 	lootToBoard: number?, -- seconds from that loot to their latest boarding after it
+	bonusDay: number?, -- the profile's daily-bonus day at run start (a change at payout = bonus claimed)
 }
 
 type Run = {
@@ -196,6 +218,10 @@ local function round(x: number, digits: number): number
 	return math.floor(x * m + 0.5) / m
 end
 
+-- where a player stands when something happens (downs, grabs, loot, sightings): set further down,
+-- beside the movement sampler it shares its helpers with
+local markSpot: (player: Player, what: string) -> () = function() end
+
 -- Public API -------------------------------------------------------------------------------
 
 function TelemetryService.Event(player: Player, name: string, value: number, fields: Fields)
@@ -260,6 +286,20 @@ function TelemetryService.Brass(player: Player, flow: string, amount: number, ba
 		return
 	end
 	keep(player, `brass_{string.lower(flow)}`, amount, { transaction, sku, false })
+	if sku == "run_payout" then
+		-- the daily first-run bonus: the profile's bonus day moved during this run's payout
+		local current = run
+		local participant = current and current.byPlayer[player]
+		local profile: any = DataService.GetProfile(player)
+		if participant and profile and profile.daily then
+			local before = participant.bonusDay or 0
+			local now = profile.daily.lastBonusDay or 0
+			if now ~= before then
+				keep(player, "daily_bonus", amount, { "claimed", `gap{now - before}`, "-" })
+				participant.bonusDay = now
+			end
+		end
+	end
 	diagnose(player, "economy", `{flow} {sku}`, amount, { transaction, false, false })
 	Safe.call("Telemetry.Brass", function()
 		AnalyticsService:LogEconomyEvent(
@@ -466,6 +506,74 @@ local function participate(current: Run, player: Player, entry: string): Partici
 	return participant
 end
 
+-- Run-start signals, kept in the recorder: what each rider wears, whether a livery buyer's own livery
+-- is the one on the train, crew members carried over from this server's last run, and Roblox friends
+-- in the crew.
+local lastCrew: { [number]: boolean }? = nil
+local function runStartSignals(current: Run)
+	local ids: { number } = {}
+	for _, participant in current.order do
+		table.insert(ids, participant.player.UserId)
+	end
+	local repeats = Signals.repeatCrew(lastCrew, ids)
+	local nextCrew: { [number]: boolean } = {}
+	for _, id in ids do
+		nextCrew[id] = true
+	end
+	lastCrew = nextCrew
+	local chosen: any = nil
+	local cosmetic = Registry.CosmeticService
+	if cosmetic then
+		local ok, def = pcall(cosmetic.ChooseLivery)
+		if ok then
+			chosen = def
+		end
+	end
+	for _, participant in current.order do
+		local player = participant.player
+		local profile: any = DataService.GetProfile(player)
+		if profile then
+			participant.bonusDay = if profile.daily then profile.daily.lastBonusDay else nil
+			local equipped = profile.equipped or {}
+			keep(player, "wearing", 0, {
+				tostring(equipped.Lantern or "-"),
+				tostring(equipped.Livery or "-"),
+				tostring(equipped.Uniform or "-"),
+			})
+			local mine = equipped.Livery
+			local def = if type(mine) == "string" then Cosmetics.ById[mine] else nil
+			if def and not def.default and chosen then
+				keep(player, "livery", 0, {
+					if chosen.id == mine then "mine_shown" else "mine_hidden",
+					tostring(chosen.id),
+					"-",
+				})
+			end
+		end
+		keep(player, "crew", repeats, { tostring(current.crewSize), "repeat_from_last_run", "-" })
+	end
+	if #current.order > 1 then
+		-- IsFriendsWith asks Roblox, so it runs off the run's own thread
+		task.spawn(function()
+			for _, participant in current.order do
+				local player = participant.player
+				local friends = 0
+				for _, other in current.order do
+					if other ~= participant and connected(player) then
+						local ok, yes = pcall(player.IsFriendsWithAsync, player, other.player.UserId)
+						if ok and yes then
+							friends += 1
+						end
+					end
+				end
+				if connected(player) then
+					keep(player, "crew_friends", friends, { tostring(current.crewSize), "-", "-" })
+				end
+			end
+		end)
+	end
+end
+
 local function beginRun()
 	local crew = Registry.CrewService.MemberPlayers()
 	table.sort(crew, function(a, b)
@@ -488,6 +596,7 @@ local function beginRun()
 	for _, player in crew do
 		participate(current, player, entry)
 	end
+	Safe.call("Telemetry.runStartSignals", runStartSignals, current)
 	crewEvent(current, "run_started", 1, {
 		Telemetry.crewSize(current.crewSize),
 		tostring(tier),
@@ -658,6 +767,10 @@ local function setOutcome(player: Player, outcome: string)
 	end
 end
 
+-- the last run that ended on this server: who rode it and how long, for the run card's "good run?"
+local lastEnded: { id: string, members: { [Player]: boolean }, minutes: number }? = nil
+local rated: { [Player]: string } = {}
+
 local function endRun(current: Run)
 	closeStop(current)
 	local outcome = string.lower((StateService.Get({ "run", "outcome" }) :: string?) or "aborted")
@@ -665,6 +778,11 @@ local function endRun(current: Run)
 		return
 	end
 	local minutes = (os.clock() - current.startedAt) / 60
+	local members: { [Player]: boolean } = {}
+	for _, participant in current.order do
+		members[participant.player] = true
+	end
+	lastEnded = { id = current.id, members = members, minutes = minutes }
 	local crewSize = Telemetry.crewSize(current.crewSize)
 	crewEvent(current, "run_ended", round(minutes, 2), { outcome, crewSize, Telemetry.runDuration(minutes) })
 	crewEvent(current, "run_progress", current.stopsReached, {
@@ -805,6 +923,7 @@ function TelemetryService.Looted(player: Player)
 			firstStopProgress(participant, "looted", now - current.openAt)
 		end
 		participant.lootAt = now
+		markSpot(player, "loot")
 	end
 end
 
@@ -869,10 +988,10 @@ local function spotOf(root: BasePart): string
 	return string.sub(table.concat(chain, "/", 1, math.min(#chain, 2)), 1, 40)
 end
 
-local function nearestPrompt(root: BasePart): string
+local function nearestPrompt(root: BasePart, radius: number?): string
 	nearParams.FilterDescendantsInstances = characters()
 	local best, bestDist = "-", math.huge
-	for _, part in Workspace:GetPartBoundsInRadius(root.Position, T.StillPromptStuds, nearParams) do
+	for _, part in Workspace:GetPartBoundsInRadius(root.Position, radius or T.StillPromptStuds, nearParams) do
 		for _, child in part:GetDescendants() do
 			if child:IsA("ProximityPrompt") and child.Enabled then
 				local d = (part.Position - root.Position).Magnitude
@@ -928,9 +1047,87 @@ local function trailTick(player: Player, visitor: Visitor, now: number)
 	end
 end
 
+-- Heatmaps (recorder only): where a player is, every PositionEverySeconds, in the hall and when off the
+-- train at a stop. A sample is kept when they moved PositionMinStuds or PositionMaxSeconds went by:
+--   pos  {where, "x<x> z<z>", zone}          value = height (y), so stairs and levels read apart
+--   zone {new zone, old zone, where}         value = seconds spent in the old zone (hall only)
+-- The hall zone is the nearest prompt within ZoneStuds (Board, Outfitter, Ledger, Supplies, a seat...) or
+-- "floor"; leaving the hall closes it as "left_hall".
+local function posTick(player: Player, visitor: Visitor, now: number)
+	if now - visitor.posTick < S.PositionEverySeconds then
+		return
+	end
+	visitor.posTick = now
+	local root = rootOf(player)
+	if root == nil then
+		return
+	end
+	local current = run
+	local inRun = current ~= nil and current.byPlayer[player] ~= nil
+	local phase = Registry.RunDirector.Phase()
+	local hall = not inRun or phase == "Lobby" or phase == "Countdown"
+	local atStop = inRun and STOP_PHASES[phase] == true and not Registry.CrewService.IsAboard(player)
+	local zone = "-"
+	if hall then
+		local label = nearestPrompt(root, S.ZoneStuds)
+		zone = if label == "-" then "floor" else label
+		if zone ~= visitor.zone then
+			if visitor.zone and visitor.zoneAt then
+				keep(player, "zone", round(now - visitor.zoneAt, 1), { zone, visitor.zone, whereNow() })
+			end
+			visitor.zone, visitor.zoneAt = zone, now
+		end
+	elseif visitor.zone and visitor.zoneAt then
+		keep(player, "zone", round(now - visitor.zoneAt, 1), { "left_hall", visitor.zone, whereNow() })
+		visitor.zone, visitor.zoneAt = nil, nil
+	end
+	if not hall and not atStop then
+		return
+	end
+	local pos = root.Position
+	if
+		visitor.posRows < S.PositionCap
+		and Signals.keepPosition(
+			visitor.posX,
+			visitor.posZ,
+			visitor.posAt,
+			pos.X,
+			pos.Z,
+			now,
+			S.PositionMinStuds,
+			S.PositionMaxSeconds
+		)
+	then
+		visitor.posRows += 1
+		visitor.posX, visitor.posZ, visitor.posAt = pos.X, pos.Z, now
+		keep(
+			player,
+			"pos",
+			round(pos.Y, 0),
+			{ whereNow(), `x{math.round(pos.X)} z{math.round(pos.Z)}`, zone }
+		)
+	end
+end
+
+--   at {what, where, "x<x> z<z>"}   value 1: a down, a grab, a loot or a Hollow first seen, where it happened
+markSpot = function(player: Player, what: string)
+	local visitor = visitors[player]
+	local root = rootOf(player)
+	if visitor == nil or root == nil or visitor.posRows >= S.PositionCap then
+		return
+	end
+	visitor.posRows += 1
+	local pos = root.Position
+	keep(player, "at", 1, { what, whereNow(), `x{math.round(pos.X)} z{math.round(pos.Z)}` })
+end
+
 -- The player is leaving: close the open window, stand-still and lull.
 local function trailLeave(player: Player, visitor: Visitor)
 	local now = os.clock()
+	if visitor.zone and visitor.zoneAt then
+		-- the last place they were in the hall before they left the game
+		keep(player, "zone_last", round(now - visitor.zoneAt, 1), { visitor.zone, whereNow(), "-" })
+	end
 	local root = rootOf(player)
 	local ended = Trail.endStill(visitor.trail, now, T.StillSeconds)
 	if ended then
@@ -998,6 +1195,8 @@ local QUIET_REMOTES: { [string]: boolean } = {
 	FeatureSeen = true,
 	BoardStep = true,
 	InputSummary = true,
+	Seen = true,
+	RateRun = true,
 	SkillCheck = true,
 	Rescue = true,
 	Grasp = true,
@@ -1023,6 +1222,34 @@ function TelemetryService.Act(player: Player, verb: string, what: any, where: st
 		keepTrail(player, visitor, "lull", gap, { whereNow(), since or "-", `ended:{verb}` })
 	end
 	keep(player, "act", 1, { verb, short(what), where or whereNow() })
+end
+
+-- Something the client saw or did that the server can't see (remote Seen; Logic/Signals ClientKinds):
+-- seen {kind, detail, where}. Kinds the list doesn't name, repeats of a once-kind and anything past
+-- a kind's cap are dropped.
+function TelemetryService.Seen(player: Player, kind: string, detail: string, value: number)
+	local visitor = visitors[player]
+	if visitor == nil or Signals.accept(visitor.seenCounts, visitor.seenKeys, kind, detail) == nil then
+		return
+	end
+	keep(player, "seen", round(value, 1), { kind, detail, whereNow() })
+end
+
+-- The run card's "good run?" (remote RateRun): once per player per ended run, only from its riders.
+function TelemetryService.RateRun(player: Player, good: boolean)
+	local ended = lastEnded
+	if ended == nil or not ended.members[player] or rated[player] == ended.id then
+		return
+	end
+	rated[player] = ended.id
+	local rating = if good then "up" else "down"
+	TelemetryService.Event(
+		player,
+		"run_rating",
+		round(ended.minutes, 1),
+		{ rating, TelemetryService.Device(player), experienceOf(player) }
+	)
+	keep(player, "rating", if good then 1 else 0, { rating, string.sub(ended.id, 1, 12), "-" })
 end
 
 -- The warning sounds a player's client played at the stop that just left (Controllers/HealthController):
@@ -1101,6 +1328,24 @@ end
 -- "join to first Hollow in line of sight" (an unobstructed line, not proof they looked).
 local hollowSeen: { [Player]: boolean } = {}
 function TelemetryService.HollowSeen(player: Player)
+	-- fear (recorder only): once per player and stop, how far they moved in the FearSeconds after seeing
+	-- a Hollow, and whether they ended up aboard: fleeing, freezing or ignoring it
+	local current = run
+	local root = rootOf(player)
+	if current and current.stop and root and once(`fear|{current.id}|{current.stop}|{player.UserId}`) then
+		local from = root.Position
+		markSpot(player, "hollow_seen")
+		task.delay(S.FearSeconds, function()
+			local after = rootOf(player)
+			if after and connected(player) then
+				keep(player, "fear", round((after.Position - from).Magnitude, 1), {
+					whereNow(),
+					aboardOf(player),
+					`in{S.FearSeconds}s`,
+				})
+			end
+		end)
+	end
 	if hollowSeen[player] then
 		return
 	end
@@ -1277,6 +1522,7 @@ function TelemetryService.Eliminated(player: Player, cause: string)
 		return
 	end
 	participant.eliminations += 1
+	markSpot(player, `down_{string.lower(cause)}`)
 	local stop, since = stopNow(current)
 	TelemetryService.Event(
 		player,
@@ -1334,6 +1580,7 @@ function TelemetryService.Grabbed(player: Player, kind: string)
 	if visitor then
 		visitor.lastGrab = { kind = kind, at = os.clock(), escaped = false }
 	end
+	markSpot(player, `grab_{string.lower(kind)}`)
 	milestone(player, "grab", 1)
 end
 
@@ -1381,6 +1628,8 @@ function TelemetryService.ClientHealth(
 	visitor.healthReports += 1
 	local device = visitor.device
 	local scene = Telemetry.scene(Registry.RunDirector.Phase())
+	-- network ping in every scene (recorder only); value in milliseconds
+	keep(player, "ping", round(player:GetNetworkPing() * 1000, 0), { scene, device, "-" })
 	TelemetryService.Event(player, "client_fps", round(fps, 1), { Telemetry.fps(fps), device, scene })
 	TelemetryService.Event(
 		player,
@@ -1583,6 +1832,10 @@ local function onPlayerAdded(player: Player)
 		acts = 0,
 		trail = Trail.new(os.clock()),
 		trailRows = 0,
+		seenCounts = {},
+		seenKeys = {},
+		posTick = 0,
+		posRows = 0,
 	}
 	visitors[player] = visitor
 	-- server arrival, before any wait on the profile or device: value is the UTC start (os.time),
@@ -1601,6 +1854,28 @@ local function onPlayerAdded(player: Player)
 			keep(player, "launch_tag", 1, { tag })
 		end
 	end
+	-- how they came and who with (recorder only): followed a friend in, came by an invite, voice chat
+	local referred: any = joinData and (joinData :: any).ReferredByPlayerId
+	local followed = player.FollowUserId ~= 0
+	task.spawn(function()
+		local voice = "unknown"
+		local found, service = pcall(game.GetService, game, "VoiceChatService")
+		if found and service then
+			local fine, enabled = pcall(function(): any
+				return (service :: any):IsVoiceEnabledForUserIdAsync(player.UserId)
+			end)
+			if fine then
+				voice = if enabled then "voice_on" else "voice_off"
+			end
+		end
+		if connected(player) then
+			keep(player, "social", 1, {
+				if followed then "followed_friend" else "not_followed",
+				if type(referred) == "number" and referred ~= 0 then "invited" else "not_invited",
+				voice,
+			})
+		end
+	end)
 	-- the arriving end of a CarService teleport: the token its transfer_out kept on the other server
 	local data: any = joinData and joinData.TeleportData
 	if type(data) == "table" and type(data.trace) == "string" then
@@ -1654,6 +1929,7 @@ local function onPlayerRemoving(player: Player, reason: Enum.PlayerExitReason?)
 	sessionCohorts[player] = nil
 	hollowSeen[player] = nil
 	featureAt[player] = nil
+	rated[player] = nil
 	local visitor = visitors[player]
 	if visitor == nil then
 		return
@@ -1674,6 +1950,22 @@ local function onPlayerRemoving(player: Player, reason: Enum.PlayerExitReason?)
 			round(os.clock() - visitor.lastOutcomeAt, 1),
 			{ visitor.lastOutcome, visitor.device, experience }
 		)
+	end
+	-- the Brass wallet on leaving (recorder only): balance, whether it could buy the cheapest item
+	-- not owned yet (saving, or nothing tempts), and how many items are owned
+	local profile: any = DataService.GetProfile(player)
+	if profile then
+		local owned = profile.owned or {}
+		local count = 0
+		for _ in owned do
+			count += 1
+		end
+		local brass = profile.brass or 0
+		keep(player, "wallet", brass, {
+			Signals.brass(brass),
+			Signals.wallet(brass, Signals.cheapestUnowned(BRASS_PRICES, owned)),
+			`owned{count}`,
+		})
 	end
 	trailLeave(player, visitor)
 	-- after CrewService's own PlayerRemoving hook has had its turn, keep the records and let go
@@ -1732,6 +2024,7 @@ local function poll()
 		end
 		if not visitor.left and connected(player) then
 			trailTick(player, visitor, now)
+			posTick(player, visitor, now)
 		end
 	end
 end
@@ -1799,6 +2092,76 @@ function TelemetryService.Start()
 				if first == nil then remote else `{remote}|{short(first)}`
 			)
 		end
+	end)
+	Registry.NetService.Handle("Seen", function(player, kind: string, detail: string, value: number)
+		TelemetryService.Seen(player, kind, detail, value)
+	end)
+	Registry.NetService.Handle("RateRun", function(player, good: boolean)
+		TelemetryService.RateRun(player, good)
+	end)
+	-- every Roblox purchase prompt that closes, bought or cancelled (robux_prompt; recorder "robux":
+	-- item, result, runs played and minutes into the session)
+	local productItem: { [number]: string } = {}
+	local productPrice: { [number]: number } = {}
+	local passItem: { [number]: string } = {}
+	local passPrice: { [number]: number } = {}
+	for _, def in Cosmetics.List do
+		if def.robux and def.robux.productId then
+			productItem[def.robux.productId] = def.id
+			productPrice[def.robux.productId] = def.robux.price
+		end
+		if def.gamePass and def.gamePass.id then
+			passItem[def.gamePass.id] = def.id
+			passPrice[def.gamePass.id] = def.gamePass.price
+		end
+	end
+	for _, pack in Cosmetics.Packs do
+		if pack.robux.productId then
+			productItem[pack.robux.productId] = pack.id
+			productPrice[pack.robux.productId] = pack.robux.price
+		end
+	end
+	local function robuxClosed(player: Player, item: string?, price: number?, bought: boolean)
+		if not connected(player) then
+			return
+		end
+		local id = if item and table.find(Config.Vocab.ShopItem, item) then item else "other"
+		local result = if bought then "bought" else "cancelled"
+		local profile: any = DataService.GetProfile(player)
+		local runs = if profile and profile.stats then profile.stats.runs or 0 else 0
+		local visitor = visitors[player]
+		local minutes = if visitor then round((os.clock() - visitor.joinedAt) / 60, 1) else 0
+		TelemetryService.Event(
+			player,
+			"robux_prompt",
+			price or 0,
+			{ id, result, TelemetryService.Device(player) }
+		)
+		keep(player, "robux", price or 0, { id, result, `runs{runs} min{minutes}` })
+	end
+	local market = MarketplaceService :: any
+	market.PromptProductPurchaseFinished:Connect(function(userId: number, productId: number, bought: boolean)
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			robuxClosed(player, productItem[productId], productPrice[productId], bought)
+		end
+	end)
+	market.PromptGamePassPurchaseFinished:Connect(function(player: Player, passId: number, bought: boolean)
+		robuxClosed(player, passItem[passId], passPrice[passId], bought)
+	end)
+	-- server script errors (recorder only, on the first player in the server, capped per server)
+	local serverErrors = 0
+	ScriptContext.Error:Connect(function(message: string, _trace: string, source: Instance?)
+		local player = next(visitors)
+		if player == nil or serverErrors >= S.ServerErrorCap then
+			return
+		end
+		serverErrors += 1
+		keep(player, "server_error", 1, {
+			if source then Signals.id(source.Name) else "none",
+			Signals.id(string.sub(message, 1, 120)),
+			whereNow(),
+		})
 	end)
 	Registry.NetService.Handle("InputSummary", function(player, turn, jumps, taps, keys, away)
 		TelemetryService.InputSummary(player, turn, jumps, taps, keys, away)

@@ -8,6 +8,7 @@
 ]]
 
 local Config = script.Parent
+local Cosmetics = require(Config.Cosmetics)
 local Stations = require(Config.Stations)
 local Tuning = require(Config.Tuning)
 
@@ -22,6 +23,20 @@ local function stops(): { string }
 	end
 	table.insert(out, "between") -- on the line after a stop resolved, before the next one opens
 	table.insert(out, "village") -- the Emergency Village: between stops, not one of them
+	return table.freeze(out)
+end
+
+-- every cosmetic and pack id, Roblox Plus, and "other" (an id the catalog no longer lists)
+local function shopItems(): { string }
+	local out = {}
+	for _, def in Cosmetics.List do
+		table.insert(out, def.id)
+	end
+	for _, pack in Cosmetics.Packs do
+		table.insert(out, pack.id)
+	end
+	table.insert(out, "plus")
+	table.insert(out, "other")
 	return table.freeze(out)
 end
 
@@ -141,6 +156,9 @@ local Vocab = table.freeze({
 	SinceFirstVisit = list({ "0", "1-6", "7+" }), -- days from a player's first visit to a first use
 	UsedFirstDay = list({ "yes", "no" }),
 	ReturnGap = list({ "1", "2-6", "7+" }), -- days from the first visit to the first visit on a later day
+	ShopItem = shopItems(),
+	PromptResult = list({ "bought", "cancelled" }), -- how a Roblox purchase prompt closed
+	Rating = list({ "up", "down" }), -- the run card's "good run?"
 })
 
 export type EventDef = { fields: { string | false } }
@@ -223,6 +241,11 @@ local Events: { [string]: EventDef } = table.freeze({
 	-- once per player, on their first visit on a later UTC day than their first: one per feature,
 	-- saying whether they used it on that first day
 	came_back = event("Feature", "UsedFirstDay", "ReturnGap"),
+	-- a Roblox purchase prompt closed (product, pass or Plus); value: the item's listed Robux price.
+	-- Bought against cancelled per item is the shop's clearest "too dear" signal.
+	robux_prompt = event("ShopItem", "PromptResult", "Device"),
+	-- the run card's "good run?" (Logic/Signals.askRating); value: the run's minutes
+	run_rating = event("Rating", "Device", "Experience"),
 })
 
 -- Boarding and run-card signals reported by the client (remote BoardStep).
@@ -299,4 +322,30 @@ return table.freeze({
 	Economy = Economy,
 	Buckets = Buckets,
 	MaxCombinations = 8000, -- Roblox's limit per custom event
+	-- player signals kept in the recorder only (Services/TelemetryService, Logic/Signals)
+	Signals = table.freeze({
+		PositionEverySeconds = 3, -- hall and stop position samples (the heatmaps)
+		PositionMinStuds = 2, -- kept when moved this far since the last kept sample ...
+		PositionMaxSeconds = 15, -- ... or this long went by
+		PositionCap = 600, -- per server session (with downs, grabs and loot spots); keeps room under SinkMaxRecords
+		ZoneStuds = 14, -- the hall zone is the nearest prompt within this range, else "floor"
+		FearSeconds = 5, -- after a Hollow is first seen: how far the player moved in this long
+		ServerErrorCap = 30, -- server script errors kept per server
+		SignStuds = 45, -- a tracked sign counts as seen within this range, on screen, unblocked ...
+		SignSeconds = 1, -- ... for this long
+		ChatWindowSeconds = 30, -- the client's chat count goes up once per window (only if it sent any)
+		-- the Roblox notification opt-in after a "good run" yes: off until notifications can be sent
+		-- (a template on Creator Hub and a sender); Controllers/SeenController
+		NotifyOptIn = false,
+		-- what the client watches for on screen (Controllers/SeenController): instance names
+		Signs = table.freeze({
+			"DepartureBoard",
+			"OutfitterPrompt",
+			"LedgerPrompt",
+			"SuppliesPrompt",
+			"RouteBoard",
+			"DisplayTrain",
+			"StormWindow",
+		}),
+	}),
 })

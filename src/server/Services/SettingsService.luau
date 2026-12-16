@@ -78,6 +78,8 @@ function SettingsService.Start()
 			profile.settings[key] = Settings.clamp(key, value) or value
 		end)
 		Registry.TelemetryService.Feature(player, "settings", "changed")
+		-- which setting and what to (recorder only): a switch to Performance mid-run, or the volume down
+		Registry.TelemetryService.Act(player, "setting", `{key}={value}`)
 	end)
 end
 

@@ -7,6 +7,10 @@
 
 	Sections: dead time by phase (lulls), stand-still by phase and spot, the nearest prompts players
 	stood beside, idle input windows (no camera, taps or keys), and each session's last 30 seconds.
+	Player signals (Logic/Signals): the hall heatmap and zones, the busiest spots at each stop, where
+	players go down, get grabbed and loot, prompts shown against used, signs noticed, the shop funnel
+	per item (looked, pressed, bought, cancelled), wallets, what players wear, "good run?" answers, fear
+	reactions, friends and crews, settings changed, devices, ping, chat and errors.
 ]]
 
 local fs = require("@lune/fs")
@@ -179,5 +183,276 @@ table.insert(report, "")
 for _, line in lastLines do
 	table.insert(report, line)
 end
+-- Player signals -----------------------------------------------------------------------------
+
+local function bump(map: { [string]: number }, key: string, by: number?)
+	map[key] = (map[key] or 0) + (by or 1)
+end
+
+local function cleanId(text: string): string
+	local clean = string.gsub(text, "[^%w_]+", "_")
+	clean = string.gsub(clean, "^_+", "")
+	return string.sub((string.gsub(clean, "_+$", "")), 1, 48)
+end
+
+local function sorted(map: { [string]: number }): { string }
+	local keys: { string } = {}
+	for k in map do
+		table.insert(keys, k)
+	end
+	table.sort(keys, function(a, b)
+		return map[a] > map[b]
+	end)
+	return keys
+end
+
+local function list(title: string, map: { [string]: number }, limit: number?)
+	table.insert(report, "")
+	table.insert(report, `## {title}`)
+	table.insert(report, "")
+	local keys = sorted(map)
+	if #keys == 0 then
+		table.insert(report, "- none yet")
+	end
+	for i, k in keys do
+		if limit and i > limit then
+			break
+		end
+		table.insert(report, `- {k}: {map[k]}`)
+	end
+end
+
+local CELL = 8 -- studs per heatmap cell
+local hallCells: { [string]: number } = {}
+local stopCells: { [string]: { [string]: number } } = {}
+local events: { [string]: number } = {}
+local zoneTime: { [string]: number } = {}
+local zoneFirst: { [string]: number } = {}
+local zoneLast: { [string]: number } = {}
+local promptShown: { [string]: number } = {}
+local promptUsed: { [string]: number } = {}
+local signs: { [string]: number } = {}
+local shopLooked: { [string]: number } = {}
+local shopTabs: { [string]: number } = {}
+local shopPressed: { [string]: number } = {}
+local shopRefused: { [string]: number } = {}
+local shopBrass: { [string]: number } = {}
+local robux: { [string]: number } = {}
+local wallets: { [string]: number } = {}
+local wearing: { [string]: number } = {}
+local liveries: { [string]: number } = {}
+local ratings: { [string]: number } = {}
+local fearMoved: { [string]: { number } } = {}
+local fearAboard: { [string]: number } = {}
+local social: { [string]: number } = {}
+local crews: { [string]: number } = {}
+local settingsChanged: { [string]: number } = {}
+local devices: { [string]: number } = {}
+local gfx: { [string]: number } = {}
+local pings: { [string]: { number } } = {}
+local errors: { [string]: number } = {}
+local daily: { [string]: number } = {}
+local chatSessions, chatMessages = 0, 0
+
+local function cellOf(at: string): (number?, number?)
+	local x, z = string.match(at, "x(%-?%d+) z(%-?%d+)")
+	if x == nil or z == nil then
+		return nil, nil
+	end
+	return math.floor(tonumber(x) :: number / CELL), math.floor(tonumber(z) :: number / CELL)
+end
+
+for _, rows in sessions do
+	table.sort(rows, function(a, b)
+		return a.t < b.t
+	end)
+	local zones = 0
+	local chatted = false
+	for _, r in rows do
+		if r.name == "pos" then
+			local cx, cz = cellOf(r.f2)
+			if cx and cz then
+				if r.f1 == "lobby" or r.f1 == "countdown" then
+					bump(hallCells, `{cx},{cz}`)
+				elseif string.match(r.f1, "^stop") then
+					stopCells[r.f1] = stopCells[r.f1] or {}
+					bump(stopCells[r.f1], `{cx},{cz}`)
+				end
+			end
+		elseif r.name == "at" then
+			bump(events, `{r.f2} {r.f1}`)
+			local cx, cz = cellOf(r.f3)
+			if cx and cz and r.f1 ~= "loot" then
+				bump(events, `{r.f2} {r.f1} @ cell {cx},{cz}`)
+			end
+		elseif r.name == "zone" then
+			bump(zoneTime, r.f2, r.value)
+			if zones < 3 and r.f1 ~= "left_hall" then
+				zones += 1
+				bump(zoneFirst, `{zones}. {r.f1}`)
+			end
+		elseif r.name == "zone_last" then
+			bump(zoneLast, r.f1)
+		elseif r.name == "seen" then
+			if r.f1 == "prompt" then
+				bump(promptShown, r.f2)
+			elseif r.f1 == "sign" then
+				bump(signs, r.f2)
+			elseif r.f1 == "shop_item" then
+				bump(shopLooked, r.f2)
+			elseif r.f1 == "shop_tab" then
+				bump(shopTabs, r.f2)
+			elseif r.f1 == "shop_buy" then
+				bump(shopPressed, r.f2)
+			elseif r.f1 == "shop_refused" then
+				bump(shopRefused, r.f2)
+			elseif r.f1 == "chat" then
+				chatted = true
+				chatMessages += r.value
+			elseif r.f1 == "error" then
+				bump(errors, `client {r.f2}`)
+			elseif r.f1 == "device" then
+				bump(devices, `{r.f2}, short side {math.floor(r.value / 100) * 100}+ px`)
+			elseif r.f1 == "gfx" then
+				bump(gfx, `level {r.value}`)
+			end
+		elseif r.name == "act" then
+			if r.f1 == "interacted" then
+				bump(promptUsed, cleanId(r.f2))
+			elseif r.f1 == "setting" then
+				bump(settingsChanged, r.f2)
+			elseif r.f1 == "clicked" and string.match(r.f2, "^ShopPurchase|") then
+				bump(shopBrass, string.sub(r.f2, 14))
+			end
+		elseif r.name == "robux" then
+			bump(robux, `{r.f1} {r.f2}`)
+		elseif r.name == "wallet" then
+			bump(wallets, `{r.f2} ({r.f1} Brass)`)
+		elseif r.name == "wearing" then
+			bump(wearing, `lantern {r.f1}`)
+			bump(wearing, `livery {r.f2}`)
+			bump(wearing, `uniform {r.f3}`)
+		elseif r.name == "livery" then
+			bump(liveries, r.f1)
+		elseif r.name == "rating" then
+			bump(ratings, r.f1)
+		elseif r.name == "fear" then
+			add(fearMoved, r.f1, r.value)
+			if r.f2 == "on" then
+				bump(fearAboard, r.f1)
+			end
+		elseif r.name == "social" then
+			bump(social, r.f1)
+			bump(social, r.f2)
+			bump(social, r.f3)
+		elseif r.name == "crew_friends" then
+			bump(crews, `crew of {r.f1}: {r.value} friend(s) aboard`)
+		elseif r.name == "crew" then
+			bump(crews, `crew of {r.f1}: {r.value} from the last run`)
+		elseif r.name == "ping" then
+			add(pings, r.f1, r.value)
+		elseif r.name == "server_error" then
+			bump(errors, `server {r.f1}: {r.f2}`)
+		elseif r.name == "daily_bonus" then
+			bump(daily, r.f2)
+		end
+	end
+	if chatted then
+		chatSessions += 1
+	end
+end
+
+-- a text heatmap: one character per CELL x CELL studs, darker = more samples
+local function heatmap(cells: { [string]: number }): { string }
+	local minX, maxX, minZ, maxZ, top = math.huge, -math.huge, math.huge, -math.huge, 0
+	for key, n in cells do
+		local x, z = string.match(key, "(%-?%d+),(%-?%d+)")
+		local cx, cz = tonumber(x) :: number, tonumber(z) :: number
+		minX, maxX = math.min(minX, cx), math.max(maxX, cx)
+		minZ, maxZ = math.min(minZ, cz), math.max(maxZ, cz)
+		top = math.max(top, n)
+	end
+	if top == 0 or maxX - minX > 120 or maxZ - minZ > 120 then
+		return { "(no samples, or too spread out to draw)" }
+	end
+	local ramp = { ".", ":", "-", "=", "+", "*", "#", "@" }
+	local drawn =
+		{ "```", `x {minX * CELL}..{(maxX + 1) * CELL}, z {minZ * CELL} (top) to {(maxZ + 1) * CELL}` }
+	for cz = minZ, maxZ do
+		local row = {}
+		for cx = minX, maxX do
+			local n = cells[`{cx},{cz}`]
+			table.insert(row, if n then ramp[math.max(1, math.ceil(n / top * #ramp))] else " ")
+		end
+		table.insert(drawn, table.concat(row))
+	end
+	table.insert(drawn, "```")
+	return drawn
+end
+
+table.insert(report, "")
+table.insert(report, `# Player signals`)
+table.insert(report, "")
+table.insert(report, `## Hall heatmap ({CELL}-stud cells; @ busiest)`)
+table.insert(report, "")
+for _, line in heatmap(hallCells) do
+	table.insert(report, line)
+end
+list("Hall: seconds spent in each zone (nearest prompt, or floor)", zoneTime)
+list("Hall: the first three zones players went to", zoneFirst)
+list("Hall: the last zone before leaving the game", zoneLast)
+local stopNames: { string } = {}
+for stop in stopCells do
+	table.insert(stopNames, stop)
+end
+table.sort(stopNames)
+for _, stop in stopNames do
+	list(`{stop}: busiest {CELL}-stud cells`, stopCells[stop], 8)
+end
+list("Downs, grabs, loot and Hollow sightings (by stop, and where)", events, 40)
+local shownVsUsed: { [string]: number } = {}
+for k, n in promptShown do
+	shownVsUsed[`{k}: shown to {n}, used {promptUsed[k] or 0}`] = n
+end
+list("Prompts: shown (sessions) against used (times)", shownVsUsed, 60)
+list("Signs and fixtures players noticed (sessions)", signs)
+list("Shop: tabs opened", shopTabs)
+local funnel: { [string]: number } = {}
+for id, n in shopLooked do
+	funnel[`{id}: looked {n}, Robux BUY {shopPressed[id] or 0}, Brass bought {shopBrass[id] or 0}, too little Brass {shopRefused[id] or 0}`] =
+		n
+end
+list("Shop funnel per item", funnel)
+list("Robux prompts closed (item, result)", robux)
+list("Wallets on leaving", wallets)
+list("What riders wear at run start", wearing, 30)
+list("Livery buyers: their livery on the train or not", liveries)
+list('"Good run?" answers', ratings)
+local fear: { [string]: number } = {}
+for where, moved in fearMoved do
+	fear[`{where}: median {math.round(median(table.clone(moved)))} studs in 5 s, {fearAboard[where] or 0} of {#moved} ended aboard`] =
+		#moved
+end
+list("Fear: after first seeing a Hollow", fear)
+list("How they came (followed a friend, invited, voice)", social)
+list("Crews: friends aboard and players kept from the last run", crews)
+list("Settings changed (which, to what)", settingsChanged)
+list("Devices", devices)
+list("Graphics levels", gfx)
+local pingLines: { [string]: number } = {}
+for scene, values in pings do
+	pingLines[`{scene}: median {math.round(median(table.clone(values)))} ms over {#values} reports`] = #values
+end
+list("Ping by scene", pingLines)
+list("Daily first-run bonus claimed (days since the last one)", daily)
+table.insert(report, "")
+table.insert(report, `## Chat`)
+table.insert(report, "")
+table.insert(
+	report,
+	`- {chatSessions} of {sessionCount} sessions sent chat, {chatMessages} messages (counts only)`
+)
+list("Script errors", errors, 30)
+
 fs.writeFile(out, table.concat(report, "\n") .. "\n")
 print(`wrote {out} ({sessionCount} sessions)`)
