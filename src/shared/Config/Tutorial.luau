@@ -240,7 +240,8 @@ return table.freeze({
 			id = "Firebox",
 			tier = 1,
 			when = "Stoke",
-			text = "Long ride? Take the Workshop's front door to the footplate and stoke the fire.",
+			text = "Long ride? Stoke the fire on the footplate: click where it burns dull, walk to step back.",
+			touch = "Long ride? Stoke the fire on the footplate: tap where it burns dull, walk to step back.",
 		},
 		-- run 2: the skill check
 		{

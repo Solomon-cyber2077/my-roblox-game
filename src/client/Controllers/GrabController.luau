@@ -275,13 +275,19 @@ local function shaped(eye: Vector3, target: Vector3, body: BasePart, dt: number)
 		target = target:Lerp(body.Position + back * 30 + Vector3.yAxis * 1.5, ease)
 		eye += Vector3.yAxis * math.noise(since * 9, 1.3) * 0.14 * sway + Vector3.yAxis * 0.25 * kick
 	elseif lookMove == "Rise" then
-		-- lifted: you rise with his hand and the ground falls away under you
-		eye += Vector3.yAxis * 2.2 * ease
+		-- lifted by the throat: you rise with his hand and the ground falls away under you, choking, the view
+		-- jerking up at each squeeze of his grip
+		eye += Vector3.yAxis * (2.2 * ease + 0.3 * kick)
 		target = target:Lerp(body.Position - Vector3.yAxis * 8, 0.28 * ease)
+		roll = math.rad(3) * math.sin(since * 1.7) * ease
 	elseif lookMove == "Drop" then
 		-- slammed: one hard drop, then low
 		local k = math.exp(-since * 9)
-		eye += Vector3.yAxis * (3 * k - 0.8 * (1 - k))
+		-- then held down: the weight on your back drives the view lower at every tick and it never lifts
+		-- fully, a strained tremor under the load
+		local load = math.min(since / 6, 1)
+		eye += Vector3.yAxis * (3 * k - 0.8 * (1 - k) - 0.35 * kick - 0.3 * load)
+		eye += Vector3.new(math.noise(since * 11, 4.2), 0, math.noise(since * 11, 5.9)) * 0.05 * (1 - k)
 	elseif lookMove == "Jolts" then
 		-- hauled through the opening in short hard jolts
 		eye += (target - eye).Unit * 0.9 * kick
@@ -310,7 +316,9 @@ local function pulseColor(): Color3
 	local kind = own and own:GetAttribute("GrabKind") :: string?
 	local look = lookKind
 		or (if kind then GrabLook.look(kind, Tuning.GrabLook.Enabled, Tuning.BruteRemake.Enabled) else nil)
-	if look == "Cold" then
+	if look == "Cold" and kind == "Brute" then
+		return Color3.fromRGB(20, 14, 12) -- the Ember Watcher's: the dark of the vignette, no colour
+	elseif look == "Cold" then
 		return FROZEN_FLASH
 	elseif look == "Heat" then
 		return Color3.fromRGB(68, 36, 22) -- dark burnt soot: the edge ring keeps this colour through the hold (owner 2026-11-22: "too warm")
@@ -547,6 +555,7 @@ local function begin(model: Model, style: string)
 	finishFrom = Workspace:GetServerTimeNow()
 	finishAt = (model:GetAttribute("GrabFinishAt") :: number?) or finishFrom
 	downedShown = false -- a Downed grip change re-shows the panel: the loop hides it again
+	Trauma.hollow(kind)
 	Trauma.seize()
 	safely("look", function()
 		local look = GrabLook.look(kind, Tuning.GrabLook.Enabled, Tuning.BruteRemake.Enabled)
@@ -569,12 +578,12 @@ local function begin(model: Model, style: string)
 			Trauma.seepFor(math.min(0.8 * (finishAt - finishFrom), 4.5))
 		end
 		toneToken += 1
-		Overlay.woundTone(if look == "Cold" then FROZEN_BLOOD else nil)
+		Overlay.woundTone(if look == "Cold" and kind ~= "Brute" then FROZEN_BLOOD else nil)
 		if Registry.AudioController then
-			Registry.AudioController.GrabMuffle(look ~= nil, lookMove == "Lifted")
+			Registry.AudioController.GrabMuffle(look ~= nil, lookMove == "Lifted" or lookMove == "Rise")
 		end
 		if fresh or look == nil then
-			closeSound(look)
+			closeSound(if look and kind == "Brute" then "Heat" else look)
 		end
 		if lookMove == "Drop" then
 			Trauma.puff()
@@ -849,7 +858,8 @@ function GrabController.Bite(damage: number?)
 	Registry.CameraController.Shake(0.45 + 0.4 * strength)
 	Trauma.hit(strength)
 	audio("Hit", 0.75, 0.85)
-	if lookMove == "Pressed" then
+	if lookMove == "Pressed" or lookMove == "Rise" or lookMove == "Lifted" or lookMove == "Drop" then
+		-- squeezed, choked or pressed down harder at every tick: the screen and the view press in
 		Trauma.squeeze()
 		kick = 1
 	elseif lookMove == "Jolts" then

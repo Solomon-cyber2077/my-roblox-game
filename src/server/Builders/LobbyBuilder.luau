@@ -1136,7 +1136,7 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 			Enum.Material.Fabric
 		)
 	end
-	local outfitterSign = decor(Vector3.new(12, 2.4, 0.4), at(kx, 13.2, kz - 1.8), C.board)
+	local outfitterSign = decor(Vector3.new(13.4, 2.4, 0.4), at(kx, 13.2, kz - 1.8), C.board) -- its ends on the two posts
 	label(outfitterSign, Enum.NormalId.Front, "OUTFITTER", C.gilt)
 	local outfitter = block(
 		Vector3.new(12, 6, 4),
@@ -1281,7 +1281,8 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 			local y = 2.25 + k * 0.6
 			part(
 				Vector3.new(9.2, 0.42, 0.14),
-				CFrame.new(0, y, 1.08 + (y - 1.75) * math.tan(math.rad(12))) * Kit.angles(-12, 0, 0),
+				-- on the back of the uprights, leaning with them (they lean toward the seat)
+				CFrame.new(0, y, 1.175 - (y - 1.85) * math.tan(math.rad(12))) * Kit.angles(-12, 0, 0),
 				Kit.shade(C.SHELL_MAHOGANY, 0.96 + k * 0.04),
 				Enum.Material.WoodPlanks
 			)
@@ -1710,7 +1711,15 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 	end
 	local pendant =
 		Kit.neon(model, Vector3.new(0.8, 0.8, 0.8), at(tx + 4, 11, tz), C.warm, Enum.PartType.Ball)
-	Kit.post(model, 9, 0.12, at(tx + 4, 16, tz), C.iron, { material = Enum.Material.Metal, collide = false })
+	-- the rod reaches down to the lamp
+	Kit.post(
+		model,
+		9,
+		0.12,
+		at(tx + 4, 15.85, tz),
+		C.iron,
+		{ material = Enum.Material.Metal, collide = false }
+	)
 	fixtureLight(pendant, IL.Hall.Pendant)
 	for _, dz in { -6, 6 } do
 		local tableAt = at(tx - 6, 0, tz + dz)

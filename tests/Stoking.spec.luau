@@ -166,3 +166,30 @@ describe("The coal it saves", function()
 		expect(left).toBeCloseTo(cost * (1 - Stoking.most()))
 	end)
 end)
+
+describe("Firing from the stance", function()
+	it("takes a ready fire's coal in full only on the thin bed", function()
+		expect(Stoking.aim("Clean", true)).toBe("Clean")
+		expect(Stoking.aim("Clean", false)).toBe("Hot")
+	end)
+	it("leaves settling, smothered and damped shovelfuls as they were", function()
+		for _, result in { "Hot", "Smothered", "Damped" } do
+			expect(Stoking.aim(result :: any, true)).toBe(result)
+			expect(Stoking.aim(result :: any, false)).toBe(result)
+		end
+	end)
+	it("moves the thin bed after every shovelful, within the grate", function()
+		local beds = Config.Stance.Beds
+		for previous = 1, beds do
+			for _, roll in { 0, 0.3, 0.5, 0.7, 0.999 } do
+				local bed = Stoking.nextThin(previous, roll)
+				expect(bed >= 1 and bed <= beds).toBe(true)
+				expect(bed ~= previous).toBe(true)
+			end
+		end
+		for _, roll in { 0, 0.5, 0.999 } do
+			local bed = Stoking.nextThin(nil, roll)
+			expect(bed >= 1 and bed <= beds).toBe(true)
+		end
+	end)
+end)

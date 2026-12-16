@@ -506,6 +506,18 @@ local function buildTrackside(model: Model, x0: number, length: number, rng: Rng
 		Kit.block(model, Vector3.new(0.2, 0.2, 2), CFrame.new(x, base + 11.7, z + 1), iron, opts)
 		Kit.block(model, Vector3.new(0.9, 0.2, 0.9), CFrame.new(x, base + 11.2, z + 1.9), iron, opts)
 		Kit.block(model, Vector3.new(0.7, 0.12, 0.7), CFrame.new(x, base + 10.1, z + 1.9), iron, opts)
+		-- the lantern hangs from the arm on a short rod, and its glass is gone but the four corner bars are
+		-- left between the hood and the base, so neither plate hangs in the air
+		Kit.block(model, Vector3.new(0.1, 0.45, 0.1), CFrame.new(x, base + 11.45, z + 1.9), iron, opts)
+		for _, c in { { -0.3, -0.3 }, { 0.3, -0.3 }, { -0.3, 0.3 }, { 0.3, 0.3 } } do
+			Kit.block(
+				model,
+				Vector3.new(0.06, 1.08, 0.06),
+				CFrame.new(x + c[1], base + 10.65, z + 1.9 + c[2]),
+				iron,
+				opts
+			)
+		end
 	end
 	if not clearTrack(x0) and not clearTrack(x0 + length) then
 		return

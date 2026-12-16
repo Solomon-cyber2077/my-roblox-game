@@ -531,6 +531,8 @@ end
 -- Each frame while firing by hand is on: the fire drawn from the last shovelful (Logic/Stoking.look).
 -- Raises the flare while it roars and returns how far it is smothered dark (0..1); the curl of smoke,
 -- the coals' colour and the roar's level and pitch follow it.
+local thinPatch: BasePart? = nil
+
 local function stokeLook(rig: Rig): number
 	local at = rig.model:GetAttribute("FireAt")
 	local kind = rig.model:GetAttribute("FireKind")
@@ -554,6 +556,38 @@ local function stokeLook(rig: Rig): number
 		-- smothered coals choke to a dull red, nearly black, under the fresh coal: a failed shovel reads
 		-- from across the cab
 		hole.Color = (base :: Color3):Lerp(Color3.fromRGB(40, 10, 5), 0.9 * dim)
+		-- the bed burning thin (Config/Stoking.Stance, the train's ThinBed): a dull, darker patch across part
+		-- of the grate, flickering a little, where the next shovelful is wanted
+		local thin = rig.model:GetAttribute("ThinBed")
+		local patch = thinPatch
+		if type(thin) == "number" and dim < 0.5 then
+			if patch == nil then
+				local made = Instance.new("Part")
+				made.Name = "ThinBed"
+				made.Material = Enum.Material.Neon
+				made.Anchored = true
+				made.CanCollide = false
+				made.CanQuery = false
+				made.CanTouch = false
+				made.CastShadow = false
+				made.Parent = Workspace.CurrentCamera
+				thinPatch = made
+				patch = made
+			end
+			local stance = StokingConfig.Stance
+			local across = (thin - (stance.Beds + 1) / 2) * stance.BedWidth
+			local width = math.min(stance.BedWidth, hole.Size.Z / stance.Beds) - 0.01
+			local part = patch :: BasePart
+			part.Size = Vector3.new(0.02, hole.Size.Y * 0.8, width)
+			part.CFrame = hole.CFrame * CFrame.new(-hole.Size.X / 2 - 0.02, -hole.Size.Y * 0.08, 0)
+				+ hole.CFrame.LookVector * across
+			local flicker = math.noise(os.clock() * 3, thin) * 0.5 + 0.5
+			part.Color = Color3.fromRGB(62, 16, 6):Lerp(Color3.fromRGB(92, 26, 9), flicker)
+			part.Transparency = 0.1
+		elseif patch then
+			patch:Destroy()
+			thinPatch = nil
+		end
 		local roar = hole:FindFirstChild("FireboxRoar")
 		local cue = AudioConfig.FireboxRoar
 		if roar and roar:IsA("Sound") and cue then
@@ -578,10 +612,14 @@ local function track(model: Model, live: boolean)
 			local at = if hole and hole:IsA("BasePart") then hole.Position else nil
 			local audio = Registry.AudioController
 			local result = model:GetAttribute("StokeResult")
-			if audio then
-				audio.Play("StokeScrape", at)
-			end
-			task.delay(0.35, function()
+			-- timed to the body's swing (Config/Stoking.Swing): the blade scrapes into the heap, the coal
+			-- lands in the fire at the throw
+			task.delay(StokingConfig.Swing.Scoop, function()
+				if audio then
+					audio.Play("StokeScrape", at)
+				end
+			end)
+			task.delay(StokingConfig.Swing.Throw, function()
 				if result == "Clean" or result == "Hot" then
 					if audio then
 						audio.Play("StokeCoal", at)

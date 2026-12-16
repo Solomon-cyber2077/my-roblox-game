@@ -253,8 +253,9 @@ local Tuning = {
 		SprintFov = 9, -- degrees the camera widens at full sprint
 		BackpackSlots = 6,
 		HeavySpeedMultiplier = 0.86, -- per heavy item, stacking
-		JumpHeight = 7.2,
-		HeavyJumpHeight = 5.0,
+		-- lowered 2026-12-16 (owner: "reduce player jumps by enough so that they cannot jump walls"): was 7.2 / 5.0
+		JumpHeight = 3.6,
+		HeavyJumpHeight = 2.6,
 		HitSlowMultiplier = 0.7,
 		HitSlowSeconds = 0.6,
 		PositionTickHz = 10,
@@ -697,6 +698,12 @@ local Tuning = {
 		-- beyond Pull); closer, his heat pulls their lantern flames (Pull); at rescue distance they go out (Snuff,
 		-- the rescue reach of Config/Injury plus 2); a snuffed lantern relights Relight seconds after leaving
 		Heat = { Strike = 34, Pull = 18, Snuff = 8, Relight = 3 },
+		-- his light habits at a stop (owner 2026-12-16: "i didnt see it switching lamps on or off but nothing in
+		-- the air changed to signal that it was coming"): station lamps within Out studs of him go dark, within
+		-- Flicker they stutter, more often the nearer he is; they relight by themselves once he has gone.
+		-- Ash drifts in the air round you within Air studs of him, thicker as he nears (AshRate a second at
+		-- his closest; Performance draws AshPhone of it, never none)
+		Lamps = { Out = 20, Flicker = 55, Air = 80, AshRate = 26, AshPhone = 0.45 },
 		-- cunning, not snapping (owner 2026-11-19: "he might see someone but will take another path and catch them
 		-- off guard (in these moments only his footsteps sound because he lifts his shovel slightly off the
 		-- ground)"): having seen prey Min-Max studs off, he sometimes (Chance) swings wide and comes at them from
@@ -801,10 +808,11 @@ local Tuning = {
 		-- the Ember Watcher's pin is the skill check's second stage (owner 2026-11-18): faster checks, then the check
 		-- fades out; fully faded, or MaxMisses more misses, and the death begins (Logic/Grab.pinStage)
 		PinStage = {
-			Speed = 0.62, -- each turn of the marker takes this share of an ordinary turn
-			Gap = 0.55, -- and the next one comes this much sooner
-			FadeDelay = 2.4, -- seconds of fast checks before the check starts to fade
-			FadeSeconds = 4.0, -- from the first fade to gone
+			-- softened 2026-12-16 (owner: "the skill check's speed near tripled"): was 0.62 / 0.55 / 2.4 / 4.0
+			Speed = 0.85, -- each turn of the marker takes this share of an ordinary turn
+			Gap = 0.85, -- and the next one comes this much sooner
+			FadeDelay = 3.5, -- seconds of fast checks before the check starts to fade
+			FadeSeconds = 5.5, -- from the first fade to gone
 			MaxMisses = 3, -- misses after the pin that end it at once
 		},
 	},
@@ -1137,6 +1145,10 @@ local Tuning = {
 	SightCover = {
 		Group = "SightCover",
 		Eyes = "HollowEyes",
+		-- what your character can't see, your camera doesn't show (owner 2026-12-16: players looked over the
+		-- stalking cover with the camera): a Hollow hidden from your head by cover or a wall fades out on your
+		-- screen only, unless it is this close; its lights still glow. Checked every Every seconds per Hollow
+		Hide = { Enabled = true, Near = 7, Fade = 0.25, Every = 0.12 },
 	},
 	StationPhone = {
 		DetailUnder = 1, -- studs: plain, non-colliding station parts smaller than this become Detail

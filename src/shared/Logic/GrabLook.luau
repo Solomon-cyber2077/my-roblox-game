@@ -42,10 +42,9 @@ function GrabLook.look(kind: string, enabled: boolean, brute: boolean): Look?
 	if not enabled then
 		return nil
 	end
-	if kind == "Stalker" then
+	-- the Ember Watcher's grab uses the Stalker's screen (owner 2026-12-16); his own sound stays in your ear
+	if kind == "Stalker" or (kind == "Brute" and brute) then
 		return "Cold"
-	elseif kind == "Brute" and brute then
-		return "Heat"
 	end
 	return nil
 end

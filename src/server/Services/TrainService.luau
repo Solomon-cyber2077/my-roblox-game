@@ -56,6 +56,10 @@ type Leg = {
 local leg: Leg? = nil
 local stokePrompt: ProximityPrompt? = nil
 local stokeSeq = 0
+-- the fireman at the fire-hole (Config/Stoking.Stance): one at a time, and when they last threw
+local stoker: Player? = nil
+local stokerAt = 0
+local stokeRng = Random.new()
 local breachSeq = 0
 local lastBreachCar: string? = nil -- the car the last breach opened in (openBreach)
 local strainPress: (Player, number, number) -> () -- boiler strain presses (defined with StrainBegin)
@@ -206,13 +210,42 @@ local function openBreach(nearPlayer: boolean?)
 	Registry.TelemetryService.Beat("leak")
 end
 
+local function endStance()
+	local player = stoker
+	stoker = nil
+	local character = player and player.Character
+	if character then
+		character:SetAttribute("Stoking", nil)
+	end
+	if built then
+		built.model:SetAttribute("Stoker", nil)
+	end
+end
+
 local function tick(dt: number)
 	local phase = Registry.RunDirector.Phase()
+	-- the fireman steps back when the cruise ends, they leave the footplate or the game, or stand idle
+	local fireman = stoker
+	if fireman then
+		local character = fireman.Character
+		if
+			phase ~= "Cruise"
+			or leg == nil
+			or fireman.Parent == nil
+			or character == nil
+			or character:GetAttribute("Stoking") ~= true
+			or character:GetAttribute("GrabStyle") ~= nil
+			or not isAboard(fireman)
+			or Workspace:GetServerTimeNow() - stokerAt > StokingConfig.Stance.Idle
+		then
+			endStance()
+		end
+	end
 	if not RunRules.isRunPhase(phase) then
 		return
 	end
 	if stokePrompt then
-		stokePrompt.Enabled = leg ~= nil and phase == "Cruise"
+		stokePrompt.Enabled = leg ~= nil and phase == "Cruise" and stoker == nil
 	end
 	if leg and phase == "Cruise" then
 		local amount = math.min(leg.cost / leg.seconds * dt, leg.cost - leg.burned)
@@ -339,7 +372,7 @@ function TrainService.Init()
 		prompt.MaxActivationDistance = StokingConfig.Reach
 		prompt.Enabled = false
 		prompt.Triggered:Connect(function(player)
-			TrainService.Stoke(player)
+			TrainService.EnterStance(player)
 		end)
 		stokePrompt = prompt
 		-- a door each way between the workshop and the footplate: the tender has no corridor, so without
@@ -391,6 +424,14 @@ function TrainService.Init()
 end
 
 function TrainService.Start()
+	NetService.Handle("StokeThrow", function(player, bed: number)
+		TrainService.Stoke(player, bed)
+	end)
+	NetService.Handle("StokeLeave", function(player)
+		if stoker == player then
+			endStance()
+		end
+	end)
 	NetService.Handle("BuyUpgrade", function(player, upgradeId: string)
 		TrainService.BuyUpgrade(player, upgradeId)
 	end, isAboard)
@@ -759,6 +800,7 @@ function TrainService.EndLeg(): number?
 	if stokePrompt then
 		stokePrompt.Enabled = false
 	end
+	endStance()
 	publish()
 	return burned
 end
@@ -767,18 +809,70 @@ end
 -- is the crew's: read wrong it smothers or only scrapes and saves nothing. Clients draw the fire from the
 -- train model's FireAt (server time) / FireKind, and play each shovelful from StokeSeq / StokeResult
 -- (TrainVisualsController); no notice or HUD.
-function TrainService.Stoke(player: Player)
+-- Takes your place at the fire-hole (Config/Stoking.Stance), if nobody else is firing.
+function TrainService.EnterStance(player: Player)
+	local character = player.Character
+	if
+		not Stoking.on()
+		or leg == nil
+		or Registry.RunDirector.Phase() ~= "Cruise"
+		or not isAboard(player)
+		or character == nil
+		or (stoker ~= nil and stoker ~= player)
+	then
+		return
+	end
+	stoker = player
+	stokerAt = Workspace:GetServerTimeNow()
+	character:SetAttribute("Stoking", true)
+	built.model:SetAttribute("Stoker", player.UserId)
+	if built.model:GetAttribute("ThinBed") == nil then
+		built.model:SetAttribute("ThinBed", Stoking.nextThin(nil, stokeRng:NextNumber()))
+	end
+	if stokePrompt then
+		stokePrompt.Enabled = false
+	end
+end
+
+-- One shovelful thrown from the stance onto `bed` (1..Stance.Beds) of the grate.
+function TrainService.Stoke(player: Player, bed: number)
 	local current = leg
 	if
 		not Stoking.on()
 		or current == nil
 		or Registry.RunDirector.Phase() ~= "Cruise"
 		or not isAboard(player)
+		or stoker ~= player
+		or type(bed) ~= "number"
+		or bed < 1
+		or bed > StokingConfig.Stance.Beds
 	then
 		return
 	end
-	local fire: Stoking.Fire, result: Stoking.Result, saves: boolean =
-		Stoking.shovel(current.fire, Workspace:GetServerTimeNow())
+	-- one swing at a time (Config/Stoking.Swing): the body is still throwing the last shovelful
+	local character = player.Character
+	local swingAt = character and character:GetAttribute("StokeAt")
+	local now = Workspace:GetServerTimeNow()
+	if type(swingAt) == "number" and now - swingAt < StokingConfig.Swing.Seconds then
+		return
+	end
+	if character then
+		character:SetAttribute("StokeAt", now)
+	end
+	local fire: Stoking.Fire, result: Stoking.Result, saves: boolean = Stoking.shovel(current.fire, now)
+	-- where it landed: a ready fire only takes it in full on the bed that burns thin
+	local thin = built.model:GetAttribute("ThinBed")
+	result = Stoking.aim(result, bed == thin)
+	stokerAt = now
+	if character then
+		character:SetAttribute("StokeBed", bed)
+	end
+	if result == "Clean" or result == "Hot" then
+		built.model:SetAttribute(
+			"ThinBed",
+			Stoking.nextThin(if type(thin) == "number" then thin else nil, stokeRng:NextNumber())
+		)
+	end
 	current.fire = fire
 	local share = if saves then Stoking.share(result) else 0
 	if share > 0 then

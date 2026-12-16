@@ -19,6 +19,8 @@
 	  saving    coal a shovelful of `share` saves on a leg planned at `base`, never more than `left` to burn
 	  look      the fire `since` seconds after a shovelful of `kind`: glow -1..1 (above 0 roaring up, below
 	            0 smothered dark, 0 the steady fire) and smoke 0..1
+	  aim       a shovelful's result after where it landed: a ready fire's coal off the thin bed is only Hot
+	  nextThin  the bed that burns thin next (1..Beds), never the one just fed; `roll` is 0..1
 	  most      the most a leg can save, as a share of its cost
 	  fits      full shovelfuls a crew can land in a cruise of `seconds`, starting at once
 ]]
@@ -55,6 +57,22 @@ function Stoking.shovel(fire: Fire, now: number): (Fire, Result, boolean)
 		return { lastAt = now, kind = "Burn", taken = taken }, "Hot", open
 	end
 	return { lastAt = now, kind = "Smother", taken = fire.taken }, "Smothered", false
+end
+
+function Stoking.aim(result: Result, onThin: boolean): Result
+	if result == "Clean" and not onThin then
+		return "Hot"
+	end
+	return result
+end
+
+function Stoking.nextThin(previous: number?, roll: number): number
+	local beds = Config.Stance.Beds
+	if previous == nil or beds < 2 then
+		return math.clamp(math.floor(roll * beds) + 1, 1, beds)
+	end
+	local pick = math.clamp(math.floor(roll * (beds - 1)) + 1, 1, beds - 1)
+	return if pick >= previous then pick + 1 else pick
 end
 
 function Stoking.share(result: Result): number

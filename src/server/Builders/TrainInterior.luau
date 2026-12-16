@@ -905,7 +905,7 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 		end
 		-- the papers someone left, and a bowler on the next seat (seat tops at y = 1.7); all on the -Z
 		-- bench side: the +Z side of the saloon is Mabel's aisle, with no seat (a paper floated there, 11-10)
-		for _, paper in { { -60.45, -3.42, 18 }, { -38.45, -3.42, -27 }, { -28.25, -3.42, 64 } } do
+		for _, paper in { { -60.45, -3.42, 18 }, { -38.45, -3.42, -27 }, { -26.25, -3.42, 64 } } do
 			decor(
 				Vector3.new(1.0, 0.03, 0.7),
 				at(paper[1], 1.72, paper[2]) * Kit.angles(0, paper[3], 0),
@@ -1604,7 +1604,28 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 		local size = 0.5 + (i % 3) * 0.25
 		ball(size, at(52.9 + (i % 4) * 0.55, size * 0.35, -1.6 + i * 0.42), C.coal, M.Slate)
 	end
-	Kit.cylinder(
+	-- the fireman's heap, to the left of where he stands to fire (Config/Stoking.Swing), the coal he shovels
+	-- from: broken angular lumps, big ones settled at the bottom, smaller ones slid down the slope
+	local heap = Random.new(1606)
+	for n = 1, 30 do
+		local r = math.sqrt(heap:NextNumber()) * 1.1
+		local angle = heap:NextNumber(0, math.pi * 2)
+		local rise = (1 - r / 1.1) * 1.05
+		local big = 0.42 + (1 - r / 1.1) * 0.25 + heap:NextNumber(0, 0.15)
+		local size = Vector3.new(
+			big * heap:NextNumber(0.8, 1.5),
+			big * heap:NextNumber(0.6, 1),
+			big * heap:NextNumber(0.8, 1.4)
+		)
+		decor(
+			size,
+			at(61.6 + math.cos(angle) * r * 0.85, rise + size.Y * 0.35, -2.6 + math.sin(angle) * r)
+				* Kit.angles(heap:NextNumber(-35, 35), heap:NextNumber(0, 180), heap:NextNumber(-35, 35)),
+			if n % 5 == 0 then rgb(40, 38, 36) else C.coal,
+			M.Slate
+		)
+	end
+	local shaft = Kit.cylinder(
 		model,
 		3.2,
 		0.16,
@@ -1612,7 +1633,48 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 		C.wood,
 		{ material = M.Wood, collide = false, shadow = false }
 	)
-	decor(Vector3.new(0.9, 0.08, 1.1), at(62.45, 0.42, 2.95) * Kit.angles(0, 0, 62), C.ironLight, M.Metal)
+	shaft.Name = "ShovelShaft" -- taken up while someone fires (Controllers/CharacterAnimator)
+	local blade =
+		decor(Vector3.new(0.9, 0.08, 1.1), at(62.45, 0.42, 2.95) * Kit.angles(0, 0, 62), C.ironLight, M.Metal)
+	blade.Name = "ShovelBlade"
+	-- the footplate's lamp, hung on a short chain from the cab roof over where the fireman works: an iron
+	-- hurricane lamp (cap, wire guard round the chimney glass, oil fount), its amber reaching the heap and
+	-- the fire-hole but not the cab's corners
+	do
+		local lx, lz = 59.6, -1.3
+		local roofY = dims.ceilingAt(lx, lz)
+		local glassY = roofY - 1.85
+		post(roofY - (glassY + 0.55), 0.05, at(lx, (roofY + glassY + 0.55) / 2, lz), C.iron, M.Metal)
+		Kit.cylinder(model, 0.12, 0.42, at(lx, glassY + 0.5, lz) * Kit.angles(0, 0, 90), C.iron, {
+			material = M.Metal,
+			collide = false,
+			shadow = false,
+		})
+		Kit.cylinder(model, 0.06, 0.5, at(lx, glassY + 0.43, lz) * Kit.angles(0, 0, 90), C.iron, {
+			material = M.Metal,
+			collide = false,
+			shadow = false,
+		})
+		for i = 0, 3 do
+			local a = i * math.pi / 2 + math.pi / 4
+			post(
+				0.62,
+				0.03,
+				at(lx + math.cos(a) * 0.19, glassY + 0.1, lz + math.sin(a) * 0.19),
+				C.iron,
+				M.Metal
+			)
+		end
+		local glass = Kit.neon(model, Vector3.new(0.26, 0.46, 0.26), at(lx, glassY + 0.1, lz), C.warm)
+		glass.Name = "CabLamp"
+		glass.Transparency = 0.25
+		Kit.cylinder(model, 0.16, 0.44, at(lx, glassY - 0.25, lz) * Kit.angles(0, 0, 90), C.brass, {
+			material = M.Metal,
+			collide = false,
+			shadow = false,
+		})
+		fixtureLight(glass, IL.Train.CabLamp)
+	end
 	nameboard(55.6, "FOOTPLATE")
 
 	-- Outside: boards along each car's cant rail, the engine's name on her cab ----------------------

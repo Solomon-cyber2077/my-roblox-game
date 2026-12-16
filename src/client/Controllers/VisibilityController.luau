@@ -364,6 +364,214 @@ local tell = { strength = 0, leanX = 0, leanZ = 0, flicker = 0, stutter = 0 }
 local shudderUntil = 0 -- the Ember Watcher's shovel strike made the lantern shudder until then
 local snuffedUntil: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 
+-- The Ember Watcher's light habits at a stop (Tuning.BruteRemake.Lamps): the station's lamps near him go
+-- dark or stutter (Light.Enabled and the lamp's own flame, client side only, so nothing else that sets a
+-- lamp's brightness is fought), and ash drifts in the air round you as he nears.
+local dousedAt: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local lastSnuffSound = 0
+local ash: ParticleEmitter? = nil
+local ashHolder: BasePart? = nil
+
+local function brutes(): { Vector3 }
+	local out = {}
+	local folder = Workspace:FindFirstChild("Hollows")
+	if folder and Tuning.BruteRemake.Enabled then
+		for _, hollow in folder:GetChildren() do
+			local body = hollow:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if body and hollow:GetAttribute("Kind") == "Brute" then
+				table.insert(out, body.Position)
+			end
+		end
+	end
+	return out
+end
+
+local function ashEmitter(): ParticleEmitter
+	if ash and ash.Parent and ashHolder and ashHolder.Parent then
+		return ash
+	end
+	local holder = Instance.new("Part")
+	holder.Name = "EmberAsh"
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanQuery = false
+	holder.CanTouch = false
+	holder.Transparency = 1
+	holder.Size = Vector3.new(36, 1, 36)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	emitter.Color = ColorSequence.new(Color3.fromRGB(150, 140, 132), Color3.fromRGB(90, 84, 80))
+	emitter.LightInfluence = 1
+	emitter.LightEmission = 0
+	emitter.Size =
+		NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.06), NumberSequenceKeypoint.new(1, 0.1) })
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.2, 0.25),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	emitter.Lifetime = NumberRange.new(4, 7)
+	emitter.Speed = NumberRange.new(0.3, 0.9)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Acceleration = Vector3.new(0.2, -0.6, 0.1)
+	emitter.RotSpeed = NumberRange.new(-60, 60)
+	emitter.Rate = 0
+	emitter.Parent = holder
+	holder.Parent = Workspace.CurrentCamera
+	ash, ashHolder = emitter, holder
+	return emitter
+end
+
+local function updateEmberLights(station: Model?, eye: Vector3, clock: number)
+	local cfg = Tuning.BruteRemake.Lamps
+	local near: { Vector3 } = if station then brutes() else {}
+	for _, entry in stationLights do
+		local light = entry.light :: Light
+		if light.Parent == nil then
+			continue
+		end
+		local d = math.huge
+		local at = (light.Parent :: any).Position
+		if typeof(at) ~= "Vector3" then
+			at = nil
+		end
+		if at then
+			for _, b in near do
+				d = math.min(d, Vector3.new(at.X - b.X, 0, at.Z - b.Z).Magnitude)
+			end
+		end
+		local off = false
+		if d <= cfg.Out then
+			off = true
+		elseif d <= cfg.Flicker then
+			-- a stutter: short drops out, more of them the nearer he is
+			local closeness = 1 - (d - cfg.Out) / (cfg.Flicker - cfg.Out)
+			local n = math.noise(clock * 9, (at :: Vector3).X * 0.37, (at :: Vector3).Z * 0.37)
+			off = n > 0.45 - 0.55 * closeness
+		end
+		local was = dousedAt[light] == true
+		if not was and not light.Enabled then
+			continue -- a lamp something else put out (a dead post) is not his to relight
+		end
+		if off ~= was then
+			if off then
+				dousedAt[light] = true
+			else
+				dousedAt[light] = nil
+			end
+			light.Enabled = not off
+			local flame = light.Parent
+			if flame and flame:IsA("BasePart") and flame.Material == Enum.Material.Neon then
+				flame.LocalTransparencyModifier = if off then 0.92 else 0
+			end
+			if off and d <= cfg.Out and at and clock - lastSnuffSound > 0.35 and Registry.AudioController then
+				lastSnuffSound = clock
+				Registry.AudioController.Play("BruteSnuff", at)
+			end
+		end
+	end
+	-- the ash in the air round you
+	local closest = math.huge
+	for _, b in near do
+		closest = math.min(closest, (b - eye).Magnitude)
+	end
+	local share = math.clamp(1 - closest / cfg.Air, 0, 1)
+	if share > 0 or ash then
+		local emitter = ashEmitter()
+		emitter.Rate = cfg.AshRate * share * (if performance() then cfg.AshPhone else 1)
+		if ashHolder then
+			ashHolder.CFrame = CFrame.new(eye + Vector3.new(0, 6, 0))
+		end
+	end
+end
+
+-- Only what your character could see (Tuning.SightCover.Hide): a Hollow your head has no line to, through
+-- the stalking cover's sight boxes and the walls, fades out on this screen, so lifting the camera over a
+-- wall shows nothing behind it. Client side only (LocalTransparencyModifier).
+local sightParams = RaycastParams.new()
+sightParams.FilterType = Enum.RaycastFilterType.Exclude
+sightParams.CollisionGroup = Tuning.SightCover.Eyes
+local lastSightAt = 0
+local hidden: { [Model]: { shown: number, checkAt: number, seen: boolean } } = setmetatable(
+	{},
+	{ __mode = "k" }
+) :: any
+
+local function updateHollowSight(root: BasePart?, clock: number, dt: number)
+	local cfg = Tuning.SightCover.Hide
+	local folder = Workspace:FindFirstChild("Hollows")
+	if folder == nil then
+		return
+	end
+	local head = if root then root.Position + Vector3.new(0, 1.6, 0) else nil
+	for _, hollow in folder:GetChildren() do
+		if not hollow:IsA("Model") then
+			continue
+		end
+		local body = hollow:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local entry = hidden[hollow]
+		if entry == nil then
+			entry = { shown = 1, checkAt = 0, seen = true }
+			hidden[hollow] = entry
+		end
+		if not cfg.Enabled or head == nil or body == nil then
+			entry.seen = true
+		elseif clock >= entry.checkAt then
+			entry.checkAt = clock + cfg.Every
+			local at = body.Position
+			if (at - head).Magnitude <= cfg.Near then
+				entry.seen = true
+			else
+				local character = root and root.Parent
+				local seen = false
+				for _, y in { 0, 2.5 } do
+					local aim = at + Vector3.new(0, y, 0)
+					-- glass, windows and other see-through parts don't block it (a face at the window is the
+					-- point); the cover's invisible sight boxes and solid walls do
+					local skip: { Instance } = { folder, character :: Instance }
+					local clear = false
+					for _ = 1, 5 do
+						sightParams.FilterDescendantsInstances = skip
+						local hit = Workspace:Raycast(head, aim - head, sightParams)
+						if hit == nil then
+							clear = true
+							break
+						end
+						local part = hit.Instance
+						if
+							part:IsA("BasePart")
+							and part.Transparency > 0.3
+							and part.CollisionGroup ~= Tuning.SightCover.Group
+						then
+							table.insert(skip, part)
+						else
+							break
+						end
+					end
+					if clear then
+						seen = true
+						break
+					end
+				end
+				entry.seen = seen
+			end
+		end
+		local target = if entry.seen then 1 else 0
+		local shown = MathX.lerp(entry.shown, target, math.min(dt / cfg.Fade, 1))
+		if math.abs(shown - target) < 0.02 then
+			shown = target
+		end
+		if shown ~= entry.shown then
+			entry.shown = shown
+			for _, part in hollow:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.LocalTransparencyModifier = 1 - shown
+				end
+			end
+		end
+	end
+end
+
 -- The Ember Watcher holding someone (Tuning.BruteRemake.Heat): where he stands, or nil.
 local function holdingBrute(): Vector3?
 	if not Tuning.BruteRemake.Enabled then
@@ -530,6 +738,13 @@ function VisibilityController.Start()
 		look = Visibility.chaseLook(chase, clock)
 		blackout.BackgroundTransparency = 1 - look.black
 		updateStationLights(if inLobby then nil else dockedStation(), look.dim)
+		updateEmberLights(
+			if inLobby then nil else lightStation,
+			Workspace.CurrentCamera.CFrame.Position,
+			clock
+		)
+		updateHollowSight(if inLobby then nil else root, clock, math.clamp(clock - lastSightAt, 0, 0.25))
+		lastSightAt = clock
 		updateTells(if inLobby then nil else root, clock)
 
 		-- the lanterns hold the floor, and reach a little further in the chase's dark

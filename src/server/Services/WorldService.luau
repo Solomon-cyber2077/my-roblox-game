@@ -83,7 +83,7 @@ end
 function WorldService.Init()
 	Players.CharacterAutoLoads = false
 	StarterPlayer.CharacterWalkSpeed = 16
-	StarterPlayer.CharacterJumpHeight = 7.2
+	StarterPlayer.CharacterJumpHeight = Tuning.Crew.JumpHeight
 	StarterPlayer.CharacterUseJumpPower = false
 	setupCollisionGroups()
 	clearTemplate()

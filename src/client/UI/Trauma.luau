@@ -55,6 +55,11 @@ local RUSH_TINT = Color3.fromRGB(255, 244, 232)
 -- the grab remake's two screens (Tuning.GrabLook)
 local COLD_EDGE = Color3.fromRGB(120, 130, 142) -- fog grey, a little blue
 local COLD_TINT = Color3.fromRGB(205, 220, 242)
+-- the Ember Watcher's grab (owner 2026-12-16): no colour, no lines; a dark vignette that creeps in from the
+-- rim while he holds you and fades when you get free
+local VIGNETTE = Color3.fromRGB(8, 6, 5)
+local VIGNETTE_ALPHA = 0.62 -- each ring at its thickest (PC)
+local vignette = false
 local COLD_VEIN = Color3.fromRGB(196, 210, 226) -- frost-pale cracks
 local COLD_FOG = Color3.fromRGB(176, 186, 198)
 local COLD_TUNNEL = Color3.fromRGB(22, 8, 18) -- dying in the cold grip: the dark of frozen blood, not oxblood
@@ -173,6 +178,9 @@ local function canvas(): Vector2
 end
 
 local function crack(from: number?)
+	if vignette then
+		return -- the Ember Watcher's grab draws no lines
+	end
 	local side = from or rng:NextInteger(1, 4)
 	local along = rng:NextNumber(0.1, 0.9)
 	local pos = if side == 1
@@ -377,6 +385,16 @@ local function step(dt: number)
 			elseif move == "Pressed" then
 				-- in its ribs: the sides press in, harder at each squeeze
 				weight = if edge.horizontal then 0.45 else 1.3 + 1.6 * squeeze
+			elseif move == "Rise" then
+				-- the chokehold: the dark closes top and bottom like eyelids, tighter at each squeeze
+				weight = if edge.horizontal then 1.9 + 1.4 * squeeze else 0.35
+			elseif move == "Drop" then
+				-- pinned under his claw: the weight presses down from the top of the screen, harder at each tick
+				local top = edge.horizontal and edge.frame.AnchorPoint.Y < 0.5
+				weight = if top
+					then 2.6 + 1.6 * squeeze
+					elseif edge.horizontal then 0.6
+					else 0.9 + 0.5 * squeeze
 			end
 			if edge.side ~= 0 and lean ~= 0 then
 				weight *= if edge.side == lean then 1.4 else 0.7
@@ -390,7 +408,8 @@ local function step(dt: number)
 				1
 			)
 			edge.frame.BackgroundColor3 = if dead > 0.01
-				then (if look == "Cold" then COLD_TUNNEL else TUNNEL)
+				then (if vignette then VIGNETTE elseif look == "Cold" then COLD_TUNNEL else TUNNEL)
+				elseif vignette then VIGNETTE
 				elseif look == "Cold" then COLD_EDGE
 				else HEAT_EDGE
 			edge.frame.Size = if edge.horizontal then UDim2.fromScale(1, r) else UDim2.fromScale(r, 1)
@@ -419,13 +438,16 @@ local function step(dt: number)
 	local hazeOn = look == "Cold" and Tuning.GrabLook.Images.Haze ~= ""
 	local seep = if hazeOn then math.clamp((os.clock() - lookAt) / seepSeconds, 0, 1) else 0
 	for k, ring in hazeLayers do
-		local share = if phone()
+		-- phones keep only a faint outer ring of the Stalker's colour, but the Ember Watcher's vignette whole
+		local share = if phone() and not vignette
 			then (if k == 1 then 0.25 * closed else 0)
-			else math.clamp(seep * #SEEP_SIZES - (k - 1), 0, 1) * SEEP_ALPHA * stress
+			else math.clamp(seep * #SEEP_SIZES - (k - 1), 0, 1) * (if vignette
+				then VIGNETTE_ALPHA
+				else SEEP_ALPHA) * stress
 		ring.Visible = hazeOn and share > 0.005 and ring.Image ~= ""
 		if ring.Visible then
 			ring.ImageTransparency = 1 - share
-			ring.ImageColor3 = if phone() then PHONE_HAZE else SEEP_COLOR
+			ring.ImageColor3 = if vignette then VIGNETTE elseif phone() then PHONE_HAZE else SEEP_COLOR
 			local breathe = SEEP_SIZES[k] * (1 + 0.04 * math.sin(os.clock() * 0.7 + k) - 0.03 * squeeze)
 			ring.Size = UDim2.fromScale(breathe, breathe)
 		end
@@ -437,9 +459,17 @@ local function step(dt: number)
 		if look == "Cold" then
 			g.Saturation = math.max(-0.6 * closed + 0.28 * rush - 0.3 * hit - 0.6 * dead - 0.75 * shock, -1)
 			g.Contrast = 0.08 * closed + 0.15 * hit + 0.25 * shock
-			g.Brightness = -0.03 * closed + 0.18 * hit - 0.1 * dead + 0.55 * flash
-			g.TintColor =
-				Color3.new(1, 1, 1):Lerp(COLD_TINT, closed):Lerp(RUSH_TINT, rush):Lerp(STRESS_TINT, shock)
+			-- choked or pinned, the view dims at each squeeze (the breath forced out)
+			local starve = if move == "Rise"
+					or move == "Lifted"
+					or move == "Drop"
+				then 0.14 * squeeze * closed
+				else 0
+			g.Brightness = -0.03 * closed - starve + 0.18 * hit - 0.1 * dead + 0.55 * flash
+			g.TintColor = Color3.new(1, 1, 1)
+				:Lerp(COLD_TINT, if vignette then 0 else closed)
+				:Lerp(RUSH_TINT, rush)
+				:Lerp(STRESS_TINT, shock)
 		else
 			g.Saturation = math.max(-0.12 * closed + 0.28 * rush - 0.3 * hit - 0.6 * dead - 0.75 * shock, -1)
 			g.Contrast = 0.18 * closed + 0.18 * hit + 0.25 * shock
@@ -652,6 +682,11 @@ local function clearEye(fade: number)
 end
 
 -- The Ember Watcher pinned you: the grab's veins turn red, dense and eye-shaped and stay; a short red tint.
+-- Whose grab it is: the Ember Watcher's ("Brute") draws the dark vignette and no lines (GrabController).
+function Trauma.hollow(kind: string?)
+	vignette = kind == "Brute"
+end
+
 function Trauma.pinned()
 	pinned = true
 	for k = 1, 26 do

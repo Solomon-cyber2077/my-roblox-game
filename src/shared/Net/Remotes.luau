@@ -72,6 +72,10 @@ local Remotes: { [string]: RemoteDef } = {
 	VoteLine = { direction = "ToServer", args = { "id" }, rate = 4, burst = 4 },
 	-- the co-op ping (V, gamepad Y, the touch PING): no payload; one every 3 s (Design step 7)
 	Ping = { direction = "ToServer", args = {}, rate = 1 / 3, burst = 1 },
+	-- firing from the stance at the fire-hole (Config/Stoking.Stance): where in the grate to throw, and
+	-- stepping back
+	StokeThrow = { direction = "ToServer", args = { "option" }, rate = 1, burst = 2 },
+	StokeLeave = { direction = "ToServer", args = {}, rate = 2, burst = 2 },
 	-- an INVITE button opened Roblox's invite prompt: "depot" or "runcard" (telemetry only)
 	Invited = { direction = "ToServer", args = { "id" }, rate = 2, burst = 3 },
 	-- a tutorial prompt was shown: saved, so it never shows again (TutorialService; Config/Tutorial Prompts)

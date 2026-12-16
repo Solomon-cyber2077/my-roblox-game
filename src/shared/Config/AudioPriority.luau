@@ -42,7 +42,8 @@ local Tiers: { Tier } = {
 	},
 	{
 		name = "Feedback",
-		groups = { "Steps", "Feedback" },
+		-- Stoke: the fire's own sounds, a group beside the main one so firing's focus leaves them clear
+		groups = { "Steps", "Feedback", "Stoke" },
 		duck = { threshold = -26, ratio = 2.5, release = 0.18 },
 		voices = 10,
 	},

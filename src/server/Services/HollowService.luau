@@ -162,6 +162,7 @@ type Hollow = {
 	home: Vector3, -- where it spawned: a Surge's patrol widens out from here
 	lastPosition: Vector3,
 	stuckSince: number,
+	pathFailed: boolean?, -- the last path asked for found no way (prowl then picks another leg, not a wall)
 	stallAt: Vector3, -- where the stall window began
 	stallSince: number,
 	climbTo: Vector3?, -- set by think: the dark takes it and it climbs up here (climbBack)
@@ -445,9 +446,19 @@ local function wanderPoint(): Vector3?
 	local fog = HazardSchedule.fogFront(p, geo, serverNow() - info.startedAt)
 	local nearZ = safeEdge() + 8
 	local farZ = math.max(nearZ + 6, math.min(plan.depth - 4, fog + 12))
-	local x = rng:NextNumber(-plan.length / 2 + 10, plan.length / 2 - 10)
-	local z = rng:NextNumber(nearZ, farZ)
-	return StationService.ToWorld(x, 3 + StationService.Ground(x, z), z)
+	-- a point out in the open: one inside a building or a wall left the Hollow walking into it (owner
+	-- 2026-12-16: the Stalker "ran into walls to often")
+	local point: Vector3? = nil
+	for _ = 1, 6 do
+		local x = rng:NextNumber(-plan.length / 2 + 10, plan.length / 2 - 10)
+		local z = rng:NextNumber(nearZ, farZ)
+		local at = StationService.ToWorld(x, 3 + StationService.Ground(x, z), z)
+		point = at
+		if #Workspace:GetPartBoundsInRadius(at, 2.5, roomParams) == 0 then
+			return at
+		end
+	end
+	return point
 end
 
 -- Walks toward `goal`: straight when the way is clear, otherwise along a computed path.
@@ -474,6 +485,7 @@ local function moveToward(hollow: Hollow, goal: Vector3, direct: boolean)
 				end)
 			end
 			hollow.pathing = false
+			hollow.pathFailed = not (ok and path.Status == Enum.PathStatus.Success)
 			if ok and path.Status == Enum.PathStatus.Success then
 				local points: { Vector3 } = {}
 				for _, waypoint in path:GetWaypoints() do
@@ -1709,6 +1721,11 @@ local function prowl(hollow: Hollow, clock: number)
 			hollow.prowlGoal = nil
 			-- arrived: a short look round, then the next leg
 			hollow.wanderUntil = math.min(hollow.wanderUntil, clock + rng:NextNumber(0.8, 2))
+		elseif hollow.pathFailed then
+			-- no way there (behind a wall, inside a yard): turn to another leg rather than walk at the wall
+			hollow.pathFailed = false
+			hollow.prowlGoal = nil
+			hollow.wanderUntil = clock
 		else
 			moveToward(hollow, goal, false)
 		end
@@ -1973,6 +1990,12 @@ local function flank(
 		return false
 	end
 	if BruteFlank.advance(current, own, BruteFlank.goal(current, own, at, facing)) == "Round" then
+		endFlank(hollow)
+		return false
+	end
+	if hollow.pathFailed then
+		-- no way round (walls, a yard): he gives up the flank and comes on, rather than walk at a wall
+		hollow.pathFailed = false
 		endFlank(hollow)
 		return false
 	end
@@ -2501,6 +2524,11 @@ local function think(hollow: Hollow)
 			hollow.humanoid:MoveTo(position + side)
 			hollow.path = nil
 			hollow.stuckSince = clock
+			if hollow.state == "Prowl" then
+				-- stuck on its leg: give it up for another, so it doesn't walk back into the same wall
+				hollow.prowlGoal = nil
+				hollow.wanderUntil = clock + 1
+			end
 		end
 	else
 		hollow.stuckSince = clock

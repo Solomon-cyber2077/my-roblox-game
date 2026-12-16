@@ -52,6 +52,9 @@ return table.freeze({
 		BenchLamp = fixture(AMBER, 0.7, 13),
 		Stove = fixture(COALS, 2.2, 16, true),
 		GaugeLamp = fixture(AMBER, 0.45, 7),
+		-- the footplate's hanging lamp (owner 2026-12-16: "illuminates at an amber hue, enough so that players
+		-- can see the room while keeping dark corners and edges"): reach about the cab's width, with shadows
+		CabLamp = fixture(AMBER, 0.525, 10, true),
 		-- the saloon ceiling's square lanterns: the hall's back-wall lamp light (Hall.Gooseneck's gas
 		-- colour and strength), reach cut to a car's width
 		Lantern = fixture(GAS, 0.95, 20, true),

@@ -123,8 +123,8 @@ return table.freeze({
 	GrabDamage = table.freeze({
 		DpsShare = 0.6, -- damage per second held, as a share of the stop's hollowDamage
 		MaxBiteShare = 0.35, -- no single bite takes more than this share of MaxHealth
-		PinDpsShare = 0.5, -- a Brute pin's damage per second, as a share of hollowDamage
-		BruteCrush = 1.2, -- the Brute's damage scale (Tuning.HollowKinds.Brute.crush)
+		PinDpsShare = 0.32, -- was 0.5 (owner 2026-12-16: "killed me so quick") -- a Brute pin's damage per second, as a share of hollowDamage
+		BruteCrush = 0.9, -- was 1.2 (owner 2026-12-16) -- the Brute's damage scale (Tuning.HollowKinds.Brute.crush)
 	}),
 
 	-- How many Hollows a stop holds (Logic/HollowBudget, Logic/Threat): sleepers, fog spawns

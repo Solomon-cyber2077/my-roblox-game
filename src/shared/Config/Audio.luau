@@ -1149,6 +1149,7 @@ local Cues: { [string]: Cue } = {
 		rollOff = 40,
 		mix = "Feedback",
 		gap = 0.3,
+		group = "Stoke", -- kept clear while the rest sinks at the firebox (Config/Stoking.Stance)
 	},
 	StokeCoal = {
 		id = 9118693444,
@@ -1161,6 +1162,7 @@ local Cues: { [string]: Cue } = {
 		mix = "Feedback",
 		gap = 0.3,
 		with = "StokeCoalRock",
+		group = "Stoke", -- kept clear while the rest sinks at the firebox (Config/Stoking.Stance)
 	},
 	StokeCoalRock = {
 		id = 9119050286,
@@ -1172,6 +1174,7 @@ local Cues: { [string]: Cue } = {
 		rollOff = 40,
 		mix = "Feedback",
 		gap = 0.3,
+		group = "Stoke", -- kept clear while the rest sinks at the firebox (Config/Stoking.Stance)
 	},
 	StokeSmother = {
 		id = 9114129572,
@@ -1183,6 +1186,7 @@ local Cues: { [string]: Cue } = {
 		rollOff = 40,
 		mix = "Feedback",
 		gap = 0.3,
+		group = "Stoke", -- kept clear while the rest sinks at the firebox (Config/Stoking.Stance)
 	},
 	StokeHiss = {
 		id = 9116496074,
@@ -1193,6 +1197,7 @@ local Cues: { [string]: Cue } = {
 		rollOff = 40,
 		mix = "Feedback",
 		gap = 0.3,
+		group = "Stoke", -- kept clear while the rest sinks at the firebox (Config/Stoking.Stance)
 	},
 	StokeDoor = {
 		id = 9119645362,
@@ -1204,6 +1209,7 @@ local Cues: { [string]: Cue } = {
 		rollOff = 40,
 		mix = "Feedback",
 		gap = 0.3,
+		group = "Stoke", -- kept clear while the rest sinks at the firebox (Config/Stoking.Stance)
 	},
 	-- fire ("Fireworks Hiss 2", a burning crackle): slowed into the firebox's roar on the footplate, and
 	-- quickened into the lantern's flame, which gutters louder as a Hollow comes near (a tell)
@@ -1215,6 +1221,7 @@ local Cues: { [string]: Cue } = {
 		rollOff = 35,
 		pitch = 0.5,
 		mix = "Ambience",
+		group = "Stoke", -- kept clear while the rest sinks at the firebox (Config/Stoking.Stance)
 	},
 	LanternFlame = { id = 9112780743, volume = 2.41, loop = true, pitch = 1.6, mix = "Feedback" },
 	-- Life at a remade stop (Controllers/StationLifeController, Tuning.StationLife), all Pro Sound Effects:

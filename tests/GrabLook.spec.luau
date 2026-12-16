@@ -11,7 +11,7 @@ describe("GrabLook", function()
 
 	it("gives the Stalker cold, the Ember Watcher heat, the Crawler nothing", function()
 		expect(GrabLook.look("Stalker", true, true)).toBe("Cold")
-		expect(GrabLook.look("Brute", true, true)).toBe("Heat")
+		expect(GrabLook.look("Brute", true, true)).toBe("Cold")
 		expect(GrabLook.look("Brute", true, false)).toBe(nil)
 		expect(GrabLook.look("Crawler", true, true)).toBe(nil)
 	end)

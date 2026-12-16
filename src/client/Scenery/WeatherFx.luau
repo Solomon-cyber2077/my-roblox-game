@@ -454,7 +454,18 @@ function WeatherFx.update(f: Frame, dt: number)
 		l.emitter.Acceleration = eddy
 	end
 	for i, l in snowFar do
-		fall(l, f.camera, SNOW_HEIGHT + 20, flakeFall * 1.2, f, 900 / 4 * snow * share, i, FAR_AREA, T.FarGap)
+		-- the far layer too stops under a roof: it is drawn round the camera, so outdoors-only (it fell inside houses)
+		fall(
+			l,
+			f.camera,
+			SNOW_HEIGHT + 20,
+			flakeFall * 1.2,
+			f,
+			900 / 4 * snow * share * open,
+			i,
+			FAR_AREA,
+			T.FarGap
+		)
 		l.emitter.Acceleration = eddy * 1.4
 	end
 	local driftNow = ease("drift", (def.drift or 0) * s, dt, 0.6)

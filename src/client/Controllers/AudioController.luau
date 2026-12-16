@@ -45,6 +45,7 @@ local AudioPriority = require(Shared.Config.AudioPriority)
 local Foley = require(Shared.Config.Foley)
 local InjuryConfig = require(Shared.Config.Injury)
 local SettingsConfig = require(Shared.Config.Settings)
+local StokingConfig = require(ReplicatedStorage.Shared.Config.Stoking)
 local Tuning = require(Shared.Config.Tuning)
 local HazardSchedule = require(Shared.Logic.HazardSchedule)
 local LobbyIdle = require(Shared.Logic.LobbyIdle)
@@ -68,6 +69,7 @@ local shockAt: number? = nil
 local shockEq: EqualizerSoundEffect
 local grabEq: EqualizerSoundEffect -- the remade grab's muffle, on the world (Ambience), not on the Hollow
 local grabMuffle = 0 -- 0..1, eased toward grabWant
+local focusWant, fireFocus = false, 0 -- at the firebox (Config/Stoking.Stance): the rest of the world sinks
 local grabWant = 0
 local grabChoked = false
 local shockRing: Sound? = nil
@@ -605,6 +607,10 @@ function AudioController.Start()
 
 		local duck = if os.clock() < duckUntil then 1 - Tuning.Departure.DuckShare else 1
 		group.Volume = (1 - (1 - HUSH_FLOOR) * hush) * duck
+		fireFocus += ((if focusWant then 1 else 0) - fireFocus) * math.min(dt * 5, 1)
+		if fireFocus > 0.001 then
+			group.Volume *= 1 - (1 - StokingConfig.Stance.Focus) * fireFocus
+		end
 		-- the shock of losing an arm: the world dulls and dips under the ring (Logic/TearFeedback)
 		if shockAt then
 			local since = os.clock() - shockAt
@@ -957,6 +963,12 @@ end
 function AudioController.IntentHush()
 	hushUntil = os.clock() + AudioPriority.IntentHush.Seconds
 	SoundService:SetAttribute("IntentHushAt", os.clock())
+end
+
+-- Firing at the firebox (Config/Stoking.Stance): the main mix sinks to Focus while `on`; the fire's own
+-- sounds (group "Stoke") and the warnings keep their groups and stay clear.
+function AudioController.Focus(on: boolean)
+	focusWant = on
 end
 
 -- Dips the main mix (not cues with a group of their own) for a moment, under a bell or a whistle.

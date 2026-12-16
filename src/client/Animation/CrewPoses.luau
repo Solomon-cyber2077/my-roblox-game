@@ -246,6 +246,45 @@ function CrewPoses.locomote(input: Input): Pose
 end
 
 -- Gone limp: on the ground, or in a Hollow's hands.
+-- Firing by hand (Config/Stoking.Swing), `t` seconds into the swing: turn left to the heap, bend and drive
+-- the blade in, lift the load, swing back to the fire-hole and throw it in with a step of the weight forward,
+-- then straighten. Keys: { at, turn, lean, drop, right arm, left arm, right spread, left spread, legs }
+local STOKE_KEYS = {
+	{ 0.0, 0, 0, 0, 0.1, 0.1, 0, 0, 0 },
+	{ 0.22, 0.85, 0.25, -0.1, 0.7, 1.15, -0.25, -0.45, 0.15 },
+	{ 0.45, 1.2, 0.7, -0.55, 0.85, 1.35, -0.3, -0.5, 0.45 }, -- the blade goes into the heap
+	{ 0.68, 1.1, 0.4, -0.3, 1.1, 1.5, -0.3, -0.5, 0.3 }, -- the load comes up
+	{ 0.95, 0.35, 0.3, -0.2, 1.05, 1.45, -0.3, -0.5, 0.25 }, -- round to the fire
+	{ 1.12, 0.28, 0.55, -0.35, 1.45, 1.8, -0.25, -0.45, 0.4 }, -- in it goes
+	{ 1.35, 0.18, 0.35, -0.15, 1.0, 1.3, -0.2, -0.35, 0.2 },
+	{ 1.7, 0, 0, 0, 0.1, 0.1, 0, 0, 0 },
+}
+function CrewPoses.stoke(t: number, seed: number): Pose
+	local a, b = STOKE_KEYS[1], STOKE_KEYS[#STOKE_KEYS]
+	for i = 1, #STOKE_KEYS - 1 do
+		if t >= STOKE_KEYS[i][1] and t < STOKE_KEYS[i + 1][1] then
+			a, b = STOKE_KEYS[i], STOKE_KEYS[i + 1]
+			break
+		end
+	end
+	local u = if b[1] > a[1] then smoothstep(0, 1, (t - a[1]) / (b[1] - a[1])) else 1
+	local function k(n: number): number
+		return lerp(a[n], b[n], u)
+	end
+	local strain = math.sin(t * 23 + seed) * 0.015 * k(3)
+	local out: Pose = {}
+	set(
+		out,
+		limb(RIGHT, k(5), 0.05, k(7)),
+		limb(LEFT, k(6), 0.05, k(8)),
+		limb(RIGHT, k(9) * 0.6, 0.05),
+		limb(LEFT, k(9), 0.08)
+	)
+	out.RootJoint = body(k(3) + strain, 0, k(2), k(4))
+	out.Neck = head(0.25 * k(3), 0, -0.2 * k(2))
+	return out
+end
+
 -- A wave over `base`: the right arm comes up high to the side, rocks a few times and comes down,
 -- `t` seconds into a wave `length` long.
 function CrewPoses.wave(base: Pose, t: number, length: number): Pose

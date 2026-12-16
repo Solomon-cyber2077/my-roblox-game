@@ -308,8 +308,31 @@ function StationSnow.dress(model: Model, archetype: string, parent: Instance): n
 end
 
 -- Maps the stop's slabs onto the tile grid (station-local), for the blanket's ends.
+-- the yard slab on each tile, so snow only runs on across a seam onto a slab at the same height: on a
+-- stop built up a slope the slabs step and tilt, and a heap or mound carried over a step hung in the air
+local cellSlab: { [string]: BasePart } = {}
+
+local function level(slab: BasePart): boolean
+	return slab.CFrame.UpVector.Y > 0.998
+end
+
+-- `a` and the yard slab on tile `key` lie in one flat plane (no step, neither tilted).
+local function sameLevel(a: BasePart, key: string): boolean
+	local b: BasePart? = cellSlab[key]
+	if not b then
+		return false
+	end
+	if b == a then
+		return true
+	end
+	return level(a)
+		and level(b)
+		and math.abs((a.Position.Y + a.Size.Y / 2) - (b.Position.Y + b.Size.Y / 2)) < 0.15
+end
+
 local function mapGrid(model: Model)
 	table.clear(grid)
+	table.clear(cellSlab)
 	local tops: { BasePart } = {}
 	local sum, floors = 0, 0
 	for _, part in model:GetDescendants() do
@@ -333,6 +356,9 @@ local function mapGrid(model: Model)
 		for ix = x0, math.max(x0, x1) do
 			for iz = z0, math.max(z0, z1) do
 				grid[`{ix},{iz}`] = if type(kind) == "string" then kind else "Floor"
+				if kind == nil or kind == "Floor" then
+					cellSlab[`{ix},{iz}`] = top
+				end
 			end
 		end
 	end
@@ -365,10 +391,13 @@ local function layEdges(stop: { model: Model, parent: Instance }, quality: boole
 		local id = slab:GetAttribute("SlabId")
 		local rng = Random.new(if type(id) == "number" then id * 7307 + 41 else 41)
 		for _, d in sides do
-			local beside = grid[`{ix + d[1]},{iz + d[2]}`]
-			if beside == "Floor" then
+			local key = `{ix + d[1]},{iz + d[2]}`
+			local beside = grid[key]
+			if beside == "Floor" and sameLevel(slab, key) then
 				continue
 			end
+			-- a step up or down to the next slab (a yard built up a slope): the heaps stay on this slab
+			local step = beside == "Floor"
 			local wall = beside == "Foundation"
 			-- along the edge (x), up (y), out of the yard toward the neighbour (z), in the station's frame
 			local out = Vector3.new(d[1], 0, d[2])
@@ -383,7 +412,10 @@ local function layEdges(stop: { model: Model, parent: Instance }, quality: boole
 				-- never far past the edge's own ends (a corner heap would stick out into nothing)
 				length = math.min(length, 2 * (TILE / 2 + 1 - math.abs(t)))
 				local depth = if wall then 3 + rng:NextNumber() * 3 else 1.6 + rng:NextNumber() * 1.8
-				local inset = if wall then 0 else 0.2 + rng:NextNumber() * 0.4
+				local inset = if wall
+					then 0
+					elseif step then depth / 2 + 0.15
+					else 0.2 + rng:NextNumber() * 0.4
 				local spot = frame
 					* CFrame.fromMatrix(edgeAt + along * t - out * inset, along, Vector3.yAxis, out)
 				local part = blob(stop.parent, slab)
@@ -433,7 +465,8 @@ local function layMounds(stop: { parent: Instance }, quality: boolean)
 			local reach = math.max(math.abs(math.cos(turn)) * length, math.abs(math.sin(turn)) * width) / 2
 			local fits = true
 			for _, d in { { 1, 0, x }, { -1, 0, -x }, { 0, 1, z }, { 0, -1, -z } } do
-				if d[3] + reach > TILE / 2 - 0.3 and grid[`{ix + d[1]},{iz + d[2]}`] ~= "Floor" then
+				local key = `{ix + d[1]},{iz + d[2]}`
+				if d[3] + reach > TILE / 2 - 0.3 and (grid[key] ~= "Floor" or not sameLevel(slab, key)) then
 					fits = false
 				end
 			end
