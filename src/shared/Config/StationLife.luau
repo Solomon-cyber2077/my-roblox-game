@@ -25,7 +25,7 @@ export type Piece = {
 
 local Pieces: { [string]: Piece } = {
 	CrowPerch = {
-		meshId = 92575054183269,
+		meshId = 98913507194886,
 		size = { 0.41, 0.791, 0.934 },
 		centre = { -0.0, 0.257, 0.256 },
 		tris = 910,
@@ -33,7 +33,7 @@ local Pieces: { [string]: Piece } = {
 		color = { 22, 20, 26 },
 	},
 	CrowHead = {
-		meshId = 126371864183261,
+		meshId = 119706484760281,
 		size = { 0.215, 0.29, 0.568 },
 		centre = { 0.0, 0.028, -0.187 },
 		tris = 386,
@@ -41,7 +41,7 @@ local Pieces: { [string]: Piece } = {
 		color = { 22, 20, 26 },
 	},
 	CrowFly = {
-		meshId = 111048173964706,
+		meshId = 91643599077306,
 		size = { 0.412, 0.4, 1.247 },
 		centre = { 0.001, -0.053, 0.617 },
 		tris = 466,
@@ -49,7 +49,7 @@ local Pieces: { [string]: Piece } = {
 		color = { 22, 20, 26 },
 	},
 	CrowArmL = {
-		meshId = 110796058554832,
+		meshId = 116455696463106,
 		size = { 0.644, 0.052, 0.485 },
 		centre = { -0.318, 0.0, 0.152 },
 		tris = 360,
@@ -57,7 +57,7 @@ local Pieces: { [string]: Piece } = {
 		color = { 22, 20, 26 },
 	},
 	CrowArmR = {
-		meshId = 93093457817407,
+		meshId = 111755106606051,
 		size = { 0.645, 0.049, 0.47 },
 		centre = { 0.319, -0.001, 0.144 },
 		tris = 360,
@@ -65,7 +65,7 @@ local Pieces: { [string]: Piece } = {
 		color = { 22, 20, 26 },
 	},
 	CrowHandL = {
-		meshId = 88083562348292,
+		meshId = 90353845473012,
 		size = { 0.791, 0.059, 0.499 },
 		centre = { -0.394, -0.016, 0.169 },
 		tris = 508,
@@ -73,7 +73,7 @@ local Pieces: { [string]: Piece } = {
 		color = { 22, 20, 26 },
 	},
 	CrowHandR = {
-		meshId = 117979126501156,
+		meshId = 73202395156922,
 		size = { 0.792, 0.059, 0.497 },
 		centre = { 0.394, -0.016, 0.169 },
 		tris = 464,
@@ -81,7 +81,7 @@ local Pieces: { [string]: Piece } = {
 		color = { 22, 20, 26 },
 	},
 	Shutter = {
-		meshId = 131300317567600,
+		meshId = 116173310693953,
 		size = { 2.076, 4.984, 0.257 },
 		centre = { 0.966, 2.485, -0.035 },
 		tris = 164,
@@ -89,7 +89,7 @@ local Pieces: { [string]: Piece } = {
 		color = { 74, 88, 76 },
 	},
 	SignArm = {
-		meshId = 90021179953872,
+		meshId = 120725915038392,
 		size = { 0.506, 1.243, 3.363 },
 		centre = { -0.0, -0.418, 1.63 },
 		tris = 396,
@@ -97,7 +97,7 @@ local Pieces: { [string]: Piece } = {
 		color = { 34, 30, 28 },
 	},
 	SignBoard = {
-		meshId = 108800221673391,
+		meshId = 116633419239985,
 		size = { 0.168, 2.326, 1.705 },
 		centre = { -0.0, -1.09, -0.001 },
 		tris = 160,
@@ -105,7 +105,7 @@ local Pieces: { [string]: Piece } = {
 		color = { 64, 38, 34 },
 	},
 	Gate = {
-		meshId = 138053609774392,
+		meshId = 75973630430630,
 		size = { 4.463, 4.227, 0.299 },
 		centre = { 2.069, 2.091, -0.067 },
 		tris = 796,
@@ -113,7 +113,7 @@ local Pieces: { [string]: Piece } = {
 		color = { 44, 36, 32 },
 	},
 	TarpA = {
-		meshId = 83565905181256,
+		meshId = 92318567787807,
 		size = { 1.45, 3.394, 0.138 },
 		centre = { -0.0, -1.697, -0.023 },
 		tris = 304,
@@ -121,7 +121,7 @@ local Pieces: { [string]: Piece } = {
 		color = { 86, 84, 64 },
 	},
 	TarpB = {
-		meshId = 79324736897353,
+		meshId = 119552966509919,
 		size = { 1.4, 2.579, 0.2 },
 		centre = { 0.0, -1.29, -0.057 },
 		tris = 304,
@@ -129,7 +129,7 @@ local Pieces: { [string]: Piece } = {
 		color = { 86, 84, 64 },
 	},
 	TarpC = {
-		meshId = 76002507540123,
+		meshId = 91050634955535,
 		size = { 1.5, 3.801, 0.199 },
 		centre = { 0.0, -1.9, -0.06 },
 		tris = 304,
@@ -137,7 +137,7 @@ local Pieces: { [string]: Piece } = {
 		color = { 86, 84, 64 },
 	},
 	TarpBatten = {
-		meshId = 83096501176448,
+		meshId = 79889926629514,
 		size = { 4.844, 0.413, 0.246 },
 		centre = { -0.002, 0.08, -0.04 },
 		tris = 172,

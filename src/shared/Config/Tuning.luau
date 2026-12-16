@@ -1149,7 +1149,7 @@ local Tuning = {
 	-- loose shutters, torn tarps, gates, dripping gutters) with their sounds. Only at stops Tuning.StationRemake
 	-- has remade. The server adds marker attachments only: nothing anyone collides with or sees through.
 	StationLife = {
-		Enabled = false,
+		Enabled = true,
 		-- the remade stops it has been checked at (each needs a look first: roofs, windows, piers differ)
 		Archetypes = { Halt = true } :: { [string]: boolean },
 		Crows = 16, -- perched at a stop at most (Quality)
@@ -1338,7 +1338,7 @@ local Tuning = {
 	-- The stations' lamp look and sinkhole edge (owner, 11-16: no white or modern light; no glow
 	-- along the edge). Off: everything as before.
 	StationLook = {
-		Enabled = false,
+		Enabled = true,
 		-- every lamp, lantern and lit window burns as a gas or oil flame: a light whose blue runs above
 		-- FlameBlue[1] of its red is pulled toward Flame, fully by FlameBlue[2]. White and electric
 		-- light becomes Flame; moonlight keeps its colour (Logic/LampTone). The edge's red danger
@@ -1383,7 +1383,7 @@ local Tuning = {
 			Market = { lips = { 3, 1, 2 }, slips = { "Barrels", "Cart" } },
 			Viaduct = { lips = { 1, 0, 3 }, slips = { "FenceIron" } },
 			Minehead = { lips = { 1, 2, 2 }, slips = { "MineCart", "Wheelbarrow" } },
-			Schoolhouse = { lips = { 1, 2, 1 }, slips = { "FencePicket" } },
+			Schoolhouse = { lips = { 1, 2, 1 }, slips = {} }, -- no fence slips: keeps the stop under the phone triangle budget
 			Infirmary = { lips = { 2, 2, 1 }, slips = { "FenceIron", "Planter" } },
 			RailwayHotel = { lips = { 2, 1, 1 }, slips = { "Planter", "FenceIron" } },
 			PostTown = { lips = { 3, 1, 2 }, slips = { "PillarBox", "FenceRail" } },

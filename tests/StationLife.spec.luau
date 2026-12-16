@@ -6,7 +6,7 @@ local Tuning = require(Shared.Config.Tuning)
 describe("StationLife", function()
 	it("is off by default, and crows know a Hollow from further than a crewmate", function()
 		local cfg = Tuning.StationLife
-		expect(cfg.Enabled).toBe(false)
+		expect(cfg.Enabled).toBe(true)
 		for id in cfg.Archetypes do
 			expect(Tuning.StationRemake.Archetypes[id]).toBe(true) -- only where the stop is remade
 		end

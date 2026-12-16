@@ -93,7 +93,7 @@ local Pieces: { [string]: Piece } = {
 	-- Not uploaded yet (HUMAN pending: 3D Importer and the maps, owner account); until then the edge
 	-- uses parts.
 	EdgeLipA = {
-		meshId = 73472859718366,
+		meshId = 129150982644190,
 		size = { 12.6, 12.765, 8.047 },
 		centre = { -0.0, -4.304, 3.524 },
 		tris = 692,
@@ -103,7 +103,7 @@ local Pieces: { [string]: Piece } = {
 		look = false,
 	},
 	EdgeLipB = {
-		meshId = 101312615623294,
+		meshId = 77063924799367,
 		size = { 12.6, 12.387, 7.752 },
 		centre = { -0.0, -4.822, 3.219 },
 		tris = 646,
@@ -113,7 +113,7 @@ local Pieces: { [string]: Piece } = {
 		look = false,
 	},
 	EdgeLipC = {
-		meshId = 88813765267801,
+		meshId = 92132779586288,
 		size = { 12.6, 12.919, 8.239 },
 		centre = { -0.0, -4.303, 3.482 },
 		tris = 732,
@@ -123,7 +123,7 @@ local Pieces: { [string]: Piece } = {
 		look = false,
 	},
 	EdgeLipALite = {
-		meshId = 132416165564391,
+		meshId = 128944445864105,
 		size = { 12.6, 12.431, 5.673 },
 		centre = { -0.0, -4.458, 2.757 },
 		tris = 150,
@@ -132,7 +132,7 @@ local Pieces: { [string]: Piece } = {
 		hangs = true,
 	},
 	EdgeLipBLite = {
-		meshId = 125958952350262,
+		meshId = 121438449805797,
 		size = { 12.6, 12.229, 6.648 },
 		centre = { -0.0, -4.862, 3.121 },
 		tris = 150,
@@ -141,7 +141,7 @@ local Pieces: { [string]: Piece } = {
 		hangs = true,
 	},
 	EdgeLipCLite = {
-		meshId = 128607796955173,
+		meshId = 94089993690276,
 		size = { 12.6, 12.801, 6.116 },
 		centre = { -0.0, -4.338, 3.044 },
 		tris = 164,

@@ -10,7 +10,7 @@ end
 
 describe("LampTone", function()
 	it("ships switched off", function()
-		expect(L.Enabled).toBe(false)
+		expect(L.Enabled).toBe(true)
 	end)
 
 	it("turns every station's lamp into a warm flame, never white", function()
