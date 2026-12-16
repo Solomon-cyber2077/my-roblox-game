@@ -70,6 +70,12 @@ local SOOT = Color3.fromRGB(26, 20, 14)
 local SP = Tuning.StationPhone
 local stationLights: { Light } = {}
 local dimmed: { [Light]: boolean } = {}
+-- The two settings' lamps (Tuning.StationLook.Tiers, only with StationLook on): both light only the nearest
+-- lamps (the StationPhone cap); Performance steady with no shadows, Quality a gentle flicker with shadows
+-- from the nearest few. Only shadows this controller turned
+-- on are turned off again.
+local LOOK = Tuning.StationLook
+local shadowing: { [Light]: boolean } = {}
 local nextPick = 0
 local whispering = false
 
@@ -213,6 +219,7 @@ local function scanStation(model: Model)
 	table.clear(stationLights)
 	table.clear(counted)
 	table.clear(dimmed)
+	table.clear(shadowing)
 	table.clear(lamps)
 	table.clear(lampOf)
 	failing = nil
@@ -264,18 +271,39 @@ local function budgetLights(now: number)
 	nextPick = now + SP.LightPeriod
 	local phone = Players.LocalPlayer:GetAttribute("GraphicsQuality") == "Performance"
 	local camera = Workspace.CurrentCamera
-	if not phone or camera == nil then
+	local distances: { number } = {}
+	if camera then
+		local eye = camera.CFrame.Position
+		for i, light in stationLights do
+			local part = light.Parent
+			distances[i] = if part and part:IsA("BasePart")
+				then (part.Position - eye).Magnitude
+				else math.huge
+		end
+	end
+	if LOOK.Enabled then
+		local cast = if phone or camera == nil
+			then {}
+			else LightBudget.shadowed(distances, LOOK.Tiers.ShadowCap, LOOK.Tiers.ShadowReach)
+		for i, light in stationLights do
+			if cast[i] then
+				if not light.Shadows then
+					light.Shadows = true
+					shadowing[light] = true
+				end
+			elseif shadowing[light] then
+				light.Shadows = false
+				shadowing[light] = nil
+			end
+		end
+	end
+	-- StationLook on: both settings light only the nearest lamps (pools with dark between them)
+	if not (phone or LOOK.Enabled) or camera == nil then
 		for light in dimmed do
 			light.Enabled = true
 		end
 		table.clear(dimmed)
 		return
-	end
-	local eye = camera.CFrame.Position
-	local distances: { number } = {}
-	for i, light in stationLights do
-		local part = light.Parent
-		distances[i] = if part and part:IsA("BasePart") then (part.Position - eye).Magnitude else math.huge
 	end
 	local keep = LightBudget.keep(distances, SP.LightCap, SP.LightAlways)
 	for i, light in stationLights do
@@ -292,13 +320,20 @@ local function budgetLights(now: number)
 end
 
 local function updateLamps(now: number)
-	local tier = GrabLook.tier(Players.LocalPlayer:GetAttribute("GraphicsQuality"))
+	local setting = Players.LocalPlayer:GetAttribute("GraphicsQuality")
+	local tier = GrabLook.tier(setting)
+	-- StationLook on: Performance burns steady (no breathing, no guttering fit, no sputter)
+	local steady = LOOK.Enabled and setting == "Performance"
+	local T = LOOK.Tiers
 	for _, lamp in lamps do
 		if lamp.glass.Parent == nil then
 			continue
 		end
-		local level = 0.96 + 0.04 * math.noise(now * 1.7, lamp.seed)
-		if lamp == failing then
+		local level = if steady
+			then T.Steady * T.PhoneLift
+			elseif LOOK.Enabled then T.Steady + T.Flicker * math.noise(now * 1.7, lamp.seed)
+			else 0.96 + 0.04 * math.noise(now * 1.7, lamp.seed)
+		if lamp == failing and not steady then
 			level *= 0.85 + 0.1 * math.noise(now * 5, lamp.seed)
 			-- now and then a fit of guttering: it catches, drops near out and catches again
 			local fit = math.noise(now * 0.4, lamp.seed + 9.1) > 0.22

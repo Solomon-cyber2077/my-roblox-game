@@ -118,6 +118,10 @@ Theme.Image = table.freeze({
 	-- the fare token beside a stop's banked Brass (tools/uiart/render_brass_token.py, 256 px, baked colour);
 	-- empty until the image is uploaded: the feed line then shows text alone
 	brassToken = "rbxassetid://137787733781261",
+	-- Downed (UI/DownedCue): the bone-white signal lens and the claw furrow decal (tools/uiart/render_downed.py);
+	-- empty until uploaded: the lens is then a plain rounded square and no furrows are drawn
+	downedBeacon = "",
+	dragGouge = "",
 	-- the departure slate: chalk slate in an oak frame with brass corners (tools/uiart/render_slate.py,
 	-- 1120 x 144, drawn at 280 x 36); empty until uploaded, the slate then stays a flat panel
 	slate = table.freeze({

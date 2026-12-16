@@ -12,6 +12,8 @@
 	  soaked    how wet the ground is, for the splash under each step (FootstepController)
 	  snow      snow sliding off a roof onto the yard, now and then; a tree creaking under it, far off;
 	            lying snow deadening the outdoor sounds' top end, as real snow does
+	  ice       ice skinned over still water near you (Scenery/StationSnow) ticks and cracks as it sets
+	            in the cold, now and then
 	  gale      a snowstorm's or a thunderstorm's gusts, swelling with each gust
 	  whispers  in fog thicker than light fog, far, faint whispers out in it, now and then, from
 	            somewhere different each time: almost too faint to be sure of
@@ -27,6 +29,8 @@ local Audio = require(Shared.Config.Audio)
 local Tuning = require(Shared.Config.Tuning)
 local Weather = require(Shared.Logic.Weather)
 local MathX = require(Shared.Util.MathX)
+
+local StationSnow = require(script.Parent.StationSnow)
 
 export type Frame = {
 	now: number, -- os.clock()
@@ -64,6 +68,7 @@ local nextDrip = 0
 local nextSlide = 0
 local nextCreak = 0
 local nextWhisper = 0
+local nextIce = 0
 local rng = Random.new()
 
 local function loop(cueName: string): Sound
@@ -90,6 +95,9 @@ function WeatherSound.build()
 		loop(name)
 	end
 	loop("StormGusts")
+	if Audio.DripLoop then
+		loop("DripLoop")
+	end
 end
 
 -- 0..1 how soaked the ground is (the splash under a step).
@@ -126,6 +134,20 @@ local function around(from: Vector3, reach: number, height: number): Vector3
 	return from + Vector3.new(math.cos(a) * reach, height, math.sin(a) * reach)
 end
 
+-- The nearest ice skin within Tuning.Weather.IceReach that has formed, if any.
+local function nearestIce(from: Vector3): Vector3?
+	local best, bestAt = T.IceReach, nil :: Vector3?
+	for _, skin in StationSnow.ice() do
+		if skin.Parent and skin.Transparency < 0.9 then
+			local gap = (skin.Position - from).Magnitude
+			if gap < best then
+				best, bestAt = gap, skin.Position
+			end
+		end
+	end
+	return bestAt
+end
+
 -- A one-shot, if the weather's last one was long enough ago.
 local function shot(f: Frame, cue: string, position: Vector3, gain: number, pitch: number): boolean
 	if f.now < nextShot then
@@ -156,6 +178,12 @@ function WeatherSound.update(f: Frame)
 	local gale = if def.fall ~= nil and (def.gust or 0) >= 0.8 then f.howl * s else 0
 	fade("StormGusts", gale, dt, 1.5, f.group)
 
+	-- the steady drip off the eaves under a roof or by a wall, as the ground soaks
+	if loops.DripLoop then
+		local sheltered = f.wall ~= nil or f.roof ~= nil
+		fade("DripLoop", if sheltered then MathX.saturate((soaked - 0.15) / 0.6) else 0, dt, 1.2, f.group)
+	end
+
 	-- drips off the eaves: near a wall, or off the roof you stand under
 	if soaked > 0.15 and (f.wall or f.roof) and f.now >= nextDrip then
 		local damp = MathX.saturate((soaked - 0.15) / 0.6)
@@ -163,7 +191,7 @@ function WeatherSound.update(f: Frame)
 		local at = if f.wall
 			then (f.wall :: Vector3) + Vector3.new(rng:NextNumber() * 4 - 2, 2.5, rng:NextNumber() * 4 - 2)
 			else around(f.camera, 3 + rng:NextNumber() * 4, -1)
-		f.play(`Drip{rng:NextInteger(1, 3)}`, at, 0.5 + 0.5 * damp, 0.85 + rng:NextNumber() * 0.3)
+		f.play(`Drip{rng:NextInteger(1, 4)}`, at, 0.5 + 0.5 * damp, 0.85 + rng:NextNumber() * 0.3)
 	end
 
 	-- snow: off a roof now and then, a tree creaking far off, the hush of it lying
@@ -198,6 +226,15 @@ function WeatherSound.update(f: Frame)
 		end
 	elseif not creaks then
 		nextCreak = math.max(nextCreak, f.now + T.CreakGap[1] * 0.5)
+	end
+	-- the ice on a pond close by, setting in the cold
+	local ice = if def.cover ~= nil and f.cover >= 0.15 then nearestIce(f.camera) else nil
+	if ice and f.now >= nextIce then
+		if shot(f, `IceCrack{rng:NextInteger(1, 3)}`, ice, 0.55, 0.85 + rng:NextNumber() * 0.25) then
+			nextIce = f.now + between(T.IceGap)
+		end
+	elseif ice == nil then
+		nextIce = math.max(nextIce, f.now + T.IceGap[1] * 0.5)
 	end
 	local hush = Weather.hush(f.kind, f.cover) * s
 	if f.group and hushEq == nil then

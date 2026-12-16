@@ -171,19 +171,6 @@ if Endings.FirstLine.Enabled then
 		reward = { note = "Receipt" },
 	})
 end
-if Endings.Tiers.Enabled then
-	local livery = Endings.Livery
-	local requirement = livery.record[1]
-	table.insert(Milestones, {
-		id = livery.milestone,
-		name = livery.name,
-		description = "Ride the Long Line to its last stop.",
-		stat = requirement.stat,
-		goal = requirement.goal,
-		all = livery.record,
-		reward = { cosmetic = livery.id },
-	})
-end
 
 -- A status item's record and its milestone must ask for the same thing.
 local function sameRecord(milestone: Milestone, record: { Requirement }): boolean

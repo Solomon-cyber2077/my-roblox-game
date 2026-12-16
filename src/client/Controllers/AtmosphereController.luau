@@ -685,7 +685,8 @@ function AtmosphereController.Start()
 			if Registry.VisibilityController
 				then Registry.VisibilityController.Radius()
 				else Visibility.radius(nil),
-			isPhone()
+			isPhone(),
+			Players.LocalPlayer:GetAttribute("GraphicsQuality") == "Performance"
 		)
 		drawn = Sky.weather(drawn, weather, ws)
 		apply(drawn)
@@ -748,7 +749,7 @@ function AtmosphereController.Start()
 			if weather.cover then
 				StationSnow.settle(cover, if weather.frost then "Frost" else "Snow")
 			elseif weather.fall == "Rain" then
-				StationSnow.settle(WeatherSound.soaked(), "Wet")
+				StationSnow.settle(WeatherSound.soaked(), "Wet", rainShown)
 			else
 				StationSnow.settle(0, nil)
 			end

@@ -9,6 +9,11 @@
 	                     rescuing), with an arm, and able to arrive with a whole sequence's time to spare
 	  new(id, victim, now, bleed)
 	                     one session: one immutable deadline, one retry at most, one settlement
+	  callout(now, joinBy, rescuer, retry)
+	                     what every client shows the crew (UI/DownedCue): "<NAME> PULLING" while someone has them,
+	                     "TOO LATE" once no whole rescue fits, else "HELP" (or "ONE MORE TRY" after a miss) with the
+	                     whole seconds left to start one. Counts to the join cut-off, never to the death
+	  joinBy(session)    the last moment a join still fits the whole sequence (what the crew's cue counts down to)
 	  canJoin / join     a join must leave the whole rescue sequence (Config/Downed.Rescue.Length) before the deadline
 	  miss(session, now) a failed sequence: reopens the slot for anyone, once, with RetryFloor of bleed left, and the
 	                     Hollow pulls harder from then on; otherwise false and the caller settles "RescueFailed"
@@ -39,7 +44,7 @@ export type Session = {
 	phase: Phase,
 	rescuer: number?,
 	joinedAt: number?,
-	missed: boolean, -- the one retry is spent and the drag has escalated
+	missed: boolean, -- a pull has missed and the drag has escalated
 	outcome: Outcome?,
 	settledAt: number?,
 }
@@ -93,10 +98,30 @@ function Downed.new(id: number, victim: number, now: number, bleed: number?): Se
 	}
 end
 
+export type Callout = { word: string, seconds: number?, steady: boolean, late: boolean }
+
+function Downed.callout(now: number, joinBy: number, rescuer: string?, retry: boolean): Callout
+	if rescuer then
+		return { word = `{string.upper(rescuer)} PULLING`, seconds = nil, steady = true, late = false }
+	end
+	local left = joinBy - now
+	if left < 0 then
+		return { word = "TOO LATE", seconds = nil, steady = true, late = true }
+	end
+	return {
+		word = if retry then "ONE MORE TRY" else "HELP",
+		seconds = math.ceil(left),
+		steady = false,
+		late = false,
+	}
+end
+
+function Downed.joinBy(session: Session): number
+	return session.deadline - Config.Rescue.Length
+end
+
 function Downed.canJoin(session: Session, now: number): boolean
-	return session.phase == "Downed"
-		and session.rescuer == nil
-		and now + Config.Rescue.Length <= session.deadline
+	return session.phase == "Downed" and session.rescuer == nil and now <= Downed.joinBy(session)
 end
 
 function Downed.join(session: Session, rescuer: number, now: number): boolean

@@ -12,6 +12,10 @@
 	            has depth and moves (the air's thickness itself is the Atmosphere's)
 	  mist      a mist lying flat on the ground, knee deep, creeping with the wind
 	  rime      ice glints hanging in freezing fog, catching the lamps
+	  splash    the rain bouncing off the ground round you: small drops kicked up where it lands
+	  breath    in the cold (snow, freezing fog) every crewmate's breath smokes, quicker when running
+	  eddies    still-air snow drifts and wanders on slow eddies instead of falling on rails, and no
+	            two flakes are quite the same size
 
 	Every particle takes the scene's light, so the weather is dark in the dark, warm round a lamp
 	and red under the blood moon. Under the Performance graphics setting the same layers draw with
@@ -61,6 +65,10 @@ local streaking = false
 local FAR_AREA = 230
 local BANK_NEAR, BANK_FAR = 38, 120 -- studs: the ring the fog banks roll round
 local MIST_AREA = 150
+local SPLASH_AREA = 36 -- studs: the square round the camera the rain splashes in
+local BREATH_GAP = { 3.2, 1.3 } -- seconds between breaths standing and running
+local BREATH_RUN = 12 -- studs/s past which a crewmate is running
+local EDDY = 1.1 -- studs/s² the still air's eddies push the snow about
 
 type Layer = { part: Part, emitter: ParticleEmitter }
 
@@ -75,6 +83,9 @@ local sheets: Layer
 local mist: Layer
 local rime: Layer
 local banks: { Layer } = {}
+local splash: Layer
+-- each crewmate's breath (an emitter at the mouth), and when they next breathe out
+local breaths: { [Model]: { emitter: ParticleEmitter, next: number } } = {}
 local roar: Sound
 local roarMuffle: EqualizerSoundEffect
 local shown = { snow = 0, heavy = 0, drift = 0, banks = 0, mist = 0, rime = 0 }
@@ -105,7 +116,8 @@ end
 local function seq(points: { { number } }): NumberSequence
 	local keys = {}
 	for _, p in points do
-		table.insert(keys, NumberSequenceKeypoint.new(p[1], p[2]))
+		-- a third number is the envelope: how far each particle's own value strays from the curve
+		table.insert(keys, NumberSequenceKeypoint.new(p[1], p[2], p[3] or 0))
 	end
 	return NumberSequence.new(keys)
 end
@@ -124,7 +136,8 @@ function WeatherFx.build()
 		Color = ColorSequence.new(rgb(236, 240, 248)),
 		-- small enough that one passing right by the lens is a speck, not a blob
 		-- soft enough not to read as flat white coins: a solid dot drawn half see-through
-		Size = seq({ { 0, 0.15 }, { 0.5, 0.2 }, { 1, 0.13 } }),
+		-- every flake its own size (the envelope), so the fall is never a field of identical dots
+		Size = seq({ { 0, 0.15, 0.05 }, { 0.5, 0.2, 0.07 }, { 1, 0.13, 0.04 } }),
 		Transparency = seq({ { 0, 1 }, { 0.12, 0.42 }, { 0.85, 0.48 }, { 1, 1 } }),
 		RotSpeed = NumberRange.new(-140, 140),
 		Rotation = NumberRange.new(0, 360),
@@ -157,7 +170,7 @@ function WeatherFx.build()
 		Texture = FLAKE,
 		EmissionDirection = Enum.NormalId.Bottom,
 		Color = ColorSequence.new(rgb(226, 232, 242)),
-		Size = NumberSequence.new(0.3),
+		Size = seq({ { 0, 0.3, 0.1 }, { 1, 0.28, 0.1 } }),
 		LightEmission = 0.15,
 		LightInfluence = 0.6,
 		Transparency = seq({ { 0, 1 }, { 0.15, 0.3 }, { 0.85, 0.35 }, { 1, 1 } }),
@@ -220,6 +233,20 @@ function WeatherFx.build()
 		LightEmission = 0.7,
 		LightInfluence = 0.6,
 	})
+	-- the rain kicking up off the ground: tiny drops thrown up and falling straight back
+	splash = layer("RainSplash", Vector3.new(SPLASH_AREA, 0.2, SPLASH_AREA), {
+		Texture = FLAKE,
+		EmissionDirection = Enum.NormalId.Top,
+		Color = ColorSequence.new(rgb(210, 220, 232)),
+		Size = seq({ { 0, 0.12, 0.04 }, { 1, 0.03 } }),
+		Transparency = seq({ { 0, 0.35 }, { 1, 1 } }),
+		Lifetime = NumberRange.new(0.12, 0.22),
+		Speed = NumberRange.new(4, 7),
+		SpreadAngle = Vector2.new(40, 40),
+		Acceleration = Vector3.new(0, -80, 0),
+		LightEmission = 0.25,
+		LightInfluence = 0.7,
+	})
 	for i = 1, T.Banks do
 		table.insert(
 			banks,
@@ -258,6 +285,68 @@ end
 
 local function phone(): boolean
 	return Players.LocalPlayer:GetAttribute("GraphicsQuality") == "Performance"
+end
+
+-- A breath's smoke at a crewmate's mouth: a soft puff pushed forward, rising and thinning.
+local function breathOf(head: BasePart): ParticleEmitter
+	local mouth = Instance.new("Attachment")
+	mouth.Name = "ColdBreath"
+	mouth.Position = Vector3.new(0, -0.25, -0.55) -- the head's front is -Z
+	mouth.Parent = head
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Name = "Breath"
+	emitter.Texture = SMOKE
+	emitter.Rate = 0
+	emitter.EmissionDirection = Enum.NormalId.Front
+	emitter.Color = ColorSequence.new(rgb(228, 232, 238))
+	emitter.Size = seq({ { 0, 0.2, 0.05 }, { 1, 1.1, 0.2 } })
+	emitter.Transparency = seq({ { 0, 0.72 }, { 0.4, 0.82 }, { 1, 1 } })
+	emitter.Lifetime = NumberRange.new(1.1, 1.7)
+	emitter.Speed = NumberRange.new(1.4, 2.2)
+	emitter.Drag = 2.5
+	emitter.SpreadAngle = Vector2.new(12, 12)
+	emitter.Acceleration = Vector3.new(0, 0.6, 0)
+	emitter.Rotation = NumberRange.new(0, 360)
+	emitter.RotSpeed = NumberRange.new(-20, 20)
+	emitter.LightInfluence = 1
+	emitter.LightEmission = 0
+	emitter.Parent = mouth
+	return emitter
+end
+
+-- Every crewmate breathes smoke in the cold (`cold` 0..1); Performance puffs one wisp, Quality three.
+local function breathe(f: Frame, cold: number)
+	for character, b in breaths do
+		if character.Parent == nil or b.emitter.Parent == nil then
+			breaths[character] = nil
+		end
+	end
+	if cold <= 0.05 then
+		return
+	end
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local head = character and character:FindFirstChild("Head")
+		if character == nil or head == nil or not head:IsA("BasePart") then
+			continue
+		end
+		local b = breaths[character]
+		if b == nil then
+			b = { emitter = breathOf(head), next = f.now + math.random() * BREATH_GAP[1] }
+			breaths[character] = b
+		end
+		if f.now >= b.next then
+			local root = character:FindFirstChild("HumanoidRootPart")
+			local running = root ~= nil
+				and root:IsA("BasePart")
+				and root.AssemblyLinearVelocity.Magnitude > BREATH_RUN
+			b.emitter:Emit(if phone() then 1 else 3)
+			b.next = f.now
+				+ (if running then BREATH_GAP[2] else BREATH_GAP[1])
+					* (0.85 + math.random() * 0.3)
+					/ cold ^ 0.3
+		end
+	end
 end
 
 -- The four pieces of a layer with a hole in it: a pinwheel of rectangles that together cover the
@@ -357,11 +446,16 @@ function WeatherFx.update(f: Frame, dt: number)
 			l.emitter.Squash = NumberSequence.new(if streak then -1.2 else 0)
 		end
 	end
+	-- slow eddies in still air (none in a gale: the wind carries the flakes straight)
+	local still = 1 - MathX.saturate(f.wind / STREAK_WIND)
+	local eddy = Vector3.new(math.sin(f.now * 0.7), 0, math.cos(f.now * 0.53)) * EDDY * still
 	for i, l in snowNear do
 		fall(l, f.camera, SNOW_HEIGHT, flakeFall, f, 900 / 4 * snow * share * open, i, NEAR_AREA, T.SnowGap)
+		l.emitter.Acceleration = eddy
 	end
 	for i, l in snowFar do
 		fall(l, f.camera, SNOW_HEIGHT + 20, flakeFall * 1.2, f, 900 / 4 * snow * share, i, FAR_AREA, T.FarGap)
+		l.emitter.Acceleration = eddy * 1.4
 	end
 	local driftNow = ease("drift", (def.drift or 0) * s, dt, 0.6)
 	drift.part.CFrame = CFrame.new(f.camera.X, f.ground + 0.3, f.camera.Z)
@@ -382,6 +476,10 @@ function WeatherFx.update(f: Frame, dt: number)
 			T.LensGap
 		)
 	end
+
+	-- the rain bouncing off the open ground round the camera
+	splash.part.CFrame = CFrame.new(f.camera.X, f.ground + 0.15, f.camera.Z)
+	splash.emitter.Rate = 900 * f.rain * share * open
 
 	-- the downpour's far sheets and roar
 	local heavy = ease("heavy", if def.fall == "Rain" then (def.heavy or 0) * s else 0, dt, 1)
@@ -417,6 +515,9 @@ function WeatherFx.update(f: Frame, dt: number)
 	local rimeNow = ease("rime", (def.rime or 0) * s, dt, 0.5)
 	rime.part.CFrame = CFrame.new(f.camera.X, f.camera.Y, f.camera.Z)
 	rime.emitter.Rate = 45 * rimeNow * share
+
+	-- breath smoking in the cold
+	breathe(f, if def.fall == "Snow" or def.frost or def.cover then s else 0)
 end
 
 return WeatherFx

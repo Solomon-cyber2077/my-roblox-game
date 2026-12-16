@@ -204,6 +204,20 @@ local function animate(rig: Rig, dt: number, now: number)
 			elseif grasp == "Haul" then CrewPoses.haul(t, now, rig.seed)
 			else CrewPoses.fallShort(t, now, rig.seed)
 		rate = 24
+	elseif style and model:GetAttribute("DownedAt") then
+		local at = model:GetAttribute("DownedAt") :: number
+		local untilAt = (model:GetAttribute("DownedUntil") :: number?) or now
+		local missing = model:GetAttribute("MissingArms")
+		target = CrewPoses.downed(
+			style,
+			now - at,
+			model:GetAttribute("DownedCrawling") == true,
+			(untilAt - now) / math.max(untilAt - at, 0.1),
+			if typeof(missing) == "string" then missing else nil,
+			now,
+			rig.seed
+		)
+		rate = 24
 	elseif style then
 		local at = (model:GetAttribute("GrabAt") :: number?) or now
 		local struggle = if rig.mine and Registry.GrabController

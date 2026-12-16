@@ -150,6 +150,13 @@ Commands.limbs = function()
 	print(`[Dev] limb loss {if on then "on" else "off"}`)
 end
 
+-- Downed (Config/Downed): flip it for this Studio session. It needs limb loss on too (`limbs`): the rescue tears an arm
+Commands.downed = function()
+	local on = not (ReplicatedStorage:GetAttribute("DownedDev") == true)
+	ReplicatedStorage:SetAttribute("DownedDev", on)
+	print(`[Dev] downed {if on then "on" else "off"} (needs limbs on)`)
+end
+
 Commands.tear = function(player)
 	Registry.InjuryService.DevTear(player)
 	print(

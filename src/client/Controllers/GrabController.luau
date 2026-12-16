@@ -52,6 +52,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Audio = require(Shared.Config.Audio)
 local Grabs = require(Shared.Config.Grabs)
+local DownedConfig = require(Shared.Config.Downed)
 local Tuning = require(Shared.Config.Tuning)
 local RunRules = require(Shared.Logic.RunRules)
 local SkillCheck = require(Shared.Logic.SkillCheck)
@@ -81,6 +82,7 @@ local escapeShown = 0
 local heartAt = 0
 local gaspAt = 0 -- the rush's next gasp for breath
 local check: SkillCheck.Check? = nil -- the check on screen now
+local downedShown = false -- the struggle panel has made way for Downed (UI/DownedCue)
 local drawnAt = 0 -- server time of the marker last drawn
 local previousDrawnAt = 0
 local pressed = false -- its one press has gone to the server
@@ -358,6 +360,27 @@ local function hideOwnBody(model: Model?, on: boolean)
 	end
 end
 
+-- Downed: a steady view from above and beside the body, past the head to the train and whoever is coming. Eases
+-- eyeOffset there (short of any wall) and returns what to look at. Third person on purpose: lying face down, the
+-- only thing that matters is seeing the crew come, so the first-person grab view gives way here.
+local downedRay = RaycastParams.new()
+downedRay.FilterType = Enum.RaycastFilterType.Exclude
+local function downedView(own: Model, body: BasePart, dt: number): Vector3
+	local c = DownedConfig.Camera
+	local up = Vector3.new(body.CFrame.UpVector.X, 0, body.CFrame.UpVector.Z)
+	local ahead = if up.Magnitude > 0.1 then up.Unit else body.CFrame.LookVector
+	local want = ahead * -c.Back + ahead:Cross(Vector3.yAxis) * c.Side + Vector3.yAxis * c.Up
+	local link = own:FindFirstChild("GrabbedBy") :: ObjectValue?
+	downedRay.FilterDescendantsInstances = { own, if link and link.Value then link.Value else own }
+	local origin = body.Position + Vector3.yAxis * 2
+	local hit = Workspace:Raycast(origin, want - Vector3.yAxis * 2, downedRay)
+	if hit then
+		want = hit.Position - body.Position - (hit.Position - origin).Unit * 0.5
+	end
+	eyeOffset += (want - eyeOffset) * (1 - math.exp(-dt * c.Ease))
+	return body.Position + ahead * c.Ahead
+end
+
 local function lock(model: Model)
 	if saved then
 		return
@@ -389,11 +412,14 @@ local function lock(model: Model)
 		end
 		local cam = Workspace.CurrentCamera
 		cam.CameraType = Enum.CameraType.Scriptable -- a phase change's camera reset must not hand it back
-		-- the view is dragged round to its face
-		local target = holderHead(own) or body.Position
+		-- the view is dragged round to its face; Downed holds still and looks for the crew instead
+		local downedTarget = if own:GetAttribute("DownedAt") then downedView(own, body, dt) else nil
+		local target = downedTarget or holderHead(own) or body.Position
 		local eye = body.Position + eyeOffset
 		local head = own:FindFirstChild("Head") :: BasePart?
-		if Tuning.GrabLook.FirstPerson and head then
+		if downedTarget then
+			hideOwnBody(nil, false)
+		elseif Tuning.GrabLook.FirstPerson and head then
 			-- through your own eyes (owner 2026-12-04: "auto go first person for every grab")
 			local toward = target - head.Position
 			eye = head.Position + (if toward.Magnitude > 0.1 then toward.Unit * 0.35 else Vector3.zero)
@@ -520,6 +546,7 @@ local function begin(model: Model, style: string)
 	pressed = false
 	finishFrom = Workspace:GetServerTimeNow()
 	finishAt = (model:GetAttribute("GrabFinishAt") :: number?) or finishFrom
+	downedShown = false -- a Downed grip change re-shows the panel: the loop hides it again
 	Trauma.seize()
 	safely("look", function()
 		local look = GrabLook.look(kind, Tuning.GrabLook.Enabled, Tuning.BruteRemake.Enabled)
@@ -752,6 +779,14 @@ function GrabController.Start()
 			return
 		end
 		local now = Workspace:GetServerTimeNow()
+		if model:GetAttribute("DownedUntil") then
+			if not downedShown then
+				downedShown = true
+				check = nil
+				safely("hide struggle", Struggle.hide) -- UI/DownedCue has the deadline; there is nothing to mash
+			end
+			return
+		end
 		local escape = (model:GetAttribute("GrabEscape") :: number?) or 0
 		escapeShown += (escape - escapeShown) * math.min(dt * 12, 1)
 		Struggle.set(escapeShown, now)

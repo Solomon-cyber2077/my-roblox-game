@@ -23,30 +23,22 @@ function TutorialWelcome.mount(gui: ScreenGui)
 		Parent = gui,
 	})
 	local body = Ui.text({
-		Text = "This train leaves now. Ride along for one stop to learn the ropes, or skip to the depot.",
+		Text = "This train leaves now. Ride along for one stop to learn the ropes.",
 		Color = Theme.Color.ink,
 		Wrapped = true,
 		YAlign = Enum.TextYAlignment.Top,
 	})
 	body.Parent = card
 
-	local function choose(ride: boolean)
+	local rideAlong = Ui.button("RIDE ALONG", "Primary", function()
 		if not card.Visible or answered then
 			return
 		end
 		answered = true
 		card.Visible = false
-		Net.Fire("TutorialChoice", ride)
-	end
-
-	local rideAlong = Ui.button("RIDE ALONG", "Primary", function()
-		choose(true)
+		Net.Fire("TutorialChoice", true)
 	end, { Name = "RideAlongButton" })
 	rideAlong.Parent = card
-	local skip = Ui.button("SKIP", "Secondary", function()
-		choose(false)
-	end, { Name = "SkipButton" })
-	skip.Parent = card
 
 	local uiScale = gui:FindFirstChildOfClass("UIScale")
 	local function layout()
@@ -82,16 +74,13 @@ function TutorialWelcome.mount(gui: ScreenGui)
 		card.AnchorPoint = Vector2.new(0, 1)
 		card.Position = UDim2.fromOffset(left, bottom)
 		card.Size = UDim2.fromOffset(width, height)
-		local buttonWidth = (width - 3 * pad) / 2
 		local buttonY = height - pad - buttonHeight
 		body.Position = UDim2.fromOffset(pad, pad)
 		body.Size = UDim2.fromOffset(width - 2 * pad, buttonY - 2 * pad)
 		body.TextSize = bodySize
 		rideAlong.Position = UDim2.fromOffset(pad, buttonY)
-		skip.Position = UDim2.fromOffset(2 * pad + buttonWidth, buttonY)
-		rideAlong.Size = UDim2.fromOffset(buttonWidth, buttonHeight)
-		skip.Size = rideAlong.Size
-		rideAlong.TextSize, skip.TextSize = buttonTextSize, buttonTextSize
+		rideAlong.Size = UDim2.fromOffset(width - 2 * pad, buttonHeight)
+		rideAlong.TextSize = buttonTextSize
 	end
 
 	local function relayout()

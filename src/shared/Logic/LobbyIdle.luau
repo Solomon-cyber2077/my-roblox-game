@@ -113,4 +113,59 @@ function LobbyIdle.orbitAngle(elapsed: number, speed: number, ramp: number): num
 	return rate * (elapsed - ramp / 2)
 end
 
+-- Radians the idle drift has turned after `elapsed` seconds. Unlike orbitAngle's linear ramp,
+-- the angular speed eases in (smoothstep) over `ramp` seconds, so the view leaves rest like a
+-- camera operator starting a slow pan rather than a turntable switching on. Once up to speed it
+-- breathes: the speed swells and settles by +-`sway` (a share, 0 to 0.9) over `period` seconds,
+-- never stopping or reversing. sway = 0 gives a steady turn at `speed` degrees per second.
+function LobbyIdle.driftAngle(
+	elapsed: number,
+	speed: number,
+	ramp: number,
+	sway: number,
+	period: number
+): number
+	if
+		not (finite(elapsed) and finite(speed) and finite(ramp) and finite(sway) and finite(period))
+		or elapsed <= 0
+	then
+		return 0
+	end
+	local rate = math.rad(speed)
+	ramp = math.max(ramp, 0)
+	if elapsed < ramp then
+		local u = elapsed / ramp
+		return rate * ramp * (u * u * u - u * u * u * u / 2)
+	end
+	local held = elapsed - ramp
+	local angle = rate * (elapsed - ramp / 2)
+	sway = math.clamp(sway, 0, 0.9)
+	if sway > 0 and period > 0 then
+		local w = 2 * math.pi / period
+		angle += rate * sway * (1 - math.cos(w * held)) / w
+	end
+	return angle
+end
+
+-- Which way the drift turns: +1 or -1 (the sign of the yaw passed to CFrame.Angles). It picks the
+-- way that first carries the camera towards the open middle of the hall (cx, cz), so the view
+-- sweeps across the room instead of into the nearest wall. Camera and focus are on the same
+-- plane as the centre; ties and degenerate input turn +1.
+function LobbyIdle.driftSign(
+	camX: number,
+	camZ: number,
+	focusX: number,
+	focusZ: number,
+	cx: number,
+	cz: number
+): number
+	local dx, dz = camX - focusX, camZ - focusZ
+	-- a positive yaw moves the camera along (dz, -dx)
+	local toward = dz * (cx - camX) - dx * (cz - camZ)
+	if finite(toward) and toward < 0 then
+		return -1
+	end
+	return 1
+end
+
 return LobbyIdle

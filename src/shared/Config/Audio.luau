@@ -138,19 +138,6 @@ local Cues: { [string]: Cue } = {
 		pitch = 1.15,
 		mix = "Ambience",
 	},
-	-- A line's end (Config/Endings, Controllers/EndingController): only the engine's own sounds, all
-	-- from takes already in the game. The air-brake hiss settling the train
-	EndBrakes = { id = 9114659986, volume = 1.4, maxSeconds = 3, pitch = 0.92 },
-	-- a second, short crow of the whistle after the first (the same "Single Blows Airy 2" take, cut short)
-	EndWhistleCrow = { id = 9119628070, start = 0.23, volume = 5.95, maxSeconds = 0.9, pitch = 1.04 },
-	-- the buffers closing up as she stops ("Door Bang Rattle 8", far lower: iron on iron)
-	EndBuffers = { id = 9114129572, start = 0.08, volume = 2.2, maxSeconds = 1.3, pitch = 0.52 },
-	-- the firebox door shut for the last time ("Stove Doors 8", the Stoker's take, low and close)
-	EndFirebox = { id = 9119645362, start = 1.36, volume = 1.2, maxSeconds = 1, pitch = 0.7 },
-	-- the safety valve lifting: the steam release, long and lower
-	EndBlowOff = { id = 9116496074, volume = 1.7, maxSeconds = 3.2, pitch = 0.82 },
-	-- the long whistle that closes the Long Line, held and a little lower
-	EndWhistleLong = { id = 9119628070, start = 0.23, volume = 6.65, maxSeconds = 5.5, pitch = 0.86 },
 	Victory = { id = 9112766203, volume = 3.62, maxSeconds = 6 },
 	Purchase = { id = 9113728042, volume = 0.95, mix = "Feedback" },
 	-- a stop's Brass banked (FxController): the same till, shorter and a touch brighter
@@ -457,6 +444,18 @@ local Cues: { [string]: Cue } = {
 	Drip1 = { id = 9126181980, volume = 0.6, spatial = true, rollOff = 40, maxSeconds = 1.2, mix = "Outdoor" },
 	Drip2 = { id = 9126179016, volume = 0.6, spatial = true, rollOff = 40, maxSeconds = 1.2, mix = "Outdoor" },
 	Drip3 = { id = 9126183559, volume = 0.6, spatial = true, rollOff = 40, maxSeconds = 1.2, mix = "Outdoor" },
+	-- take "lto_drip_stone_1" (passed 12-14)
+	Drip4 = {
+		id = 98174950101311,
+		volume = 0.6,
+		spatial = true,
+		rollOff = 40,
+		maxSeconds = 1.2,
+		mix = "Outdoor",
+	},
+	-- the steady drip off the eaves while it is soaked (take "lto_drips_eaves_loop_B", passed 12-15);
+	-- WeatherSound fades it in under a roof or by a wall
+	DripLoop = { id = 101755904617858, volume = 0.5, loop = true, mix = "Outdoor" },
 	StepWet1 = {
 		id = 9125702439,
 		volume = 0.45,
@@ -526,6 +525,32 @@ local Cues: { [string]: Cue } = {
 		maxSeconds = 2,
 		mix = "Outdoor",
 	}, -- Snow Impact Big Hits Semi-Deep 2
+	-- ice skinned over a pond close by, ticking and cracking as it sets (Scenery/WeatherSound; 2026-12-14,
+	-- ProSoundEffects library takes, owner's listen pending)
+	IceCrack1 = {
+		id = 9114858767,
+		volume = 0.7,
+		spatial = true,
+		rollOff = 60,
+		maxSeconds = 4,
+		mix = "Outdoor",
+	}, -- Ice Cracks 1
+	IceCrack2 = {
+		id = 9114858761,
+		volume = 0.7,
+		spatial = true,
+		rollOff = 60,
+		maxSeconds = 4,
+		mix = "Outdoor",
+	}, -- Ice Cracks 2
+	IceCrack3 = {
+		id = 9114858775,
+		volume = 0.7,
+		spatial = true,
+		rollOff = 60,
+		maxSeconds = 4,
+		mix = "Outdoor",
+	}, -- Ice Cracks 3
 	TreeCreak = {
 		id = 9120261928,
 		volume = 0.7,

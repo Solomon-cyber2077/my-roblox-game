@@ -21,6 +21,7 @@
 	leaving armless starts a fresh one. Strictly past it, the crew member dies at once.
 ]]
 
+local AssetService = game:GetService("AssetService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -89,6 +90,69 @@ local function humanoidOf(player: Player): Humanoid?
 	return character and character:FindFirstChildOfClass("Humanoid")
 end
 
+-- The stump where `key`'s arm was (Config.Stump), welded to the hidden upper arm's top so it moves with the
+-- shoulder. The right side is the same mesh turned half round: its knot sits to the front, never a mirror image.
+local function stumpFor(character: Model, key: string, missing: boolean)
+	local name = `Stump{key}`
+	local existing = character:FindFirstChild(name)
+	local arm = character:FindFirstChild(ARMS[key][1]) :: BasePart?
+	if not missing or arm == nil then
+		if existing then
+			existing:Destroy()
+		end
+		return
+	end
+	if existing then
+		return
+	end
+	local spec = Config.Stump
+	local part: BasePart? = nil
+	if spec.MeshId ~= 0 then
+		local ok, mesh = pcall(function()
+			return (AssetService :: any):CreateMeshPartAsync(`rbxassetid://{spec.MeshId}`)
+		end)
+		if ok and mesh then
+			mesh.Size *= spec.MeshScale
+			part = mesh
+			if spec.ColorMap ~= 0 then
+				local look = Instance.new("SurfaceAppearance")
+				look.ColorMap = `rbxassetid://{spec.ColorMap}`
+				if spec.NormalMap ~= 0 then
+					look.NormalMap = `rbxassetid://{spec.NormalMap}`
+				end
+				look.Parent = mesh
+			end
+		end
+	elseif RunService:IsStudio() then
+		-- Studio stand-in only, to check the fit with `limbs`: the linen stub under a rolled cuff
+		local stub = Instance.new("Part")
+		stub.Size = Vector3.new(0.94, spec.Length - 0.1, 0.94)
+		stub.Color = Color3.fromRGB(190, 180, 158)
+		stub.Material = Enum.Material.Fabric
+		part = stub
+	end
+	-- the mesh load yields: the arm may be back, or another call may have built it meanwhile
+	if part == nil or arm.Transparency < 1 or character:FindFirstChild(name) or character.Parent == nil then
+		if part then
+			part:Destroy()
+		end
+		return
+	end
+	local stump = part :: BasePart
+	stump.Name = name
+	stump.Anchored, stump.CanCollide, stump.CanQuery, stump.CanTouch, stump.Massless =
+		false, false, false, false, true
+	local turn = if key == "R" then CFrame.Angles(0, math.pi, 0) else CFrame.identity
+	local origin = if spec.MeshId ~= 0 then CFrame.identity else CFrame.new(0, -stump.Size.Y / 2, 0)
+	local weld = Instance.new("Weld")
+	weld.Part0 = arm
+	weld.Part1 = stump
+	weld.C0 = CFrame.new(0, arm.Size.Y / 2, 0) * turn * origin
+	weld.Parent = stump
+	stump.CFrame = arm.CFrame * weld.C0
+	stump.Parent = character
+end
+
 -- Shows the state on the character: arm visibility and the attributes clients read.
 local function publish(player: Player)
 	local character = player.Character
@@ -107,6 +171,14 @@ local function publish(player: Player)
 				arm.Transparency = if Injury.missing(state, key :: Injury.Arm) then 1 else 0
 			end
 		end
+		task.spawn(
+			Safe.call,
+			"InjuryService.stump",
+			stumpFor,
+			character,
+			key,
+			Injury.missing(state, key :: Injury.Arm)
+		)
 	end
 end
 

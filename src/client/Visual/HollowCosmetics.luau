@@ -554,7 +554,11 @@ function Cosmetics.update(h: Handle, position: Vector3?, grime: number, state: s
 	local alert = state == "Hunt" or state == "Windup" or state == "Grab" or state == "Recover"
 	if h.light then
 		h.light.Enabled = near
-		h.light.Brightness = if alert then C.EyeAlert else C.EyeDim
+		-- a missed Downed rescue flares them past the hunting glow
+		h.light.Brightness = if h.model:GetAttribute("DownedMiss")
+			then math.max(C.EyeAlert * 1.6, 1)
+			elseif alert then C.EyeAlert
+			else C.EyeDim
 	end
 	for _, eye in h.eyes do
 		eye.Transparency = if alert then 0 else 0.55

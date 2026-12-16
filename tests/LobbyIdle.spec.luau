@@ -65,6 +65,41 @@ describe("LobbyIdle", function()
 		expect(LobbyIdle.orbitAngle(3, 2, 0)).toBe(rate * 3)
 	end)
 
+	it("eases the drift in, then breathes without stopping", function()
+		local rate = math.rad(2)
+		expect(LobbyIdle.driftAngle(0, 2, 6, 0.3, 28)).toBe(0)
+		expect(LobbyIdle.driftAngle(0 / 0, 2, 6, 0.3, 28)).toBe(0)
+		-- eased: slower than the linear ramp early on, the same total at the end of the ramp
+		expect(LobbyIdle.driftAngle(1, 2, 6, 0, 28) < LobbyIdle.orbitAngle(1, 2, 6)).toBe(true)
+		expect(math.abs(LobbyIdle.driftAngle(6, 2, 6, 0.3, 28) - rate * 3) < 1e-12).toBe(true)
+		-- no sway: a steady turn after the ramp
+		local a = LobbyIdle.driftAngle(20, 2, 6, 0, 28)
+		expect(math.abs(LobbyIdle.driftAngle(21, 2, 6, 0, 28) - a - rate) < 1e-12).toBe(true)
+		-- with sway: speed stays between (1 - sway) and (1 + sway) of the rate, always forward
+		local prev = LobbyIdle.driftAngle(0, 2, 6, 0.3, 28)
+		local lo, hi = math.huge, 0
+		for i = 1, 2000 do
+			local t = i * 0.05
+			local cur = LobbyIdle.driftAngle(t, 2, 6, 0.3, 28)
+			local speed = (cur - prev) / 0.05
+			expect(speed > 0).toBe(true)
+			if t > 7 then
+				lo, hi = math.min(lo, speed), math.max(hi, speed)
+			end
+			prev = cur
+		end
+		expect(lo > rate * 0.69 and lo < rate * 0.72).toBe(true)
+		expect(hi > rate * 1.28 and hi < rate * 1.31).toBe(true)
+	end)
+
+	it("turns the drift towards the open middle of the hall", function()
+		-- focus at the origin, camera 10 south (+z); hall centre to the east (+x)
+		-- a positive yaw moves the camera along (dz, -dx) = (+10, 0): east
+		expect(LobbyIdle.driftSign(0, 10, 0, 0, 50, 10)).toBe(1)
+		expect(LobbyIdle.driftSign(0, 10, 0, 0, -50, 10)).toBe(-1)
+		expect(LobbyIdle.driftSign(0, 0, 0, 0, 5, 5)).toBe(1)
+	end)
+
 	it("moves the piano envelope at its own rise and fall rates", function()
 		expect(LobbyIdle.approach(0, 1, 1.5, 1, 0.75)).toBe(0.5)
 		expect(LobbyIdle.approach(0.9, 1, 1.5, 1, 1)).toBe(1)

@@ -119,6 +119,8 @@ local Remotes: { [string]: RemoteDef } = {
 	-- limb loss (Config/Injury): the backpack's priority order, and a rescuer's beat press
 	ReorderItems = { direction = "ToServer", args = { "order", "revision" }, rate = 4, burst = 4 },
 	Rescue = { direction = "ToServer", args = { "check", "beat", "time" }, rate = 8, burst = 6 },
+	-- a Downed victim starting or stopping their crawl against the drag
+	DownedCrawl = { direction = "ToServer", args = { "boolean" }, rate = 6, burst = 6 },
 
 	-- Server to client
 	Snapshot = { direction = "ToClient", args = {}, rate = 0, burst = 0 },

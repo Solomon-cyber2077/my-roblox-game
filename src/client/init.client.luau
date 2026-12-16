@@ -39,7 +39,6 @@ local ORDER = {
 	"LeakController",
 	"HullController",
 	"FxController",
-	"EndingController",
 	"DepartureClock",
 	"PianoNotes",
 	"LobbyStorm",

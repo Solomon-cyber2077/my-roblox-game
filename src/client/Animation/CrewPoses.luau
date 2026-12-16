@@ -375,6 +375,60 @@ end
 -- Presentation only: preserve the gait and all gameplay/root physics. Hidden arms stay
 -- in the rig; the server owns visibility. The survivor carries the lantern clear of
 -- the knees, with a small counter-roll instead of the normal two-arm swing.
+--[[
+	Downed (Config/Downed): face down on the Hollow's drag grab (tools/downed), `left` 1..0 of the bleed remaining.
+	Crawling is a low crawl: flat to the ground, one arm reaching as the opposite knee draws up, the body rolling a
+	little onto each pull. Not crawling, the arms trail after the body and the head turns to look for the crew. The
+	leg a grip holds stays where the Hollow's hand is (Drag the right, Latch both), and a lone arm does all the
+	reaching with the body rolled onto it.
+]]
+function CrewPoses.downed(
+	style: string,
+	t: number,
+	crawling: boolean,
+	left: number,
+	missing: string?,
+	now: number,
+	seed: number
+): Pose
+	local out: Pose = {}
+	local strength = 0.4 + 0.6 * clamp01(left)
+	local pull = math.sin(t * 6 + seed) * strength
+	local drift = math.sin(t * 2.1 + seed)
+	local reach = if crawling then pull else 0
+	local lone = if missing == "L" then RIGHT elseif missing == "R" then LEFT else nil
+	-- flat on the ground a forward swing goes into the floor, so limbs open sideways: the arm hauling comes out from
+	-- overhead towards the shoulder, the knee draws up beside the body
+	local armPull = if lone then 0.8 else 0.6
+	local function arm(side: number): CFrame
+		local haul = math.max(-side * reach, 0)
+		return limb(
+			side,
+			(if crawling then 3.05 + 0.15 * side * reach else 3 + 0.05 * drift),
+			(if crawling then 0.15 else 0.3) + armPull * haul
+		)
+	end
+	local function leg(side: number, gripped: boolean): CFrame
+		if gripped then
+			return limb(side, if style == "Latch" then -0.3 else -0.35, 0.04)
+		end
+		local knee = math.max(-side * reach, 0) -- the opposite knee to the reaching arm
+		return limb(side, if crawling then 0.03 else -0.08 + 0.05 * drift, 0.1 + 0.6 * knee)
+	end
+	set(
+		out,
+		arm(RIGHT),
+		arm(LEFT),
+		leg(RIGHT, style == "Drag" or style == "Latch"),
+		leg(LEFT, style == "Latch")
+	)
+	local onto = if lone == RIGHT then -0.14 elseif lone == LEFT then 0.14 else 0
+	out.RootJoint = body(0, onto + 0.14 * reach, 0.08 * reach, 0.16 * math.abs(reach))
+	local glance = if crawling then 0 else 0.7 * math.sin(now * 0.9 + seed)
+	out.Neck = head(lerp(-0.1, -0.8, strength), 0, glance)
+	return out
+end
+
 function CrewPoses.injured(
 	base: Pose,
 	missing: string,

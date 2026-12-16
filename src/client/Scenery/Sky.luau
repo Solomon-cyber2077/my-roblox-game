@@ -808,10 +808,12 @@ local function atLeast(color: Color3, channels: { number }, radius: number, lift
 	return Color3.new(math.max(color.R, r / 255), math.max(color.G, g / 255), math.max(color.B, b / 255))
 end
 
--- `phone` (the Compact layout) raises the floor a little: Tuning.Visibility.Phone
-function Sky.floor(state: State, radius: number, phone: boolean?): State
+-- `phone` (the Compact layout) raises the floor a little: Tuning.Visibility.Phone; `performance`
+-- (the Performance graphics setting) raises it again: Tuning.Visibility.Performance
+function Sky.floor(state: State, radius: number, phone: boolean?, performance: boolean?): State
 	local V = Tuning.Visibility
 	local P = V.Phone
+	local Q = V.Performance
 	if state.hidden then
 		if not phone then
 			return state
@@ -821,9 +823,12 @@ function Sky.floor(state: State, radius: number, phone: boolean?): State
 		return lobby
 	end
 	local out = table.clone(state)
-	out.ambient = atLeast(state.ambient, V.AmbientFloor, radius, if phone then P.AmbientLift else 1)
-	out.outdoor = atLeast(state.outdoor, V.OutdoorFloor, radius, if phone then P.OutdoorLift else 1)
-	out.exposure = math.max(state.exposure, V.ExposureFloor + (if phone then P.ExposureLift else 0))
+	local ambientLift = (if phone then P.AmbientLift else 1) * (if performance then Q.AmbientLift else 1)
+	local outdoorLift = (if phone then P.OutdoorLift else 1) * (if performance then Q.OutdoorLift else 1)
+	local exposureLift = (if phone then P.ExposureLift else 0) + (if performance then Q.ExposureLift else 0)
+	out.ambient = atLeast(state.ambient, V.AmbientFloor, radius, ambientLift)
+	out.outdoor = atLeast(state.outdoor, V.OutdoorFloor, radius, outdoorLift)
+	out.exposure = math.max(state.exposure, V.ExposureFloor + exposureLift)
 	out.density = math.min(state.density, V.DensityCap)
 	return out
 end

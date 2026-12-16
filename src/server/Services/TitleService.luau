@@ -42,6 +42,10 @@ function TitleService.ColorsForTransfer(players: { Player }): { [string]: number
 	return colors
 end
 
+local function firstLines(profile: any): number
+	return if profile.stats then profile.stats.firstLines or 0 else 0
+end
+
 local function initialize(player: Player)
 	local profile = DataService.GetProfile(player)
 	if not profile or not visited[player] or player:GetAttribute("LobbyNameColor") then
@@ -52,17 +56,17 @@ local function initialize(player: Player)
 	local colorCount = #Titles.NameColors - (if Titles.validNameColorIndex(previous) then 1 else 0)
 	local colorIndex = transferredColor(player)
 		or Titles.nextNameColorIndex(previous, random:NextInteger(1, colorCount))
+	-- keep a saved equip even when its title is hidden; only the worn title changes
 	local equipped = Titles.ById[profile.equippedTitle]
-	local titleId = if equipped and Titles.isUnlocked(equipped, DataService.Rank(player), true)
-		then equipped.id
-		else Titles.InitialId
+	local titleId = if equipped then equipped.id else Titles.InitialId
+	local worn = Titles.worn(titleId, DataService.Rank(player), firstLines(profile))
 
 	DataService.Update(player, function(p)
 		p.equippedTitle = titleId
 		p.lastNameColor = colorIndex
 	end)
 	player:SetAttribute("LobbyNameColor", colorIndex)
-	player:SetAttribute("LobbyTitle", titleId)
+	player:SetAttribute("LobbyTitle", if worn then worn.id else nil)
 end
 
 function TitleService.EnterLobby(player: Player)
@@ -82,7 +86,13 @@ function TitleService.Start()
 			profile
 			and title
 			and LobbyPresence.isPresent(player)
-			and Titles.isUnread(title, DataService.Rank(player), visited[player] == true, profile.seenHints)
+			and Titles.isUnread(
+				title,
+				DataService.Rank(player),
+				visited[player] == true,
+				profile.seenHints,
+				firstLines(profile)
+			)
 		then
 			DataService.Update(player, function(p)
 				p.seenHints[Titles.seenKey(id)] = true
@@ -96,7 +106,12 @@ function TitleService.Start()
 			not profile
 			or not title
 			or not LobbyPresence.isPresent(player)
-			or not Titles.isUnlocked(title, DataService.Rank(player), visited[player] == true)
+			or not Titles.isUnlocked(
+				title,
+				DataService.Rank(player),
+				visited[player] == true,
+				firstLines(profile)
+			)
 			or profile.equippedTitle == id
 		then
 			return

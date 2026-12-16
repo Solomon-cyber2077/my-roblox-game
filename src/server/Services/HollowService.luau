@@ -49,6 +49,7 @@ local CollectionService = game:GetService("CollectionService")
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
@@ -62,6 +63,8 @@ local Tuning = require(Shared.Config.Tuning)
 local Grab = require(Shared.Logic.Grab)
 local Injury = require(Shared.Logic.Injury)
 local InjuryConfig = require(Shared.Config.Injury)
+local Downed = require(Shared.Logic.Downed)
+local DownedConfig = require(Shared.Config.Downed)
 local ReachIn = require(Shared.Logic.ReachIn)
 local BruteFlank = require(Shared.Logic.BruteFlank)
 local EmberWatcher = require(Shared.Config.EmberWatcher)
@@ -132,6 +135,10 @@ type Hold = {
 	lethal: boolean, -- the clock running out kills (not the tutorial's teaching grab)
 	rescue: Rescue.Session?, -- limb loss: the crew rescue opened when the clock ran out (Logic/Rescue)
 	rescueSettled: boolean?, -- its outcome has been acted on (a press can resolve it before a tick sees it)
+	downed: Downed.Session?, -- the clock ran out and the crew has a bleed-out's time to tear them free (Logic/Downed)
+	crawling: boolean?, -- the victim is pushing against the drag
+	dragAt: number?, -- os.clock() of the last drag step
+	settle: { at: number, base: CFrame, hollowFrom: CFrame, victimFrom: CFrame }?, -- thrown down into the drag grip
 }
 
 type Hollow = {
@@ -226,6 +233,8 @@ local openRescue: (hollow: any) -> boolean
 local joinRescue: (hollow: any, ally: Player) -> ()
 local rescueTick: (hollow: any) -> ()
 local finishHold: (hollow: any) -> ()
+local openDowned: (hollow: any) -> boolean
+local closeDowned: (hold: any, outcome: Downed.Outcome) -> ()
 local sightParams = RaycastParams.new()
 sightParams.FilterType = Enum.RaycastFilterType.Exclude
 -- a Hollow's eyes: the same rays, cast in their own collision group, which alone also stops at sight-only
@@ -603,7 +612,7 @@ local function publishEscape(hold: Hold)
 		hold.character:SetAttribute("GrabEscape", shown)
 		-- the helpers see each tear land: how free the victim is, on the Pull free prompt
 		local prompt = hold.prompt
-		if prompt and not hold.rescue then
+		if prompt and not hold.rescue and not hold.downed then
 			local name = pryLabel[prompt]
 			prompt.ObjectText = if shown > 0
 				then `{name or ""}  ·  {math.floor(shown * 100 + 0.5)}% free`
@@ -619,6 +628,8 @@ local function release(hollow: Hollow, why: string)
 		return
 	end
 	hollow.hold = nil
+	-- anything that frees the hold ends the session; a settled one is left alone
+	closeDowned(hold, if hold.victim.Parent == nil then "Disconnect" else "Reset")
 	if hold.prompt then
 		hold.prompt:Destroy()
 	end
@@ -685,7 +696,7 @@ local function release(hollow: Hollow, why: string)
 		hollow.noStalkUntil = os.clock() + Difficulty.PostGrab.StaggerSeconds + Tuning.Stalk.StunExclusion
 	end
 	character:SetAttribute("GrabImmuneUntil", serverNow() + protection.immunity)
-	for _, name in { "GrabStyle", "GrabAt", "GrabVictim" } do
+	for _, name in { "GrabStyle", "GrabAt", "GrabVictim", "DownedMiss" } do
 		hollow.model:SetAttribute(name, nil)
 	end
 	hollow.root.Anchored = false
@@ -861,7 +872,7 @@ local function seize(hollow: Hollow, target: Player, through: { def: Grabs.Def, 
 	prompt.Triggered:Connect(function(ally)
 		local allyRoot = characterRoot(ally)
 		local clock = os.clock()
-		if hold.rescue then
+		if hold.rescue or hold.downed then
 			if hollow.hold == hold then
 				Safe.call("HollowService.joinRescue", joinRescue, hollow, ally)
 			end
@@ -1083,23 +1094,37 @@ end
 -- A crewmate answered the invitation (the hold's prompt): the first valid one is the rescuer.
 function joinRescue(hollow: Hollow, ally: Player)
 	local hold = hollow.hold :: Hold
-	local session = hold.rescue
-	if session == nil or not canRescue(hold, ally, InjuryConfig.Rescue.Reach) then
+	if not canRescue(hold, ally, InjuryConfig.Rescue.Reach) then
 		return
 	end
-	if not Rescue.join(session, ally.UserId, serverNow(), roundTrip(ally)) then
+	local downed = hold.downed
+	if downed then
+		-- each attempt is its own sequence on the Downed rules; a spent or too-late join changes nothing
+		if hold.rescue ~= nil or not Downed.join(downed, ally.UserId, serverNow()) then
+			return
+		end
+		rescueSeq += 1
+		hold.rescue = Rescue.new(rescueSeq, serverNow(), roundTrip(ally), DownedConfig.Rescue)
+		hold.rescueSettled = nil
+	end
+	local session = hold.rescue
+	if session == nil or not Rescue.join(session, ally.UserId, serverNow(), roundTrip(ally)) then
 		return
 	end
 	if hold.prompt then
 		hold.prompt.Enabled = false
+	end
+	if downed then
+		-- the whole crew reads who has them: nobody else runs in, and the victim knows help has arrived
+		hold.character:SetAttribute("DownedRescuer", ally.DisplayName)
 	end
 	NetService.FireAll("Fx", "RescueStart", {
 		id = session.id,
 		victim = hold.victim.UserId,
 		rescuer = ally.UserId,
 		startsAt = session.startsAt,
-		beats = InjuryConfig.Rescue.Beats,
-		window = InjuryConfig.Rescue.Window,
+		beats = session.rules.Beats,
+		window = session.rules.Window,
 		endsAt = Rescue.endsAt(session),
 	})
 end
@@ -1129,6 +1154,14 @@ function rescueTick(hollow: Hollow)
 		local victim = hold.victim
 		local arm = Injury.targetArm(Registry.InjuryService.Get(victim), side)
 		local rescuer = Players:GetPlayerByUserId(session.rescuer :: number)
+		if hold.downed then
+			closeDowned(hold, "Rescued")
+			local untilAt = serverNow() + DownedConfig.Adrenaline.Seconds
+			hold.character:SetAttribute("AdrenalineUntil", untilAt)
+			if rescuer and rescuer.Character then
+				rescuer.Character:SetAttribute("AdrenalineUntil", untilAt)
+			end
+		end
 		release(hollow, "Rescued")
 		if arm then
 			Registry.InjuryService.Tear(victim, arm)
@@ -1142,6 +1175,230 @@ function rescueTick(hollow: Hollow)
 		)
 	elseif phase == "Failed" then
 		endRescue(hold, session)
+		local downed = hold.downed
+		if downed and Downed.miss(downed, serverNow()) then
+			-- the slot reopens for anyone, once, and the Hollow knows it nearly lost them
+			hold.rescue = nil
+			hold.rescueSettled = nil
+			hold.character:SetAttribute("DownedRescuer", nil)
+			hold.character:SetAttribute("DownedRetry", true)
+			hollow.model:SetAttribute("DownedMiss", true)
+			NetService.FireAll("Fx", "DownedRetry", { id = downed.id, victim = hold.victim.UserId })
+			return
+		end
+		closeDowned(hold, "RescueFailed")
+		finishHold(hollow)
+	end
+end
+
+-- Downed (Config/Downed) ---------------------------------------------------------------------------
+
+-- Station-local +Z is away from the train, whichever way the station lies in the world.
+local function awayFromTrain(position: Vector3): Vector3
+	local origin = StationService.ToLocal(position).Z
+	local x = StationService.ToLocal(position + Vector3.xAxis).Z - origin
+	local z = StationService.ToLocal(position + Vector3.zAxis).Z - origin
+	local flat = Vector3.new(x, 0, z)
+	return if flat.Magnitude > 1e-3 then flat.Unit else Vector3.zAxis
+end
+
+-- Whether the drag can carry the body `step` further: open air ahead and floor under it, or it stays put.
+local function dragClear(position: Vector3, step: Vector3): boolean
+	local chest = position + Vector3.yAxis * 1.5
+	if Workspace:Raycast(chest, step.Unit * (step.Magnitude + 2), sightParams) then
+		return false
+	end
+	local ahead = position + step + step.Unit * 2
+	local floor = Workspace:Raycast(ahead + Vector3.yAxis * 3, -Vector3.yAxis * 9, sightParams)
+	return floor ~= nil and floor.Normal.Y > 0.7
+end
+
+-- One step of the tug-of-war: the Hollow and its victim move together, never through a wall or off an edge.
+local function dragStep(hollow: Hollow, hold: Hold, session: Downed.Session)
+	local clock = os.clock()
+	local dt = clock - (hold.dragAt or clock)
+	hold.dragAt = clock
+	local speed = Downed.drag(session, hold.crawling == true)
+	if speed <= 0 or dt <= 0 then
+		return
+	end
+	local step = awayFromTrain(hold.root.Position) * speed * math.min(dt, 0.25)
+	if dragClear(hold.root.Position, step) and dragClear(hollow.root.Position, step) then
+		hold.frame += step
+		hollow.root.CFrame += step
+	end
+end
+
+-- The Hollow throws the body down in its kind's drag grip and turns for the fog, head toward the train: the first
+-- way round with room. With no room it keeps the grip it has, and the grabbed pose with it.
+local function layDown(hollow: Hollow, hold: Hold)
+	local def = Grabs.ById[DownedConfig.DragGrab[hollow.kind]]
+	if def == nil then
+		return
+	end
+	local position = hollow.root.Position
+	local facing = CFrame.lookAt(position, position - awayFromTrain(hold.root.Position))
+	for _, turn in { 0, math.pi / 2, -math.pi / 2, math.pi } do
+		local base = facing * CFrame.Angles(0, turn, 0)
+		local frame = holdFrame(base, def)
+		if roomFor(base, frame) then
+			local now = serverNow()
+			hold.settle = {
+				at = os.clock(),
+				base = base,
+				hollowFrom = hollow.root.CFrame,
+				victimFrom = hold.root.CFrame,
+			}
+			hold.def = def
+			hold.frame = frame
+			hold.slamFrom = nil
+			hold.character:SetAttribute("DownedAt", now)
+			hold.character:SetAttribute("GrabAt", now)
+			hold.character:SetAttribute("GrabStyle", def.id)
+			hollow.model:SetAttribute("GrabAt", now)
+			hollow.model:SetAttribute("GrabStyle", def.id)
+			return
+		end
+	end
+	hold.character:SetAttribute("DownedAt", serverNow())
+end
+
+--[[
+	The clock ran out on someone with an arm left and a crewmate who could reach them: the Hollow drags them off
+	while the bleed runs (Logic/Downed). False leaves the ordinary rescue and finish to run. Straight-line arrival
+	decides at once; a path check follows without holding up the tick, and a crew walled off ends it early.
+	Everything the crew reads is an attribute on the victim's character, so a late joiner sees the same thing:
+	DownedUntil (the deadline), DownedJoinBy (the last moment a rescue still fits), DownedRescuer (who is pulling)
+	and DownedRetry (a miss reopened it once).
+]]
+function openDowned(hollow: Hollow): boolean
+	local hold = hollow.hold :: Hold
+	local victim = hold.victim
+	if hollow.scripted then
+		return false
+	end
+	local p = params
+	local side = hold.root.CFrame:PointToObjectSpace(hollow.root.Position).X
+	local rescuers: { Downed.Rescuer } = {}
+	local allies: { Player } = {}
+	for _, ally in Registry.CrewService.AlivePlayers() do
+		local allyRoot = characterRoot(ally)
+		if ally ~= victim and allyRoot then
+			local gap = (allyRoot.Position - hold.root.Position).Magnitude
+			table.insert(rescuers, {
+				id = ally.UserId,
+				alive = true,
+				free = holderOf(ally) == nil,
+				hasArm = Registry.InjuryService.CanUseItems(ally),
+				arriveIn = math.max(gap - InjuryConfig.Rescue.Reach, 0) / Tuning.Crew.WalkSpeed,
+			})
+			table.insert(allies, ally)
+		end
+	end
+	local ok = Downed.eligible({
+		-- the flag, or the Studio-only dev toggle (DevService `downed`)
+		downed = DownedConfig.Enabled
+			or (RunService:IsStudio() and ReplicatedStorage:GetAttribute("DownedDev") == true),
+		injury = Registry.InjuryService.Enabled(),
+		tutorial = p ~= nil and p.tutorial ~= nil,
+	}, { hasArm = Injury.targetArm(Registry.InjuryService.Get(victim), side) ~= nil }, rescuers)
+	if not ok then
+		return false
+	end
+	rescueSeq += 1
+	local session = Downed.new(rescueSeq, victim.UserId, serverNow())
+	hold.downed = session
+	hold.check = nil
+	hold.dragAt = os.clock()
+	hold.character:SetAttribute("DownedUntil", session.deadline)
+	hold.character:SetAttribute("DownedJoinBy", Downed.joinBy(session))
+	hold.character:SetAttribute("GrabFinishAt", session.deadline)
+	layDown(hollow, hold)
+	if hold.prompt then
+		hold.prompt.ActionText = "Rescue"
+		hold.prompt.MaxActivationDistance = InjuryConfig.Rescue.Reach
+	end
+	NetService.FireAll(
+		"Fx",
+		"RescueOpen",
+		{ id = session.id, victim = victim.UserId, endsAt = session.deadline, downed = true }
+	)
+	task.spawn(function()
+		local victimAt = hold.frame.Position
+		local window = session.deadline - serverNow() - DownedConfig.Rescue.Length
+		for _, ally in allies do
+			local allyRoot = characterRoot(ally)
+			local path = PathfindingService:CreatePath()
+			-- aim for where a rescuer would stand: the anchored pair can block their own spot on the navmesh
+			local offset = if allyRoot then allyRoot.Position - victimAt else Vector3.zero
+			local goal = victimAt
+				+ offset * math.min((InjuryConfig.Rescue.Reach - 1) / math.max(offset.Magnitude, 1), 1)
+			local computed = allyRoot ~= nil and pcall(path.ComputeAsync, path, allyRoot.Position, goal)
+			if not computed or path.Status ~= Enum.PathStatus.NoPath then
+				local length = 0
+				if allyRoot and computed and path.Status == Enum.PathStatus.Success then
+					local last = allyRoot.Position
+					for _, point in path:GetWaypoints() do
+						length += (point.Position - last).Magnitude
+						last = point.Position
+					end
+				end
+				if length / Tuning.Crew.WalkSpeed <= window then
+					return -- someone can get there (or the check itself failed: never kill on its say-so)
+				end
+			end
+		end
+		if hollow.hold == hold and hold.rescue == nil and session.phase == "Downed" then
+			closeDowned(hold, "Taken")
+			finishHold(hollow)
+		end
+	end)
+	return true
+end
+
+function closeDowned(hold: Hold, outcome: Downed.Outcome)
+	local session = hold.downed
+	if session and Downed.settle(session, outcome, serverNow()) then
+		for _, name in
+			{ "DownedUntil", "DownedAt", "DownedCrawling", "DownedJoinBy", "DownedRescuer", "DownedRetry" }
+		do
+			hold.character:SetAttribute(name, nil)
+		end
+		NetService.FireAll(
+			"Fx",
+			"DownedEnd",
+			{ id = session.id, victim = hold.victim.UserId, outcome = outcome }
+		)
+	end
+end
+
+-- One tick of a Downed hold: no bites and no skill checks, only the drag, the rescue and the bleed.
+local function downedTick(hollow: Hollow, session: Downed.Session)
+	local hold = hollow.hold :: Hold
+	hold.root.Anchored = true
+	local settle = hold.settle
+	if settle then
+		local u = math.min((os.clock() - settle.at) / DownedConfig.Settle, 1)
+		local eased = u * u * (3 - 2 * u)
+		hollow.root.CFrame = settle.hollowFrom:Lerp(settle.base, eased)
+		hold.root.CFrame = settle.victimFrom:Lerp(hold.frame, eased)
+		if u >= 1 then
+			hold.settle = nil
+			hold.dragAt = os.clock()
+		end
+	else
+		dragStep(hollow, hold, session)
+		hold.root.CFrame = hold.frame
+	end
+	local now = serverNow()
+	if hold.prompt then
+		-- offered only while a whole rescue still fits: nobody is sent running for a rescue that cannot land
+		hold.prompt.Enabled = hold.rescue == nil and Downed.canJoin(session, now)
+	end
+	if hold.rescue then
+		rescueTick(hollow)
+	elseif now >= session.deadline or #Registry.CrewService.AlivePlayers() <= 1 then
+		closeDowned(hold, "Taken")
 		finishHold(hollow)
 	end
 end
@@ -1156,7 +1413,7 @@ function finishHold(hollow: Hollow)
 	if hold.def.onMiss then
 		pinHold(hollow, true) -- still lifted: down under his hand first, so a crewmate can reach them
 	end
-	if hold.rescue == nil and openRescue(hollow) then
+	if hold.downed == nil and hold.rescue == nil and (openDowned(hollow) or openRescue(hollow)) then
 		return
 	end
 	if hold.def.crush and soloHold(hold) then
@@ -1207,16 +1464,23 @@ local function holdTick(hollow: Hollow)
 		local at = StationService.ToLocal(hollow.root.Position)
 		local under = LayoutGen.slabAt(plan, at.X, at.Z)
 		if under and StationService.IsCollapsed(under.id) then
+			closeDowned(hold, "Hazard")
 			release(hollow, "Timeout")
 			return
 		end
 	end
 	if hold.humanoid.Health <= 0 then
 		hold.diedAt = clock
+		closeDowned(hold, "Hazard")
 		if hold.prompt then
 			hold.prompt:Destroy()
 			hold.prompt = nil
 		end
+		return
+	end
+	local downed = hold.downed
+	if downed then
+		downedTick(hollow, downed)
 		return
 	end
 	local elapsed = clock - hold.startedAt
@@ -2786,6 +3050,15 @@ function HollowService.Start()
 	end, function(player)
 		return Registry.CrewService.IsAlive(player)
 	end)
+	-- the victim pushing against the drag (their move input, read on their client)
+	NetService.Handle("DownedCrawl", function(player, crawling: boolean)
+		local holder = holderOf(player)
+		local hold = holder and holder.hold
+		if hold and hold.downed then
+			hold.crawling = crawling
+			hold.character:SetAttribute("DownedCrawling", crawling or nil)
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		graceUntil[player] = nil
 	end)
@@ -3098,6 +3371,7 @@ end
 function HollowService.LetGo()
 	for _, hollow in hollows do
 		if hollow.hold then
+			closeDowned(hollow.hold, "Departure")
 			release(hollow, "Timeout")
 		end
 	end

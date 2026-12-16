@@ -39,10 +39,10 @@
    "className": "SurfaceAppearance",
    "properties": {
     "AlphaMode": "Overlay",
-    "ColorMap": "rbxassetid://123765076532117",
-    "NormalMap": "rbxassetid://136562574083536",
-    "RoughnessMap": "rbxassetid://123265862834737",
-    "MetalnessMap": "rbxassetid://106478221897042"
+    "ColorMap": "rbxassetid://137992450375142",
+    "NormalMap": "rbxassetid://114936758311643",
+    "RoughnessMap": "rbxassetid://92296042873173",
+    "MetalnessMap": "rbxassetid://107165083818809"
    }
   },
   {
@@ -50,10 +50,10 @@
    "className": "SurfaceAppearance",
    "properties": {
     "AlphaMode": "Overlay",
-    "ColorMap": "rbxassetid://111634511108333",
-    "NormalMap": "rbxassetid://89562633594011",
-    "RoughnessMap": "rbxassetid://128328243734760",
-    "MetalnessMap": "rbxassetid://71813558943613"
+    "ColorMap": "rbxassetid://128392098322814",
+    "NormalMap": "rbxassetid://87929766098098",
+    "RoughnessMap": "rbxassetid://102822221273035",
+    "MetalnessMap": "rbxassetid://80751131279330"
    }
   },
   {
@@ -81,10 +81,10 @@
    "className": "SurfaceAppearance",
    "properties": {
     "AlphaMode": "Overlay",
-    "ColorMap": "rbxassetid://137812820014440",
-    "NormalMap": "rbxassetid://111079894565122",
-    "RoughnessMap": "rbxassetid://127312078774015",
-    "MetalnessMap": "rbxassetid://103629850495567"
+    "ColorMap": "rbxassetid://98727915684338",
+    "NormalMap": "rbxassetid://80306049258085",
+    "RoughnessMap": "rbxassetid://112393180545852",
+    "MetalnessMap": "rbxassetid://115061547676497"
    }
   },
   {
@@ -92,10 +92,10 @@
    "className": "SurfaceAppearance",
    "properties": {
     "AlphaMode": "Overlay",
-    "ColorMap": "rbxassetid://122131361366534",
-    "NormalMap": "rbxassetid://86352236166080",
-    "RoughnessMap": "rbxassetid://139210478705749",
-    "MetalnessMap": "rbxassetid://126479075808978"
+    "ColorMap": "rbxassetid://96903793223917",
+    "NormalMap": "rbxassetid://94752372349573",
+    "RoughnessMap": "rbxassetid://122202539776429",
+    "MetalnessMap": "rbxassetid://114213803763089"
    }
   },
   {
@@ -123,10 +123,10 @@
    "className": "SurfaceAppearance",
    "properties": {
     "AlphaMode": "Overlay",
-    "ColorMap": "rbxassetid://72910044974327",
-    "NormalMap": "rbxassetid://124003860290945",
-    "RoughnessMap": "rbxassetid://89520631729787",
-    "MetalnessMap": "rbxassetid://89553536739874"
+    "ColorMap": "rbxassetid://124539771217195",
+    "NormalMap": "rbxassetid://135033562942206",
+    "RoughnessMap": "rbxassetid://81478855066482",
+    "MetalnessMap": "rbxassetid://83777589172108"
    }
   },
   {
@@ -134,10 +134,10 @@
    "className": "SurfaceAppearance",
    "properties": {
     "AlphaMode": "Overlay",
-    "ColorMap": "rbxassetid://93160693243845",
-    "NormalMap": "rbxassetid://82296963003164",
-    "RoughnessMap": "rbxassetid://70746984416989",
-    "MetalnessMap": "rbxassetid://80124158710261"
+    "ColorMap": "rbxassetid://90614185428400",
+    "NormalMap": "rbxassetid://72964233484306",
+    "RoughnessMap": "rbxassetid://107103531213469",
+    "MetalnessMap": "rbxassetid://75291037874209"
    }
   },
   {
@@ -165,10 +165,10 @@
    "className": "SurfaceAppearance",
    "properties": {
     "AlphaMode": "Overlay",
-    "ColorMap": "rbxassetid://109055061233538",
-    "NormalMap": "rbxassetid://88882124706367",
-    "RoughnessMap": "rbxassetid://131060697992431",
-    "MetalnessMap": "rbxassetid://78324874712985"
+    "ColorMap": "rbxassetid://125681588531137",
+    "NormalMap": "rbxassetid://109757091897211",
+    "RoughnessMap": "rbxassetid://97619897503407",
+    "MetalnessMap": "rbxassetid://74699164864578"
    }
   },
   {
@@ -176,10 +176,10 @@
    "className": "SurfaceAppearance",
    "properties": {
     "AlphaMode": "Overlay",
-    "ColorMap": "rbxassetid://105135306010608",
-    "NormalMap": "rbxassetid://97071450779429",
-    "RoughnessMap": "rbxassetid://85097012804705",
-    "MetalnessMap": "rbxassetid://106442815928260"
+    "ColorMap": "rbxassetid://99625839549526",
+    "NormalMap": "rbxassetid://85588590855600",
+    "RoughnessMap": "rbxassetid://121640254648534",
+    "MetalnessMap": "rbxassetid://104956041290926"
    }
   },
   {
@@ -207,10 +207,10 @@
    "className": "SurfaceAppearance",
    "properties": {
     "AlphaMode": "Overlay",
-    "ColorMap": "rbxassetid://115660653800259",
-    "NormalMap": "rbxassetid://111350528627929",
-    "RoughnessMap": "rbxassetid://115152250295589",
-    "MetalnessMap": "rbxassetid://117566359250975"
+    "ColorMap": "rbxassetid://74525656717633",
+    "NormalMap": "rbxassetid://128025217824337",
+    "RoughnessMap": "rbxassetid://134093443346212",
+    "MetalnessMap": "rbxassetid://103063467341381"
    }
   },
   {
@@ -218,10 +218,10 @@
    "className": "SurfaceAppearance",
    "properties": {
     "AlphaMode": "Overlay",
-    "ColorMap": "rbxassetid://75939132961412",
-    "NormalMap": "rbxassetid://117188896594479",
-    "RoughnessMap": "rbxassetid://77976899020999",
-    "MetalnessMap": "rbxassetid://121892543509897"
+    "ColorMap": "rbxassetid://99993435012519",
+    "NormalMap": "rbxassetid://87572333009263",
+    "RoughnessMap": "rbxassetid://70486751944750",
+    "MetalnessMap": "rbxassetid://118485375635741"
    }
   },
   {

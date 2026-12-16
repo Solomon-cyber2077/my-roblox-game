@@ -4,7 +4,7 @@
 
 	It never takes the camera: the camera stays Custom and the player module keeps it. Before
 	the camera module runs, the orbit turns Camera.CFrame round the focus by this frame's share of
-	LobbyIdle.orbitAngle, which the module reads as its look direction (the same way a stray
+	LobbyIdle.driftAngle (an eased start, then a slow breathing turn towards the open hall), which the module reads as its look direction (the same way a stray
 	offset becomes drift, see CameraController's unshake). Distance, pitch and FOV are left
 	alone, so it starts from the current view without a jump and stopping leaves the view where
 	it is, with the player's next input working from there. After the camera (and
@@ -31,6 +31,10 @@ local Tuning = require(Shared.Config.Tuning)
 local IdleClearance = require(script.Parent.IdleClearance)
 
 local IDLE = Tuning.LobbyIdle
+local ORIGIN = Tuning.World.LobbyOrigin
+-- the open middle of the hall floor in world X/Z; the drift turns so it first sweeps towards it
+local CENTRE_X = ORIGIN[1]
+local CENTRE_Z = ORIGIN[3] + (IDLE.Hall.MinZ + IDLE.Hall.MaxZ) / 2
 local TURN_STEP = "LTO_IdleOrbitTurn"
 local CLEAR_STEP = "LTO_IdleOrbitClear"
 local FIRST_PERSON = 1.5 -- studs from the focus; closer is first person
@@ -52,6 +56,7 @@ function IdleOrbit.new(clearance: IdleClearance.Clearance): Orbit
 	local active = false
 	local startedAt = 0
 	local turned = 0
+	local sign = 1
 	local subject: Instance? = nil
 	local fov = 0
 	local viewport = Vector2.zero
@@ -103,6 +108,8 @@ function IdleOrbit.new(clearance: IdleClearance.Clearance): Orbit
 		active = true
 		startedAt = os.clock()
 		turned = 0
+		local from, anchor = camera.CFrame.Position, camera.Focus.Position
+		sign = LobbyIdle.driftSign(from.X, from.Z, anchor.X, anchor.Z, CENTRE_X, CENTRE_Z)
 		subject = humanoid
 		fov = camera.FieldOfView
 		viewport = camera.ViewportSize
@@ -115,7 +122,14 @@ function IdleOrbit.new(clearance: IdleClearance.Clearance): Orbit
 					orbit:Cancel()
 					return
 				end
-				local angle = LobbyIdle.orbitAngle(os.clock() - startedAt, IDLE.YawSpeed, IDLE.Ramp)
+				local angle = sign
+					* LobbyIdle.driftAngle(
+						os.clock() - startedAt,
+						IDLE.YawSpeed,
+						IDLE.Ramp,
+						IDLE.Sway,
+						IDLE.SwayPeriod
+					)
 				local delta = angle - turned
 				turned = angle
 				local pivot = cam.Focus.Position

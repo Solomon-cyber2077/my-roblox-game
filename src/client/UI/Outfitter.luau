@@ -435,7 +435,7 @@ function Outfitter.mount(gui: ScreenGui)
 		local newName = ""
 		hasUnread = false
 		for _, title in Titles.List do
-			if Titles.isUnread(title, rank, visited, profile.seenHints) then
+			if Titles.isUnread(title, rank, visited, profile.seenHints, (profile.stats or {}).firstLines) then
 				hasUnread = true
 				if inLobby and not notified[title.id] then
 					notified[title.id] = true

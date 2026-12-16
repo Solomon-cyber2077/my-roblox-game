@@ -25,6 +25,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Tuning = require(Shared.Config.Tuning)
 local Haul = require(Shared.Config.Haul)
+local DownedConfig = require(Shared.Config.Downed)
 local Inventory = require(Shared.Logic.Inventory)
 local MathX = require(Shared.Util.MathX)
 
@@ -47,6 +48,13 @@ local frozen = false -- watching through the train camera: the body stays put
 local sprintToggled = false -- the sprint is on from a tap (touch RUN, gamepad stick click)
 local stillSince: number? = nil
 local TOGGLE_IDLE = 1 -- seconds standing still that end a toggled sprint
+
+-- a Downed rescue's rush, on both of them (Config/Downed.Adrenaline)
+local function adrenalineUp(): boolean
+	local character = Players.LocalPlayer.Character
+	local untilAt = character and character:GetAttribute("AdrenalineUntil")
+	return type(untilAt) == "number" and Workspace:GetServerTimeNow() < untilAt
+end
 
 local function onSprint(
 	_: string,
@@ -165,7 +173,8 @@ function MovementController.Start()
 				-- no gasp here (owner, 11-10: overdone): the soft panting loop fades in on its own
 			end
 		elseif clock - lastSprintAt > crew.StaminaRegenDelay then
-			stamina = math.min(stamina + crew.StaminaRegenPerSecond * dt, crew.StaminaMax)
+			local regen = if adrenalineUp() then DownedConfig.Adrenaline.StaminaRegenMult else 1
+			stamina = math.min(stamina + crew.StaminaRegenPerSecond * regen * dt, crew.StaminaMax)
 		end
 
 		local inv = Registry.StateController.GetPrivate({ "inventory" })
@@ -183,7 +192,8 @@ function MovementController.Start()
 				and push > 0.1
 			then 1 / math.clamp(push, crew.SprintMinPush, 1)
 			else 1
-		humanoid.WalkSpeed = if immobilized then 0 else base * carry * slow * winded * reach
+		local rush = if adrenalineUp() then DownedConfig.Adrenaline.SpeedMult else 1
+		humanoid.WalkSpeed = if immobilized then 0 else base * carry * slow * winded * reach * rush
 		humanoid.UseJumpPower = false
 		humanoid.JumpHeight = if immobilized
 			then 0

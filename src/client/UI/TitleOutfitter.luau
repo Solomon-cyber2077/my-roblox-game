@@ -11,7 +11,12 @@ local Theme = require(script.Parent.Theme)
 local TitleNameplate = require(script.Parent.TitleNameplate)
 local Ui = require(script.Parent.Ui)
 
-type ProfileView = { rank: number?, equippedTitle: string?, seenHints: { [string]: boolean }? }
+type ProfileView = {
+	rank: number?,
+	equippedTitle: string?,
+	seenHints: { [string]: boolean }?,
+	stats: { firstLines: number? }?,
+}
 type Tile = {
 	button: TextButton,
 	border: UIStroke,
@@ -26,9 +31,6 @@ local MEDIUM = Font.fromEnum(Enum.Font.BuilderSansMedium)
 local PAPER = Color3.fromHex("F4E5CD")
 local MUTED = Color3.fromHex("CEBDA6")
 local TILE = Color3.fromHex("302621")
-local COMING_SOON = Color3.fromHex("211A17")
-local QUIET_EDGE = Color3.fromHex("3F3129")
-local QUIET_TEXT = Color3.fromHex("B9A38E")
 local SELECTED = Color3.fromHex("4A362B")
 local EDGE = Color3.fromHex("584537")
 local GOLD = Color3.fromHex("CCAA70")
@@ -311,15 +313,20 @@ function TitleOutfitter.mount(parent: Frame, modalFrame: ImageLabel): (Frame, (P
 		local rank = profile.rank or 1
 		local equippedId = profile.equippedTitle or ""
 		local visited = equippedId ~= ""
-		local title = selected or Titles.ById[equippedId] or Titles.List[1]
+		local lines = if profile.stats then profile.stats.firstLines else nil
+		local equippedDef = Titles.ById[equippedId]
+		local title = selected
+			or (if equippedDef and not equippedDef.hidden then equippedDef else nil)
+			or Titles.List[1]
 		selected = title
-		local unlocked = Titles.isUnlocked(title, rank, visited)
+		local unlocked = Titles.isUnlocked(title, rank, visited, lines)
 		setPreview(player, if unlocked then title else nil)
 		local equipped = equippedId == title.id
 		equip.Visible = unlocked and not equipped
 		requirement.Visible = not equip.Visible
 		requirement.Text = if equipped
 			then "Equipped in the Lobby"
+			elseif title.firstLines then "Earned by finishing a First Line"
 			elseif title.rank then string.format("Reveals at Crew Rank %d", title.rank)
 			else "Unlocks on first Hall spawn"
 
@@ -327,8 +334,8 @@ function TitleOutfitter.mount(parent: Frame, modalFrame: ImageLabel): (Frame, (P
 		local foundNext = false
 		for _, def in Titles.List do
 			local tile = tiles[def.id]
-			local earned = Titles.isUnlocked(def, rank, visited)
-			local isNext = not earned and not foundNext
+			local earned = Titles.isUnlocked(def, rank, visited, lines)
+			local isNext = not earned and not foundNext and def.rank ~= nil
 			if earned then
 				count += 1
 			end
@@ -339,11 +346,12 @@ function TitleOutfitter.mount(parent: Frame, modalFrame: ImageLabel): (Frame, (P
 			tile.name.TextColor3 = if earned then Color3.fromHex(def.color) else MUTED
 			tile.name.Visible = earned
 			tile.lock.Visible = not earned
-			tile.dot.Visible = earned and Titles.isUnread(def, rank, visited, profile.seenHints)
+			tile.dot.Visible = earned and Titles.isUnread(def, rank, visited, profile.seenHints, lines)
 			tile.status.TextColor3 = if equippedId == def.id or isNext then PAPER else MUTED
 			tile.status.Text = if equippedId == def.id
 				then "Equipped"
 				elseif earned then "Unlocked"
+				elseif def.firstLines then "First Line"
 				elseif def.rank then string.format(
 					if isNext then "Next · Rank %d" else "Rank %d",
 					def.rank
@@ -403,29 +411,6 @@ function TitleOutfitter.mount(parent: Frame, modalFrame: ImageLabel): (Frame, (P
 		end)
 		tiles[title.id] =
 			{ button = tile, border = border, status = status, name = label, lock = lock, dot = dot }
-	end
-
-	for index = 1, 4 do
-		local placeholder = Ui.new("Frame", {
-			Name = "ComingSoon",
-			LayoutOrder = #Titles.List + index,
-			BackgroundColor3 = COMING_SOON,
-			BorderSizePixel = 0,
-			ZIndex = 33,
-			Parent = list,
-		})
-		Ui.corner(4).Parent = placeholder
-		Ui.stroke(QUIET_EDGE, 1).Parent = placeholder
-		local label = Ui.text({
-			Text = "Coming soon",
-			Font = BODY,
-			Color = QUIET_TEXT,
-			TextSize = 12,
-			Size = UDim2.fromScale(1, 1),
-			XAlign = Enum.TextXAlignment.Center,
-		})
-		label.ZIndex = 34
-		label.Parent = placeholder
 	end
 
 	equip.Activated:Connect(function()

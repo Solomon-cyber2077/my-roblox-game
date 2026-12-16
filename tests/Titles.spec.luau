@@ -3,43 +3,56 @@
 local Titles = require(Shared.Config.Titles)
 
 describe("Hand titles", function()
-	it("unlocks the first release's titles at the Hall or their exact crew rank", function()
-		expect(#Titles.List).toBe(5)
-		expect(Titles.List[1].id).toBe(Titles.InitialId)
-		local ranks = { 2, 4, 6, 8 }
-		for index, title in Titles.List do
-			expect(Titles.isUnlocked(title, 18, false)).toBe(false)
-			local rank = ranks[index - 1]
-			expect(title.rank).toBe(rank)
-			if rank then
-				expect(Titles.isUnlocked(title, rank - 1, true)).toBe(false)
-			end
-			expect(Titles.isUnlocked(title, rank or 1, true)).toBe(true)
-		end
+	it("shows only Pungent Hand (rank 2) and Fledged Hand (a finished First Line)", function()
+		expect(#Titles.List).toBe(2)
+		local pungent, fledged = Titles.ById.pungent, Titles.ById.fledged
+		expect(Titles.List[1]).toBe(pungent)
+		expect(Titles.List[2]).toBe(fledged)
+		expect(Titles.isUnlocked(pungent, 18, false)).toBe(false)
+		expect(Titles.isUnlocked(pungent, 1, true)).toBe(false)
+		expect(Titles.isUnlocked(pungent, 2, true)).toBe(true)
+		expect(Titles.isUnlocked(fledged, 18, true, 0)).toBe(false)
+		expect(Titles.isUnlocked(fledged, 18, true, nil)).toBe(false)
+		expect(Titles.isUnlocked(fledged, 1, true, 1)).toBe(true)
+		expect(Titles.isUnlocked(fledged, 1, false, 1)).toBe(false)
 	end)
 
-	it("omits the unreleased titles from the equip and notification catalog", function()
+	it("keeps the hidden titles resolvable but never earned, so saved equips survive", function()
+		for _, id in { "ragged", "crooked", "rancid", "fetid" } do
+			local title = Titles.ById[id]
+			expect(title ~= nil).toBe(true)
+			expect(title.hidden).toBe(true)
+			expect(Titles.isUnlocked(title, 18, true, 5)).toBe(false)
+			expect(Titles.isUnread(title, 18, true, nil, 5)).toBe(false)
+		end
+		expect(Titles.ById[Titles.InitialId].hidden).toBe(true)
 		for _, id in { "putrid", "blighted", "pestilent", "grotesque" } do
 			expect(Titles.ById[id]).toBe(nil)
 		end
 	end)
 
+	it("wears the equipped title when allowed, else Pungent Hand if earned, else none", function()
+		expect(Titles.worn("fetid", 8, 0)).toBe(Titles.ById.pungent)
+		expect(Titles.worn("fetid", 1, 0)).toBe(nil)
+		expect(Titles.worn("ragged", 1, 0)).toBe(nil)
+		expect(Titles.worn(nil, 3, 0)).toBe(Titles.ById.pungent)
+		expect(Titles.worn("fledged", 1, 1)).toBe(Titles.ById.fledged)
+		expect(Titles.worn("fledged", 2, 0)).toBe(Titles.ById.pungent)
+		expect(Titles.worn("pungent", 2, 1)).toBe(Titles.ById.pungent)
+	end)
+
 	it("only sets an unread dot for an earned title the player has yet to open", function()
-		local first = Titles.List[1]
-		local nextTitle = Titles.List[2]
-		expect(Titles.isUnread(first, 1, false, nil)).toBe(false)
-		expect(Titles.isUnread(first, 1, true, nil)).toBe(true)
-		expect(Titles.isUnread(nextTitle, 1, true, nil)).toBe(false)
-		local seen = { [Titles.seenKey(first.id)] = true }
-		expect(Titles.isUnread(first, 2, true, seen)).toBe(false)
-		expect(Titles.isUnread(nextTitle, 2, true, seen)).toBe(true)
-		seen[Titles.seenKey(nextTitle.id)] = true
-		expect(Titles.isUnread(nextTitle, 2, true, seen)).toBe(false)
+		local pungent = Titles.ById.pungent
+		expect(Titles.isUnread(pungent, 2, false, nil)).toBe(false)
+		expect(Titles.isUnread(pungent, 1, true, nil)).toBe(false)
+		expect(Titles.isUnread(pungent, 2, true, nil)).toBe(true)
+		local seen = { [Titles.seenKey(pungent.id)] = true }
+		expect(Titles.isUnread(pungent, 2, true, seen)).toBe(false)
 	end)
 
 	it("assigns a distinct permanent color and id to each title", function()
 		local colors = {}
-		for _, title in Titles.List do
+		for _, title in Titles.All do
 			expect(colors[title.color]).toBe(nil)
 			expect(Titles.ById[title.id]).toBe(title)
 			colors[title.color] = true

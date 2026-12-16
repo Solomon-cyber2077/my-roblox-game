@@ -1803,25 +1803,6 @@ function TelemetryService.Start()
 	Registry.NetService.Handle("InputSummary", function(player, turn, jumps, taps, keys, away)
 		TelemetryService.InputSummary(player, turn, jumps, taps, keys, away)
 	end)
-	-- every prompt anyone triggers (search, pick up, force, repair, talk, ring, board...): one hook
-	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, player: Player)
-		local action = prompt:GetAttribute("Action")
-		local object = if prompt.ObjectText ~= ""
-			then prompt.ObjectText
-			else (if prompt.Parent then prompt.Parent.Name else "-")
-		local name = if type(action) == "string" then action else prompt.ActionText
-		TelemetryService.Act(player, "interacted", `{name}|{object}`)
-	end)
-	-- every UI action that reaches the server (use, drop, buy, upgrade, chest, vote, settings...)
-	Registry.NetService.Observe(function(player: Player, remote: string, first: any)
-		if not QUIET_REMOTES[remote] then
-			TelemetryService.Act(
-				player,
-				"clicked",
-				if first == nil then remote else `{remote}|{short(first)}`
-			)
-		end
-	end)
 	Registry.NetService.Handle("StopCues", function(player, bells, whistles, breaths)
 		TelemetryService.StopCues(player, bells, whistles, breaths)
 	end)

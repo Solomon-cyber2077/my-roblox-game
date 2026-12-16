@@ -23,6 +23,7 @@
 ]]
 
 local Humans = require("./Humans")
+local Personas = require("./Personas")
 
 local LimbSim = {}
 
@@ -52,6 +53,7 @@ function LimbSim.run(mods, cfg)
 	local Config, Tuning, Items = mods.InjuryConfig, mods.Tuning, mods.Items
 	local crewTuning = Tuning.Crew
 	local rng = mods.Rng.new(mods.Rng.derive(cfg.seed, "limbsim3"))
+	local gate = mods.Rng.new(mods.Rng.derive(cfg.seed, "limbgate")) -- its own stream: the runs stay matched
 	local base = crewTuning.BackpackSlots
 
 	local lootIds = {}
@@ -78,6 +80,10 @@ function LimbSim.run(mods, cfg)
 		unreachable = 0,
 		tears = 0,
 		drops = 0,
+		dropEvents = 0, -- arm losses that spilled items
+		dropsUnforeseen = 0, -- of those, the player never read the DROPS mark (modelled on readsUi)
+		witnesses = 0, -- death views shown
+		witnessesSkipped = 0, -- skipped as soon as allowed (modelled on tolerance)
 		heals = 0,
 		armless = 0,
 		returned = 0,
@@ -101,6 +107,9 @@ function LimbSim.run(mods, cfg)
 		downedHopeless = 0, -- of that, time with no rescuer who would arrive in time
 		downedExcluded = {}, -- reason -> lethal holds that did not become Downed
 		downedByDevice = {}, -- device -> { entries, rescued }
+		downedTimes = {}, -- seconds from entry to each successful rescue
+		downedCut = {}, -- cause -> sessions ended by something other than the crew or the bleed
+		downedViolations = {}, -- broken lifecycle invariants: must stay empty
 		spectateSeconds = 0, -- time crew spent dead before the run ended
 		complaints = {},
 		bugs = {},
@@ -119,6 +128,23 @@ function LimbSim.run(mods, cfg)
 	local size = cfg.size or rng:int(2, 4)
 	for i = 1, size do
 		local h = Humans.new(rng, (cfg.seed * 7 + i * 13) % 997 + 1)
+		local bench = cfg.downed
+		if bench then -- forced conditions for the release gates (`lune run downed --rtt= --spread= --fps= --device=`)
+			if bench.device then
+				h.deviceId, h.device = bench.device, Personas.Devices[bench.device]
+			end
+			if bench.rtt then
+				h.rtt = bench.rtt
+			end
+			if bench.spread then
+				h.netSpread = bench.spread
+			end
+			if bench.fps then -- a press waits ~1.5 frames: only the part beyond what the device already has
+				local lag = math.max(1.5 / bench.fps - 1.5 / (h.device.fps or 60), 0)
+				h.device = table.clone(h.device)
+				h.device.latency += lag
+			end
+		end
 		local p = {
 			id = i,
 			h = h,
@@ -359,6 +385,10 @@ function LimbSim.run(mods, cfg)
 			p.deadAt = t
 			p.heal = nil
 			stats.died += 1
+			stats.witnesses += 1
+			if gate:next() > p.h.traits.tolerance then
+				stats.witnessesSkipped += 1
+			end
 			Humans.feel(p.h, "died")
 			event({ type = "death", who = p.id, text = why })
 			for _, q in crew do
@@ -457,6 +487,59 @@ function LimbSim.run(mods, cfg)
 			stats.downedByDevice[dev] = byDev
 			byDev.entries += 1
 			event({ t = at, type = "downed", who = p.id, deadline = round(session.deadline) })
+			local scenario = cfg.downed.scenario
+			-- something that is not the crew or the bleed ends this session at cutAt (a forced gate case)
+			local cutAt = if scenario == "hazard"
+					or scenario == "departure"
+					or scenario == "disconnect"
+					or scenario == "reset"
+				then at + rng:next() * bleed
+				else math.huge
+			local function broke(what: string)
+				stats.downedViolations[what] = (stats.downedViolations[what] or 0) + 1
+			end
+			-- the invariants every session must keep, whichever way it ended
+			local function closed(outcome: string, endsAt: number, waited: number)
+				if session.phase ~= "Settled" or session.outcome ~= outcome then
+					broke("not settled once")
+				end
+				if endsAt > session.deadline + 1e-6 then
+					broke("ended past the deadline")
+				end
+				if endsAt < at then
+					broke("ended before it began")
+				end
+				if waited > bleed + 1e-6 then
+					broke("waited past the bleed")
+				end
+				if session.rescuer == p.id then
+					broke("own rescuer")
+				end
+				if Downed.settle(session, "Reset", endsAt + 1) then
+					broke("settled twice")
+				end
+			end
+			local function cut(when: number)
+				local cause = (string.upper(string.sub(scenario, 1, 1)) .. string.sub(scenario, 2)) :: any
+				Downed.settle(session, cause, when)
+				stats.downedCut[cause] = (stats.downedCut[cause] or 0) + 1
+				stats.downedSeconds += when - at
+				closed(cause, when, when - at)
+				return "Taken", nil, when
+			end
+			-- no rescuer has a route (the server's path check ends it at once) or every rescuer has just been
+			-- caught, so nobody is coming (the bleed runs out unless the last crewmate died)
+			if scenario == "unreachable" then
+				local when = at + 0.5
+				Downed.settle(session, "Taken", when)
+				stats.downedTaken += 1
+				stats.downedSeconds += 0.5
+				stats.downedHopeless += 0.5
+				closed("Taken", when, 0.5)
+				return "Taken", nil, when
+			elseif scenario == "unavailable" then
+				table.clear(cands)
+			end
 			-- the first willing crewmate who arrives with a whole sequence to spare joins; a miss with enough
 			-- bleed left reopens the slot once, and whoever is willing and nearest tries again
 			local from = at
@@ -474,17 +557,28 @@ function LimbSim.run(mods, cfg)
 						end
 					end
 				end
+				if cutAt < math.huge and (first == nil or firstAt >= cutAt) then
+					return cut(cutAt)
+				end
 				if first == nil or not Downed.join(session, first.id, firstAt) then
 					Downed.tick(session, session.deadline)
 					stats.downedTaken += 1
 					stats.downedSeconds += bleed
 					stats.downedHopeless += bleed
+					closed("Taken", session.deadline, bleed)
 					return "Taken", nil, session.deadline
 				end
 				-- the Downed beats, from the rescuer's hands (Logic/Rescue), starting as they join
 				local r = Rescue.new(session.id, firstAt, first.h.rtt, DownedConfig.Rescue)
 				Rescue.join(r, first.id, firstAt, first.h.rtt)
+				local walksOff = if scenario == "abandon" and not session.missed
+					then rng:int(1, Rescue.beatCount(r))
+					else 0
 				for beat = 1, Rescue.beatCount(r) do
+					if beat == walksOff then
+						Rescue.abandon(r)
+						break
+					end
 					local beatAt = Rescue.beatAt(r, beat)
 					local claimed = beatAt + gauss(rng) * Humans.jitter(first.h) + first.h.device.latency
 					local oneWay = Humans.oneWay(rng, first.h)
@@ -502,11 +596,16 @@ function LimbSim.run(mods, cfg)
 				end
 				local endsAt = Rescue.endsAt(r) :: number
 				Rescue.tick(r, endsAt + 1)
+				if endsAt >= cutAt then
+					return cut(cutAt)
+				end
 				if r.phase == "Rescued" then
 					stats.downedSeconds += endsAt - at
 					Downed.settle(session, "Rescued", endsAt)
 					stats.downedRescued += 1
 					byDev.rescued += 1
+					table.insert(stats.downedTimes, endsAt - at)
+					closed("Rescued", endsAt, endsAt - at)
 					local until_ = endsAt + DownedConfig.Adrenaline.Seconds
 					p.adrenalineUntil, first.adrenalineUntil = until_, until_
 					return "Rescued", first, endsAt
@@ -516,6 +615,7 @@ function LimbSim.run(mods, cfg)
 					stats.downedSeconds += endsAt - at
 					Downed.settle(session, "RescueFailed", endsAt)
 					stats.downedFailed += 1
+					closed("RescueFailed", endsAt, endsAt - at)
 					return "Failed", first, endsAt
 				end
 				stats.downedRetries += 1
@@ -699,6 +799,7 @@ function LimbSim.run(mods, cfg)
 				if outcome == "Rescued" then
 					stats.rescues += 1
 					stats.tears += 1
+					p.torn = true
 					rescuer.rescueWins += 1
 					local arm = Injury.targetArm(p.arms, if rng:next() < 0.5 then 1 else -1) :: string
 					p.arms = Injury.tear(p.arms, arm, t, false)
@@ -716,6 +817,10 @@ function LimbSim.run(mods, cfg)
 					p.items = kept
 					if #dropped > 0 then
 						stats.drops += #dropped
+						stats.dropEvents += 1
+						if gate:next() > p.h.traits.readsUi then
+							stats.dropsUnforeseen += 1
+						end
 						Humans.feel(p.h, "itemsLost")
 						event({ type = "drop", who = p.id, items = dropped })
 						say(
@@ -1141,6 +1246,7 @@ function LimbSim.run(mods, cfg)
 			weekday = p.h.weekday,
 			rttMs = math.floor(p.h.rtt * 1000),
 			motive = p.h.motive,
+			torn = p.torn == true,
 			rescueTries = p.rescueTries,
 			rescueWins = p.rescueWins,
 			deaths = p.h.deaths,

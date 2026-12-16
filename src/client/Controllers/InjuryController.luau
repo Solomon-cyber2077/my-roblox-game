@@ -80,6 +80,7 @@ type Active = {
 	startsAt: number,
 	endsAt: number,
 	beats: { number },
+	window: number?, -- the beat window this pull was opened with (RescueStart)
 	pressed: { [number]: boolean },
 }
 local active: Active? = nil
@@ -669,7 +670,9 @@ local function press(touch: boolean)
 	end
 	-- nowhere near a mark (a press in the lead-in, a double tap, a jump): the server would judge
 	-- it a miss and end the rescue, so it stays here as a hint instead
-	if bestGap > Config.Rescue.Window + Config.Rescue.CompensationMax then
+	-- the window this pull was opened with (Downed's is wider than the ordinary rescue's): a press the server would
+	-- take must never be held back here
+	if bestGap > (session.window or Config.Rescue.Window) + Config.Rescue.CompensationMax then
 		rescueHint.Text = "WAIT FOR THE MARK"
 		rescueHint.TextColor3 = Theme.Color.caution
 		hintUntil = os.clock() + 0.6
@@ -693,6 +696,7 @@ local function startRescue(data: { [string]: any })
 		startsAt = data.startsAt,
 		endsAt = data.endsAt,
 		beats = beats,
+		window = if type(data.window) == "number" then data.window else nil,
 		pressed = {},
 	}
 	local patient = Players:GetPlayerByUserId(data.victim)
@@ -751,6 +755,37 @@ local function onFx(kind: string, data: any)
 		if typeof(data.userId) == "number" and (data.arm == "L" or data.arm == "R") then
 			painAndPanic(data.userId, data.arm, if typeof(data.cframe) == "CFrame" then data.cframe else nil)
 		end
+	elseif kind == "RescueOpen" and type(data) == "table" and data.downed == true then
+		-- Downed: the long chance. The cue (UI/DownedCue) carries the countdown and who is coming
+		if data.victim == me then
+			Overlay.alert("YOU'RE DOWN. CRAWL, YOUR CREW CAN STILL TEAR YOU FREE", Theme.Color.caution, 2.5)
+		else
+			local patient = Players:GetPlayerByUserId(data.victim)
+			Overlay.alert(
+				`{string.upper(nameOf(patient))} IS DOWN. FOLLOW THE WHITE LIGHT!`,
+				Theme.Color.dangerText,
+				2.5,
+				nil,
+				patient
+			)
+		end
+	elseif kind == "DownedRetry" and type(data) == "table" then
+		local patient = Players:GetPlayerByUserId(data.victim)
+		Overlay.alert(
+			if data.victim == me
+				then "IT SLIPPED. ONE MORE TRY"
+				else `MISSED. ONE MORE TRY FOR {string.upper(nameOf(patient))}`,
+			Theme.Color.caution,
+			2
+		)
+	elseif
+		kind == "DownedEnd"
+		and type(data) == "table"
+		and data.outcome == "Taken"
+		and data.victim ~= me
+	then
+		local patient = Players:GetPlayerByUserId(data.victim)
+		Overlay.alert(`{string.upper(nameOf(patient))} WAS TAKEN`, Theme.Color.dangerText, 2)
 	elseif kind == "RescueOpen" and type(data) == "table" then
 		if data.victim == me then
 			Overlay.alert("HOLD ON. YOUR CREW CAN STILL REACH YOU", Theme.Color.caution, 2)

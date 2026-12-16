@@ -31,6 +31,7 @@ local Session = require(Client.Session)
 local Menu = require(Client.UI.Menu)
 local Modal = require(Client.UI.Modal)
 local IdleClearance = require(Client.Camera.IdleClearance)
+local IdleHush = require(Client.Camera.IdleHush)
 local IdleOrbit = require(Client.Camera.IdleOrbit)
 local LobbyIdleInput = require(script.Parent.LobbyIdleInput)
 
@@ -82,6 +83,7 @@ function LobbyIdleController.Start()
 		return
 	end
 	local orbit = IdleOrbit.new(IdleClearance.new())
+	local hush = IdleHush.new()
 	orbiting = function()
 		return orbit:Active()
 	end
@@ -110,6 +112,7 @@ function LobbyIdleController.Start()
 	local quiet = LobbyIdle.new(os.clock(), IDLE.Delay)
 	local function release()
 		orbit:Cancel()
+		hush:Set(false)
 		if idle then
 			idle = false
 			audio.SetIdle(false)
@@ -120,7 +123,7 @@ function LobbyIdleController.Start()
 		release()
 		LobbyIdle.reset(quiet, os.clock())
 	end)
-	RunService.Heartbeat:Connect(function()
+	RunService.Heartbeat:Connect(function(dt: number)
 		Safe.call("LobbyIdleController", function()
 			local ok = eligible()
 			local active = stirred or observer:IsHeld() or moving()
@@ -132,7 +135,9 @@ function LobbyIdleController.Start()
 				idle = true
 				audio.SetIdle(true)
 				orbit:Begin()
+				hush:Set(true)
 			end
+			hush:Step(dt)
 		end)
 	end)
 end

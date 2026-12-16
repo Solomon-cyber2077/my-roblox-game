@@ -19,8 +19,9 @@
 	One gust curve per stop (Logic/StationLife.gust, from the server clock), so everyone sees the same gust
 	go through. A shutter or gate stands off anyone in its sweep, as if they held it.
 
-	Phones (Performance): the crows stay (they warn), fewer of them and without the idle head turns; things
-	move only within PhoneRange; the drips' drops go.
+	Phones (Performance): only the crows (Tuning.StationLife.PhoneKinds), fewer of them, without the idle head
+	turns, within PhoneRange; they still take off (they warn). Everything the wind moves, and its sounds, is
+	Quality only. A change of setting rebuilds the stop's life.
 ]]
 
 local Players = game:GetService("Players")
@@ -120,6 +121,9 @@ end
 local function add(mark: Attachment)
 	local kind = mark:GetAttribute("Kind")
 	if typeof(kind) ~= "string" then
+		return
+	end
+	if phone() and not cfg.PhoneKinds[kind] then
 		return
 	end
 	local item: Item =
@@ -635,6 +639,15 @@ function StationLifeController.Start()
 		end
 	end
 	Workspace.ChildAdded:Connect(onChild)
+	Players.LocalPlayer:GetAttributeChangedSignal("GraphicsQuality"):Connect(function()
+		-- after DetailController has applied the new setting
+		task.defer(function()
+			local model = station
+			if model and model.Parent then
+				watch(model)
+			end
+		end)
+	end)
 	Workspace.ChildRemoved:Connect(function(child)
 		if child == station then
 			clear()

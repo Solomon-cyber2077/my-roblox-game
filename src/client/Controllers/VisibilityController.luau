@@ -79,6 +79,7 @@ local blackout: Frame
 local lightStation: Model? = nil
 local stationLights: { StationLight } = {}
 local lightDim = 0
+local lightLift = 1 -- Tuning.StationLook.Tiers.PhoneLift while it applies (Performance, StationLook on)
 local cone: SpotLight? = nil
 local rims: { Highlight } = {}
 local rimStation: Model? = nil
@@ -316,7 +317,8 @@ local function updateStationLights(station: Model?, dim: number)
 	if station ~= lightStation then
 		lightStation = station
 		table.clear(stationLights)
-		lightDim = 0
+		lightDim = -1 -- apply once on arrival: the pools' reach (Tiers.PoolRange) holds before any chase
+		lightLift = 1
 		if station then
 			for _, descendant in station:GetDescendants() do
 				if descendant:IsA("Light") then
@@ -330,19 +332,29 @@ local function updateStationLights(station: Model?, dim: number)
 			end
 		end
 	end
-	if math.abs(dim - lightDim) < 0.01 then
+	local stationLook = Tuning.StationLook
+	local lift = if stationLook.Enabled
+			and Players.LocalPlayer:GetAttribute("GraphicsQuality") == "Performance"
+		then stationLook.Tiers.PhoneLift
+		else 1
+	if math.abs(dim - lightDim) < 0.01 and lift == lightLift then
 		return
 	end
 	lightDim = dim
+	lightLift = lift
+	local pool = if stationLook.Enabled then stationLook.Tiers.PoolRange else 1
 	local brightness = MathX.lerp(1, CHASE.LightBrightness, dim)
 	local range = MathX.lerp(1, CHASE.LightRange, dim)
 	for _, entry in stationLights do
 		local light = entry.light :: any
 		if light.Parent then
 			if not entry.building then -- BuildingVisuals sets those, through LightScale
-				light.Brightness = entry.brightness * brightness
+				-- the gas lamps (StationVisualsController) take the lift in their own level
+				local gas = light.Parent
+					and (light.Parent.Name == "YardLamp" or light.Parent.Name == "HangingLantern")
+				light.Brightness = entry.brightness * brightness * (if gas then 1 else lift)
 			end
-			light.Range = entry.range * range
+			light.Range = math.min(entry.range * range * (if entry.building then 1 else pool), 60)
 		end
 	end
 end

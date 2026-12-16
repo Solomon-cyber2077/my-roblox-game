@@ -231,44 +231,47 @@ local Catalog: { CosmeticDef } = {
 		id = "livery_heritage",
 		name = "Teak",
 		category = "Livery",
-		description = "Varnished mahogany, gilt lining and deep green doors, just as she left the works in 1872.",
+		description = "Varnished teak lined in gilt, just as she left the works in 1872.",
 		default = true,
+		-- colours passed by the owner 12-15 (real varnished teak; was dark mahogany with green doors)
 		look = {
-			body = { 60, 33, 28 },
-			trim = { 150, 120, 74 },
-			roof = { 34, 33, 34 },
-			accent = { 38, 70, 58 },
-			lamp = { 240, 184, 116 },
+			body = { 118, 62, 34 },
+			trim = { 200, 160, 90 },
+			roof = { 58, 54, 50 },
+			accent = { 84, 42, 24 },
+			lamp = { 250, 196, 128 },
 		},
 	},
 	{
 		id = "livery_smokebox",
 		name = "Smokebox Black",
 		category = "Livery",
-		description = "Soot black with a red line, for running at night.",
+		description = "Soot black lined in brass, with signal-red doors, for running at night.",
 		-- bought, no longer earned (owner 12-14 "Yes, make them paid"); Old Hand pays Brass
 		robux = { productId = 3746335669, price = 199 },
 		look = {
-			body = { 28, 28, 30 },
-			trim = { 168, 54, 42 },
-			roof = { 40, 40, 42 },
-			accent = { 52, 56, 60 },
-			lamp = { 255, 210, 150 },
+			-- colours passed by the owner 12-15 (brass lining and dome; was red lining, red dome)
+			body = { 22, 22, 24 },
+			trim = { 198, 160, 90 },
+			roof = { 36, 36, 38 },
+			accent = { 132, 30, 26 },
+			lamp = { 255, 196, 130 },
 		},
 	},
 	{
 		id = "livery_royal",
 		name = "Royal Blue",
 		category = "Livery",
-		description = "Deep blue, lined in white metal.",
+		description = "Deep royal blue, lined in gold.",
 		milestone = "RoyalRoad",
 		record = { { stat = "longVictories", goal = 1 }, { stat = "stationsDeparted", goal = 50 } },
 		look = {
-			body = { 30, 52, 104 },
-			trim = { 196, 206, 214 },
-			roof = { 40, 42, 48 },
-			accent = { 201, 160, 82 },
-			lamp = { 230, 236, 255 },
+			-- colours passed by the owner 12-15 (gold lining, navy doors; was white metal, gold doors)
+			body = { 26, 50, 116 },
+			trim = { 204, 166, 94 },
+			roof = { 38, 40, 46 },
+			accent = { 16, 24, 50 },
+			lamp = { 255, 232, 196 },
 		},
 	},
 	{
@@ -293,12 +296,13 @@ local Catalog: { CosmeticDef } = {
 		description = "Only for crews who rode a line to its last stop.",
 		milestone = "EndOfTheLine",
 		look = {
-			gilded = true, -- metal trim and shell
-			body = { 176, 136, 62 },
-			trim = { 40, 34, 28 },
-			roof = { 70, 58, 42 },
-			accent = { 64, 46, 30 },
-			lamp = { 255, 236, 190 },
+			gilded = true, -- trim and doors in polished metal (Visual/Livery)
+			-- colours passed by the owner 12-15 (burnished gold, bright gold trim; was matt ochre, dark lining)
+			body = { 156, 112, 42 },
+			trim = { 236, 194, 104 },
+			roof = { 42, 36, 30 },
+			accent = { 22, 18, 16 },
+			lamp = { 255, 228, 170 },
 		},
 	},
 	{
@@ -308,35 +312,16 @@ local Catalog: { CosmeticDef } = {
 		description = "Indigo with silver lining, in night-mail colours.",
 		robux = { productId = 3741394274, price = 249 },
 		look = {
-			gilded = true, -- metal trim and shell
-			body = { 26, 24, 54 },
-			trim = { 196, 204, 220 },
-			roof = { 30, 30, 40 },
-			accent = { 120, 140, 255 },
-			lamp = { 200, 214, 255 },
+			gilded = true, -- trim and doors in polished metal (Visual/Livery)
+			-- colours passed by the owner 12-15 (mail-red doors, nickel lining; was periwinkle doors)
+			body = { 20, 18, 42 },
+			trim = { 178, 184, 198 },
+			roof = { 28, 28, 36 },
+			accent = { 122, 22, 26 },
+			lamp = { 214, 224, 255 },
 		},
 	},
 }
-
--- The Long Line's prestige livery (Config/Endings), a status item, only while the endings are on
-local Endings = require(script.Parent.Endings)
-if Endings.Tiers.Enabled then
-	local livery = Endings.Livery
-	local look: { [string]: any } = {}
-	for key, rgb in livery.look do
-		look[key] = table.clone(rgb)
-	end
-	table.insert(Catalog, {
-		id = livery.id,
-		name = livery.name,
-		category = "Livery",
-		rarity = "Legendary",
-		description = livery.description,
-		milestone = livery.milestone,
-		record = { { stat = livery.record[1].stat, goal = livery.record[1].goal } },
-		look = look,
-	})
-end
 
 -- Crew uniforms are intentionally gated until their classic-clothing and accessory
 -- assets have passed the visual/triangle audit. They still appear in the locker so

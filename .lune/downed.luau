@@ -3,8 +3,12 @@
 
 	Run:     lune run downed --bleed=off|15|20|25 [--seed=1] [--sessions=200] --out=x.json
 	         matched seeds: the same --seed range for every bleed; crew sizes cycle 1-4
+	         forced conditions: --rtt=0.3 --spread=0.06 (seconds), --fps=20, --device=BudgetAndroid,
+	         --scenario=hazard|departure|disconnect|reset|unreachable|unavailable|abandon
 	Report:  lune run downed --report off=a.json 20=b.json [15=..] [25=..] [--out=report.md]
 	         the first file is the flag-off baseline
+	Cases:   lune run downed --cases 20=b.json rtt300=c.json ...  one row per file: who is rescued and how long
+	         it took, by device and crew size, plus the lifecycle invariants
 
 	Rescue success = rescued / all Downed entries (entries with no attempt count as failures). Offer coverage =
 	entries / (entries + lethal holds excluded). Intervals are crew-clustered (ratio estimator over sessions).
@@ -34,7 +38,7 @@ for _, arg in process.args do
 	end
 end
 
-if args.report == nil then
+if args.report == nil and args.cases == nil then
 	local function load(node: any): any
 		return Loader.requireNode(node)
 	end
@@ -63,10 +67,20 @@ if args.report == nil then
 	local out = {}
 	for i = 0, n - 1 do
 		local seed = first + i
-		local r = LimbSim.run(
-			mods,
-			{ seed = seed, size = i % 4 + 1, downed = if bleed then { bleed = bleed } else nil }
-		)
+		local r = LimbSim.run(mods, {
+			seed = seed,
+			size = i % 4 + 1,
+			downed = if bleed
+				then {
+					bleed = bleed,
+					scenario = args.scenario,
+					device = args.device,
+					rtt = tonumber(args.rtt),
+					spread = tonumber(args.spread),
+					fps = tonumber(args.fps),
+				}
+				else nil,
+		})
 		local s = r.stats
 		table.insert(out, {
 			seed = seed,
@@ -84,6 +98,9 @@ if args.report == nil then
 			spectate = s.spectateSeconds,
 			downedSeconds = s.downedSeconds,
 			hopeless = s.downedHopeless,
+			times = s.downedTimes,
+			cut = s.downedCut,
+			violations = s.downedViolations,
 		})
 	end
 	fs.writeFile(args.out or "downed.json", serde.encode("json", out, false))
@@ -122,6 +139,99 @@ local function dev(name: string, field: string)
 		local d = r.byDevice and r.byDevice[name]
 		return if d then d[field] else 0
 	end
+end
+
+if args.cases ~= nil then
+	local function percentile(sorted: { number }, q: number): number
+		return if #sorted > 0 then sorted[math.max(math.ceil(#sorted * q), 1)] else 0
+	end
+	local L = {
+		"# Downed: forced cases and lifecycle",
+		"",
+		"Simulated people, not players. p50/p90 are seconds from entry to rescue. Cut = ended by the named case.",
+		"",
+		"| case | entries | rescued % | +/- | size 2 % | size 3 % | size 4 % | p50 s | p90 s | Downed s / entry | hopeless % | cut | violations |",
+		"| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |",
+	}
+	for _, p in pairs_ do
+		local rows = serde.decode("json", fs.readFile(p[2]))
+		local entries, rescued, seconds, hopeless = 0, 0, 0, 0
+		local times, cuts, broken = {}, {}, {}
+		local bySize = { {}, {}, {}, {} }
+		for _, r in rows do
+			entries += r.entries
+			rescued += r.rescued
+			seconds += r.downedSeconds
+			hopeless += r.hopeless
+			table.insert(bySize[r.size], r)
+			for _, v in r.times or {} do
+				table.insert(times, v)
+			end
+			for k, v in r.cut or {} do
+				cuts[k] = (cuts[k] or 0) + v
+			end
+			for k, v in r.violations or {} do
+				broken[k] = (broken[k] or 0) + v
+			end
+		end
+		table.sort(times)
+		local function share(size: number): string
+			local e, w = 0, 0
+			for _, r in bySize[size] do
+				e += r.entries
+				w += r.rescued
+			end
+			return if e > 0 then string.format("%.1f", 100 * w / e) else "-"
+		end
+		local function listed(t: { [string]: number }): string
+			local out = {}
+			for k, v in t do
+				table.insert(out, `{k} {v}`)
+			end
+			table.sort(out)
+			return if #out > 0 then table.concat(out, ", ") else "0"
+		end
+		local all, ci = ratio(rows, function(r)
+			return r.rescued
+		end, function(r)
+			return r.entries
+		end)
+		local outcomes = rescued
+		for _, r in rows do
+			outcomes += (r.taken or 0) + (r.failed or 0)
+		end
+		for _, v in cuts do
+			outcomes += v
+		end
+		if outcomes ~= entries then
+			broken["entries without one outcome"] = entries - outcomes
+		end
+		table.insert(
+			L,
+			string.format(
+				"| %s | %d | %.1f | %.1f | %s | %s | %s | %.1f | %.1f | %.1f | %.1f | %s | %s |",
+				p[1],
+				entries,
+				all * 100,
+				ci * 100,
+				share(2),
+				share(3),
+				share(4),
+				percentile(times, 0.5),
+				percentile(times, 0.9),
+				if entries > 0 then seconds / entries else 0,
+				if seconds > 0 then 100 * hopeless / seconds else 0,
+				listed(cuts),
+				listed(broken)
+			)
+		)
+	end
+	local text = table.concat(L, "\n") .. "\n"
+	print(text)
+	if args.out then
+		fs.writeFile(args.out, text)
+	end
+	return
 end
 
 local data = {}

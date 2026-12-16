@@ -445,6 +445,8 @@ local Tuning = {
 		CreakGap = { 40, 95 }, -- seconds between a tree creaking under snow or in a gale
 		WhisperGap = { 24, 50 }, -- seconds between the fog's whispers
 		WhisperRange = { 55, 95 }, -- studs out in the fog they come from
+		IceGap = { 30, 70 }, -- seconds between the ice on a pond cracking as it sets
+		IceReach = 45, -- studs: ice this near is heard
 	},
 
 	-- Omens and storms in the night sky (Logic/Omens). Every client rolls the same schedule
@@ -507,7 +509,15 @@ local Tuning = {
 		Enabled = false, -- off until the owner's audition (design step 7)
 		Delay = 12, -- seconds of continuous quiet before the view drifts
 		YawSpeed = 2, -- degrees per second once up to speed (180 s a turn)
-		Ramp = 1.5, -- seconds to reach YawSpeed from still
+		Ramp = 6, -- seconds the turn eases in over (smoothstep speed, no start jolt); was a 1.5 s linear ramp
+		Sway = 0.3, -- once up to speed the turn breathes: speed swells and settles by this share
+		SwayPeriod = 28, -- seconds per breath, so it reads as a hand on the camera, not a turntable
+		-- the soft fade while idle (Camera/IdleHush): edges darken, the hall dims a touch; never black
+		HushIn = 3, -- seconds to come up
+		HushOut = 0.8, -- seconds to clear on input, eased; input works at once (owner 12-15: not instant, never a wait)
+		HushVignette = 0.55, -- opacity of the dark edges at full hush
+		HushDim = 0.06, -- brightness taken off at full hush
+		HushDesaturate = 0.12, -- colour taken out at full hush
 		StickDeadzone = 0.15,
 		MouseThreshold = 4, -- pixels of mouse travel in one event that count as intent
 		PianoIn = 1.5, -- seconds for the hall piano to come up while idle
@@ -1169,6 +1179,10 @@ local Tuning = {
 		GateCap = 3,
 		Drips = 6, -- gutters dripping, at most
 		Panes = 4, -- broken panes the wind whistles through, at most
+		-- what a phone keeps (Performance; owner 12-14: "Crows are the only feature staying in both quality
+		-- and performance"): the crows (a warning). Signs, shutters, tarps, gates, gutters, panes and creaks,
+		-- with their sounds, are Quality only. None of them collides or blocks sight, so play is the same.
+		PhoneKinds = { Crow = true } :: { [string]: boolean },
 	},
 	Visibility = {
 		Radius = 18, -- studs readable all round
@@ -1190,6 +1204,13 @@ local Tuning = {
 			OutdoorLift = 1.25, -- OutdoorFloor x this (1.12 to 12-06)
 			ExposureLift = 0.2, -- added to ExposureFloor (0.1 to 12-06)
 			LobbyExposure = 0.06, -- added to the lamp-lit lobby's exposure
+		},
+		-- the Performance graphics setting lifts the night again, on top of Phone (owner 12-15: mobile
+		-- players choose Performance "and they might not be able to see well"); Quality keeps its mood
+		Performance = {
+			AmbientLift = 1.3, -- AmbientFloor x this
+			OutdoorLift = 1.3, -- OutdoorFloor x this
+			ExposureLift = 0.15, -- added to ExposureFloor
 		},
 		-- a cold moonlit edge on the nearest obstacles and tall structures, so silhouettes read
 		-- (Highlights: a fixed pool whose Adornee moves, never created per frame)
@@ -1325,6 +1346,22 @@ local Tuning = {
 		Flame = { 255, 160, 72 },
 		FlameBlue = { 0.3, 0.6 },
 		Glass = 0.82, -- the lamp glass glows at this share of its light: amber, not a white tube
+		-- The two settings (owner 12-14), the same lamps in the same places and the same flame colour on both.
+		-- Performance: a steady, even pool (no flicker, no guttering fit), no shadows; only the lamps nearest
+		-- the camera are lit (Tuning.StationPhone LightCap/LightAlways), the far ones glow in their glass only.
+		-- Quality: the same pools of light (owner 12-15: the Performance lighting looked better than every lamp
+		-- lit, which filled the dark in), plus a gentle flicker and shadows from the ShadowCap lamps nearest the
+		-- camera within ShadowReach (a shadow-casting light is the dearest kind).
+		Tiers = {
+			Steady = 0.96, -- Performance: each lamp at this share of its brightness (Quality's mean)
+			Flicker = 0.04, -- Quality: the breathing's depth either way of Steady
+			ShadowCap = 6,
+			ShadowReach = 60, -- studs from the camera
+			PhoneLift = 1.38, -- Performance: every station lamp this much brighter (owner 12-15: "about 15%", then "20% more")
+			-- both settings: every station lamp's reach x this, so each throws a clear pool on the ground
+			-- under it (owner 12-15: the heads read as small orange squares and barely lit the platform)
+			PoolRange = 1.5,
+		},
 		-- The edge (owner 11-17: no glow anywhere, nothing people placed there): the ground itself is
 		-- the barrier. Every edge tile is one torn piece of ground (Config/StationKit EdgeLipA-C:
 		-- paved and sheer, turf crumbling, paved and slumped with flags thrown up), no rope, stakes,

@@ -25,4 +25,24 @@ function LightBudget.keep(distances: { number }, cap: number, always: number): {
 	return keep
 end
 
+-- Which lamps cast shadows under Quality (Tuning.StationLook.Tiers): the `cap` nearest the camera that
+-- are within `reach` studs. Returns the set of lamps (by index) that cast them.
+function LightBudget.shadowed(distances: { number }, cap: number, reach: number): { [number]: boolean }
+	local near: { number } = {}
+	for i, d in distances do
+		if d <= reach then
+			near[i] = d
+		else
+			near[i] = math.huge
+		end
+	end
+	local out: { [number]: boolean } = {}
+	for i in LightBudget.keep(near, cap, -1) do
+		if near[i] <= reach then
+			out[i] = true
+		end
+	end
+	return out
+end
+
 return table.freeze(LightBudget)

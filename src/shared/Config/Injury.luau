@@ -49,6 +49,19 @@ return table.freeze({
 		BodyLanternBrightness = 0.65,
 	}),
 
+	-- what is left where an arm was: the sleeve cut and rolled, the stub closed in linen and tied off at the side.
+	-- Nothing raw, no blood (owner 2026-12-14: "sounds good with the bandaged stump"). Built in Blender
+	-- (tools/injury/stump.py); welded to the hidden upper arm at its top, so it follows the shoulder. Ids are 0 until
+	-- the owner passes the look and the mesh and maps are uploaded; until then only Studio shows a plain stand-in
+	-- (for the `limbs` dev command), never a live server.
+	Stump = table.freeze({
+		MeshId = 134224000798224, -- StumpL.fbx (model asset 130584239132462)
+		ColorMap = 104376628544401,
+		NormalMap = 102572676903878,
+		MeshScale = 0.01, -- the export is in centimetres: the mesh loads at 129 x 128 x 120 studs
+		Length = 1.12, -- studs from the shoulder top to the end of the wrap (the stand-in's size)
+	}),
+
 	-- presentation (client only, Controllers/InjuryController)
 	Limbs = table.freeze({
 		MaxPerClient = 4,

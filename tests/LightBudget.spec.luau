@@ -34,3 +34,31 @@ describe("LightBudget.keep", function()
 		expect(n).toBe(Tuning.StationPhone.LightCap)
 	end)
 end)
+
+describe("LightBudget.shadowed", function()
+	it("gives shadows to the nearest lamps in reach, up to the cap", function()
+		local s = LightBudget.shadowed({ 50, 10, 80, 30, 20 }, 2, 60)
+		expect(s[2]).toBe(true)
+		expect(s[5]).toBe(true)
+		expect(s[4]).toBe(nil)
+		expect(s[3]).toBe(nil)
+	end)
+
+	it("never gives a shadow to a lamp past the reach", function()
+		local s = LightBudget.shadowed({ 70, 90 }, 6, 60)
+		expect(next(s)).toBe(nil)
+	end)
+
+	it("holds a full Halt (64 lamps) to the Quality shadow cap", function()
+		local T = Tuning.StationLook.Tiers
+		local distances = {}
+		for i = 1, 64 do
+			distances[i] = i * 2
+		end
+		local n = 0
+		for _ in LightBudget.shadowed(distances, T.ShadowCap, T.ShadowReach) do
+			n += 1
+		end
+		expect(n).toBe(T.ShadowCap)
+	end)
+end)

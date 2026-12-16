@@ -311,7 +311,9 @@ local function cornice(parent: Instance, origin: CFrame, car: any, colors: { [st
 		local part = Kit.block(parent, size, origin * CFrame.new(cx, y, z), color, opts)
 		part.Name = name
 		part.CastShadow = false
-		if name ~= "Cornice" then
+		if name == "Cornice" then
+			part:SetAttribute("Livery", "Body") -- the fascia is the body's paint: every livery repaints it
+		else
 			part:AddTag("Detail") -- the fascia stays under Performance (it hides the streaks)
 		end
 	end
