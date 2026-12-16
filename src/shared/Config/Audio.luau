@@ -453,9 +453,10 @@ local Cues: { [string]: Cue } = {
 		maxSeconds = 1.2,
 		mix = "Outdoor",
 	},
-	-- the steady drip off the eaves while it is soaked (take "lto_drips_eaves_loop_B", passed 12-15);
+	-- the steady drip off the eaves while it is soaked (three drip points built from "lto_drip_stone_1",
+	-- passed 12-16);
 	-- WeatherSound fades it in under a roof or by a wall
-	DripLoop = { id = 101755904617858, volume = 0.5, loop = true, mix = "Outdoor" },
+	DripLoop = { id = 71727979200892, volume = 0.5, loop = true, mix = "Outdoor" },
 	StepWet1 = {
 		id = 9125702439,
 		volume = 0.45,
