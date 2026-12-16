@@ -65,7 +65,7 @@ local TrainShell: {
 				hideWalls = true,
 				pieces = {
 					Shell = {
-						mesh = 133038692234396,
+						mesh = 133999331017690,
 						center = { -81.045, 6.59, 0 },
 						size = { 30.63, 13.22, 13.8 },
 						livery = "Body",
@@ -73,7 +73,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					Trim = {
-						mesh = 118488403541652,
+						mesh = 115129846525351,
 						center = { -78, 5.827, 0 },
 						size = { 24.332, 10.205, 11.35 },
 						livery = "Trim",
@@ -81,7 +81,7 @@ local TrainShell: {
 						shadow = false,
 					},
 					Roof = {
-						mesh = 73854438300352,
+						mesh = 98126844720576,
 						center = { -81, 11.75, 0 },
 						size = { 30.6, 4.38, 13.84 },
 						livery = "Roof",
@@ -89,7 +89,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					Lens = {
-						mesh = 95984234288434,
+						mesh = 80071485843091,
 						center = { -78, 8.2, 6.742 },
 						size = { 0.48, 0.52, 0.205 },
 						livery = "Lamp",
@@ -97,28 +97,28 @@ local TrainShell: {
 						light = true,
 					},
 					Sign = {
-						mesh = 140221070164248,
+						mesh = 135369703762632,
 						center = { -81.025, 3.79, 0 },
 						size = { 16.05, 9.18, 13.42 },
 						look = "GuardsVan_Sign",
 						shadow = false,
 					},
 					Fittings = {
-						mesh = 95782972889563,
+						mesh = 102106459552680,
 						center = { -80.24, 4.425, 0 },
 						size = { 34.16, 16.45, 13.16 },
 						look = "GuardsVan",
 						shadow = true,
 					},
 					Glow = {
-						mesh = 83641529930966,
+						mesh = 140053044132291,
 						center = { -78.565, 9.44, 0 },
 						size = { 20.09, 6.42, 12.69 },
 						livery = "Lamp",
 						shadow = false,
 					},
 					Haze = {
-						mesh = 105050009205315,
+						mesh = 82010238950805,
 						center = { -78, 4.845, 0 },
 						size = { 18.96, 2.45, 12.68 },
 						livery = "Lamp",
@@ -126,7 +126,7 @@ local TrainShell: {
 						transparency = 0.86,
 					},
 					ShellP = {
-						mesh = 77767799312765,
+						mesh = 104246440176521,
 						center = { -81.045, 4.68, 6.39 },
 						size = { 30.63, 10.08, 1.02 },
 						livery = "Body",
@@ -134,7 +134,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					ShellN = {
-						mesh = 90241606588130,
+						mesh = 139215943893521,
 						center = { -81.045, 4.85, -6.39 },
 						size = { 30.63, 9.74, 1.02 },
 						livery = "Body",
@@ -142,7 +142,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					TrimP = {
-						mesh = 93570595445117,
+						mesh = 105452685888530,
 						center = { -78, 4.4, 6.605 },
 						size = { 24.2, 9.24, 0.33 },
 						livery = "Trim",
@@ -150,7 +150,7 @@ local TrainShell: {
 						shadow = false,
 					},
 					TrimN = {
-						mesh = 131600250260751,
+						mesh = 133813796141087,
 						center = { -78, 4.792, -6.605 },
 						size = { 24.2, 8.455, 0.33 },
 						livery = "Trim",
@@ -158,21 +158,21 @@ local TrainShell: {
 						shadow = false,
 					},
 					FittingsP = {
-						mesh = 117887182355635,
+						mesh = 135089381676098,
 						center = { -80.925, 4.02, 6.407 },
 						size = { 30.77, 11.14, 1.046 },
 						look = "GuardsVan_P",
 						shadow = true,
 					},
 					FittingsN = {
-						mesh = 100736299320916,
+						mesh = 121336532382854,
 						center = { -80.925, 4.02, -6.354 },
 						size = { 30.77, 11.14, 0.992 },
 						look = "GuardsVan_N",
 						shadow = true,
 					},
 					Tail = {
-						mesh = 127143149671503,
+						mesh = 98227592585418,
 						center = { -96.27, 5.5, 0 },
 						size = { 0.08, 0.44, 11.74 },
 						livery = "Lamp",
@@ -188,7 +188,7 @@ local TrainShell: {
 				hideWalls = true,
 				pieces = {
 					Shell = {
-						mesh = 86288004197638,
+						mesh = 90435211177597,
 						center = { -53.75, 5.55, 0 },
 						size = { 19.04, 11.14, 13.136 },
 						livery = "Body",
@@ -196,7 +196,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					Trim = {
-						mesh = 123941396555238,
+						mesh = 126730097098225,
 						center = { -53.75, 5.827, 0 },
 						size = { 18.832, 10.205, 11.35 },
 						livery = "Trim",
@@ -204,7 +204,7 @@ local TrainShell: {
 						shadow = false,
 					},
 					Roof = {
-						mesh = 99190660837545,
+						mesh = 124332210804864,
 						center = { -53.75, 10.49, 0 },
 						size = { 19.1, 1.86, 13.84 },
 						livery = "Roof",
@@ -212,7 +212,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					Lens = {
-						mesh = 102102210558660,
+						mesh = 125636010484451,
 						center = { -49.75, 8.2, 6.742 },
 						size = { 0.48, 0.52, 0.205 },
 						livery = "Lamp",
@@ -220,28 +220,28 @@ local TrainShell: {
 						light = true,
 					},
 					Sign = {
-						mesh = 135677293797821,
+						mesh = 84318563518204,
 						center = { -54.65, 3.79, 0 },
 						size = { 14.8, 9.18, 13.42 },
 						look = "LastTrainOut_Sign",
 						shadow = false,
 					},
 					Fittings = {
-						mesh = 122932420097255,
+						mesh = 85873973071058,
 						center = { -53.1, 2.4, 0 },
 						size = { 22.88, 12.4, 13.16 },
 						look = "LastTrainOut",
 						shadow = true,
 					},
 					Glow = {
-						mesh = 107905866315784,
+						mesh = 79808055748364,
 						center = { -53.75, 6.555, 0 },
 						size = { 13.76, 0.65, 12.69 },
 						livery = "Lamp",
 						shadow = false,
 					},
 					Haze = {
-						mesh = 99060307393968,
+						mesh = 120564152266922,
 						center = { -53.75, 4.845, 0 },
 						size = { 13.76, 2.45, 12.68 },
 						livery = "Lamp",
@@ -249,7 +249,7 @@ local TrainShell: {
 						transparency = 0.86,
 					},
 					ShellP = {
-						mesh = 124400542227569,
+						mesh = 78397661728902,
 						center = { -53.75, 4.68, 6.384 },
 						size = { 19.04, 10.08, 0.992 },
 						livery = "Body",
@@ -257,7 +257,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					ShellN = {
-						mesh = 75443904503162,
+						mesh = 95926177228925,
 						center = { -53.75, 4.85, -6.384 },
 						size = { 19.04, 9.74, 0.992 },
 						livery = "Body",
@@ -265,7 +265,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					TrimP = {
-						mesh = 71893822147854,
+						mesh = 108091248130539,
 						center = { -53.75, 4.4, 6.605 },
 						size = { 18.7, 9.24, 0.33 },
 						livery = "Trim",
@@ -273,7 +273,7 @@ local TrainShell: {
 						shadow = false,
 					},
 					TrimN = {
-						mesh = 106482012133633,
+						mesh = 109436776937827,
 						center = { -53.75, 4.792, -6.605 },
 						size = { 18.7, 8.455, 0.33 },
 						livery = "Trim",
@@ -281,14 +281,14 @@ local TrainShell: {
 						shadow = false,
 					},
 					FittingsP = {
-						mesh = 122984422283466,
+						mesh = 134814823574983,
 						center = { -53.75, 4.02, 6.415 },
 						size = { 19.42, 11.14, 1.03 },
 						look = "LastTrainOut_P",
 						shadow = true,
 					},
 					FittingsN = {
-						mesh = 96098759339894,
+						mesh = 90258603310835,
 						center = { -53.75, 4.02, -6.475 },
 						size = { 19.42, 11.14, 0.75 },
 						look = "LastTrainOut_N",
@@ -303,7 +303,7 @@ local TrainShell: {
 				hideWalls = true,
 				pieces = {
 					Shell = {
-						mesh = 130475411609585,
+						mesh = 87440651905666,
 						center = { -32.25, 5.55, 0 },
 						size = { 19.04, 11.14, 13.136 },
 						livery = "Body",
@@ -311,7 +311,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					Trim = {
-						mesh = 87247728172433,
+						mesh = 135922721854263,
 						center = { -32.25, 5.827, 0 },
 						size = { 18.832, 10.205, 11.35 },
 						livery = "Trim",
@@ -319,7 +319,7 @@ local TrainShell: {
 						shadow = false,
 					},
 					Roof = {
-						mesh = 130004035313516,
+						mesh = 71929005743109,
 						center = { -32.25, 10.49, 0 },
 						size = { 19.1, 1.86, 13.84 },
 						livery = "Roof",
@@ -327,7 +327,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					Lens = {
-						mesh = 102102210558660,
+						mesh = 125636010484451,
 						center = { -36.25, 8.2, 6.742 },
 						size = { 0.48, 0.52, 0.205 },
 						livery = "Lamp",
@@ -335,28 +335,28 @@ local TrainShell: {
 						light = true,
 					},
 					Sign = {
-						mesh = 130593799074185,
+						mesh = 139219449090310,
 						center = { -32.085, 3.79, 0 },
 						size = { 16.27, 9.18, 13.42 },
 						look = "CrewSaloon_Sign",
 						shadow = false,
 					},
 					Fittings = {
-						mesh = 82473100245907,
+						mesh = 138240749221917,
 						center = { -31.6, 2.4, 0 },
 						size = { 22.88, 12.4, 13.16 },
 						look = "CrewSaloon",
 						shadow = true,
 					},
 					Glow = {
-						mesh = 131739112679738,
+						mesh = 87265025963807,
 						center = { -32.25, 6.555, 0 },
 						size = { 13.76, 0.65, 12.69 },
 						livery = "Lamp",
 						shadow = false,
 					},
 					Haze = {
-						mesh = 115457233171177,
+						mesh = 134190460601426,
 						center = { -32.25, 4.845, 0 },
 						size = { 13.76, 2.45, 12.68 },
 						livery = "Lamp",
@@ -364,7 +364,7 @@ local TrainShell: {
 						transparency = 0.86,
 					},
 					ShellP = {
-						mesh = 119130322763109,
+						mesh = 104159079512175,
 						center = { -32.25, 4.68, 6.384 },
 						size = { 19.04, 10.08, 0.992 },
 						livery = "Body",
@@ -372,7 +372,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					ShellN = {
-						mesh = 107574576700248,
+						mesh = 139640811781525,
 						center = { -32.25, 4.85, -6.384 },
 						size = { 19.04, 9.74, 0.992 },
 						livery = "Body",
@@ -380,7 +380,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					TrimP = {
-						mesh = 82138023085390,
+						mesh = 106738913678594,
 						center = { -32.25, 4.4, 6.605 },
 						size = { 18.7, 9.24, 0.33 },
 						livery = "Trim",
@@ -388,7 +388,7 @@ local TrainShell: {
 						shadow = false,
 					},
 					TrimN = {
-						mesh = 135460236281048,
+						mesh = 133270010692922,
 						center = { -32.25, 4.792, -6.605 },
 						size = { 18.7, 8.455, 0.33 },
 						livery = "Trim",
@@ -396,14 +396,14 @@ local TrainShell: {
 						shadow = false,
 					},
 					FittingsP = {
-						mesh = 106973290977719,
+						mesh = 106737132362748,
 						center = { -32.25, 4.02, 6.415 },
 						size = { 19.42, 11.14, 1.03 },
 						look = "CrewSaloon_P",
 						shadow = true,
 					},
 					FittingsN = {
-						mesh = 78715352062156,
+						mesh = 115074942434249,
 						center = { -32.25, 4.02, -6.475 },
 						size = { 19.42, 11.14, 0.75 },
 						look = "CrewSaloon_N",
@@ -418,7 +418,7 @@ local TrainShell: {
 				hideWalls = true,
 				pieces = {
 					Shell = {
-						mesh = 98088419944015,
+						mesh = 79494904510716,
 						center = { -10.75, 5.55, 0 },
 						size = { 19.04, 11.14, 13.136 },
 						livery = "Body",
@@ -426,7 +426,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					Trim = {
-						mesh = 91295591836823,
+						mesh = 90370197765591,
 						center = { -10.75, 5.827, 0 },
 						size = { 18.832, 10.205, 11.35 },
 						livery = "Trim",
@@ -434,7 +434,7 @@ local TrainShell: {
 						shadow = false,
 					},
 					Roof = {
-						mesh = 78522152563168,
+						mesh = 121478073934409,
 						center = { -10.75, 10.87, 0 },
 						size = { 19.1, 2.62, 13.84 },
 						livery = "Roof",
@@ -442,7 +442,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					Lens = {
-						mesh = 106807178094254,
+						mesh = 116400109472094,
 						center = { -6.25, 8.2, 6.742 },
 						size = { 0.48, 0.52, 0.205 },
 						livery = "Lamp",
@@ -450,28 +450,28 @@ local TrainShell: {
 						light = true,
 					},
 					Sign = {
-						mesh = 111182835217660,
+						mesh = 138970131048837,
 						center = { -12.15, 3.79, 0 },
 						size = { 13.8, 9.18, 13.42 },
 						look = "Workshop_Sign",
 						shadow = false,
 					},
 					Fittings = {
-						mesh = 132754830316416,
+						mesh = 75909221100614,
 						center = { -10.1, 5.465, 0 },
 						size = { 22.88, 18.53, 13.16 },
 						look = "Workshop",
 						shadow = true,
 					},
 					Glow = {
-						mesh = 70915850723179,
+						mesh = 135760384369639,
 						center = { -10.75, 6.555, 0 },
 						size = { 13.76, 0.65, 12.69 },
 						livery = "Lamp",
 						shadow = false,
 					},
 					Haze = {
-						mesh = 104462395818931,
+						mesh = 109864596816480,
 						center = { -10.75, 4.845, 0 },
 						size = { 13.76, 2.45, 12.68 },
 						livery = "Lamp",
@@ -479,7 +479,7 @@ local TrainShell: {
 						transparency = 0.86,
 					},
 					ShellP = {
-						mesh = 131010224533943,
+						mesh = 137238475963394,
 						center = { -10.75, 4.68, 6.384 },
 						size = { 19.04, 10.08, 0.992 },
 						livery = "Body",
@@ -487,7 +487,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					ShellN = {
-						mesh = 127112068408668,
+						mesh = 128009585668897,
 						center = { -10.75, 4.85, -6.384 },
 						size = { 19.04, 9.74, 0.992 },
 						livery = "Body",
@@ -495,7 +495,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					TrimP = {
-						mesh = 119575978038602,
+						mesh = 71575432904531,
 						center = { -10.75, 4.4, 6.605 },
 						size = { 18.7, 9.24, 0.33 },
 						livery = "Trim",
@@ -503,7 +503,7 @@ local TrainShell: {
 						shadow = false,
 					},
 					TrimN = {
-						mesh = 121916510030526,
+						mesh = 136040035588414,
 						center = { -10.75, 4.792, -6.605 },
 						size = { 18.7, 8.455, 0.33 },
 						livery = "Trim",
@@ -511,42 +511,42 @@ local TrainShell: {
 						shadow = false,
 					},
 					FittingsP = {
-						mesh = 91264165911768,
+						mesh = 87316848178822,
 						center = { -10.75, 3.983, 6.415 },
 						size = { 19.42, 11.215, 1.03 },
 						look = "Workshop_P",
 						shadow = true,
 					},
 					FittingsN = {
-						mesh = 117814971555033,
+						mesh = 86769051829557,
 						center = { -10.75, 3.983, -6.4 },
 						size = { 19.42, 11.215, 0.9 },
 						look = "Workshop_N",
 						shadow = true,
 					},
 					Crate = {
-						mesh = 121799065014644,
+						mesh = 86441358900355,
 						center = { -14.125, 10.293, 4.35 },
 						size = { 5.45, 1.071, 3.1 },
 						look = "Workshop",
 						shadow = true,
 					},
 					CrateP = {
-						mesh = 106857769649379,
+						mesh = 116221957621589,
 						center = { -15.175, 6.119, 6.354 },
 						size = { 7.55, 7.837, 0.908 },
 						look = "Workshop_P",
 						shadow = true,
 					},
 					Tarp = {
-						mesh = 115488728802034,
+						mesh = 76789238648880,
 						center = { -14.125, 10.321, 4.3 },
 						size = { 5.75, 0.939, 2.6 },
 						look = "Workshop",
 						shadow = true,
 					},
 					DoorLeafL = {
-						mesh = 102366784204628,
+						mesh = 73309308956161,
 						center = { -7.655, 3.75, 6.788 },
 						size = { 2.81, 7.5, 0.256 },
 						livery = "Accent",
@@ -554,7 +554,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					DoorLeafR = {
-						mesh = 88173388821830,
+						mesh = 105362540402023,
 						center = { -4.845, 3.75, 6.788 },
 						size = { 2.81, 7.5, 0.256 },
 						livery = "Accent",
@@ -570,7 +570,7 @@ local TrainShell: {
 				hideWalls = true,
 				pieces = {
 					Shell = {
-						mesh = 107830046941510,
+						mesh = 105310873188456,
 						center = { 10.75, 5.55, 0 },
 						size = { 19.04, 11.14, 13.136 },
 						livery = "Body",
@@ -578,7 +578,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					Trim = {
-						mesh = 102437431680391,
+						mesh = 131678591223006,
 						center = { 10.75, 5.827, 0 },
 						size = { 18.832, 10.205, 11.35 },
 						livery = "Trim",
@@ -586,7 +586,7 @@ local TrainShell: {
 						shadow = false,
 					},
 					Roof = {
-						mesh = 87685720183811,
+						mesh = 83885333752458,
 						center = { 10.75, 10.49, 0 },
 						size = { 19.1, 1.86, 13.84 },
 						livery = "Roof",
@@ -594,7 +594,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					Lens = {
-						mesh = 106807178094254,
+						mesh = 116400109472094,
 						center = { 6.25, 8.2, 6.742 },
 						size = { 0.48, 0.52, 0.205 },
 						livery = "Lamp",
@@ -602,28 +602,28 @@ local TrainShell: {
 						light = true,
 					},
 					Sign = {
-						mesh = 123473078447537,
+						mesh = 106584662550289,
 						center = { 10.915, 3.79, 0 },
 						size = { 16.27, 9.18, 13.42 },
 						look = "Stores_Sign",
 						shadow = false,
 					},
 					Fittings = {
-						mesh = 90670578720951,
+						mesh = 105199585105032,
 						center = { 11.37, 3.817, 0 },
 						size = { 22.82, 15.234, 13.16 },
 						look = "Stores",
 						shadow = true,
 					},
 					Glow = {
-						mesh = 125295489036581,
+						mesh = 98050217730085,
 						center = { 10.75, 6.555, 0 },
 						size = { 13.76, 0.65, 12.69 },
 						livery = "Lamp",
 						shadow = false,
 					},
 					Haze = {
-						mesh = 95378029985439,
+						mesh = 107163810773377,
 						center = { 10.75, 4.845, 0 },
 						size = { 13.76, 2.45, 12.68 },
 						livery = "Lamp",
@@ -631,7 +631,7 @@ local TrainShell: {
 						transparency = 0.86,
 					},
 					ShellP = {
-						mesh = 90787029332457,
+						mesh = 115533111475890,
 						center = { 10.75, 4.68, 6.384 },
 						size = { 19.04, 10.08, 0.992 },
 						livery = "Body",
@@ -639,7 +639,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					ShellN = {
-						mesh = 120660768375559,
+						mesh = 106903541806715,
 						center = { 10.75, 4.85, -6.384 },
 						size = { 19.04, 9.74, 0.992 },
 						livery = "Body",
@@ -647,7 +647,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					TrimP = {
-						mesh = 139145375621933,
+						mesh = 76138999665271,
 						center = { 10.75, 4.4, 6.605 },
 						size = { 18.7, 9.24, 0.33 },
 						livery = "Trim",
@@ -655,7 +655,7 @@ local TrainShell: {
 						shadow = false,
 					},
 					TrimN = {
-						mesh = 101121338238563,
+						mesh = 134521884135458,
 						center = { 10.75, 4.792, -6.605 },
 						size = { 18.7, 8.455, 0.33 },
 						livery = "Trim",
@@ -663,28 +663,28 @@ local TrainShell: {
 						shadow = false,
 					},
 					FittingsP = {
-						mesh = 100819928591440,
+						mesh = 94255154756295,
 						center = { 10.75, 4.02, 6.415 },
 						size = { 19.42, 11.14, 1.03 },
 						look = "Stores_P",
 						shadow = true,
 					},
 					FittingsN = {
-						mesh = 103055930349297,
+						mesh = 131269512964687,
 						center = { 10.75, 4.02, -6.475 },
 						size = { 19.42, 11.14, 0.75 },
 						look = "Stores_N",
 						shadow = true,
 					},
 					Crate = {
-						mesh = 112809713071121,
+						mesh = 134094281087612,
 						center = { 17.245, 5.892, 0.15 },
 						size = { 7.77, 11.144, 11.4 },
 						look = "Stores",
 						shadow = true,
 					},
 					DoorLeafL = {
-						mesh = 87193188521049,
+						mesh = 89106393375988,
 						center = { 4.845, 3.75, 6.792 },
 						size = { 2.81, 7.5, 0.265 },
 						livery = "Accent",
@@ -692,7 +692,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					DoorLeafR = {
-						mesh = 134865137829494,
+						mesh = 102426645570227,
 						center = { 7.655, 3.75, 6.79 },
 						size = { 2.81, 7.5, 0.26 },
 						livery = "Accent",
@@ -731,7 +731,7 @@ local TrainShell: {
 				},
 				pieces = {
 					Shell = {
-						mesh = 135200946022582,
+						mesh = 116510250062503,
 						center = { 36, 2.475, 0 },
 						size = { 27.2, 9.05, 11.96 },
 						livery = "Body",
@@ -739,21 +739,21 @@ local TrainShell: {
 						shadow = true,
 					},
 					Sign = {
-						mesh = 122674627196514,
+						mesh = 108336835699748,
 						center = { 24.795, 2.47, 0 },
 						size = { 3.81, 6.66, 13.36 },
 						look = "Tender_Sign",
 						shadow = false,
 					},
 					Fittings = {
-						mesh = 77074294620679,
+						mesh = 131436871052712,
 						center = { 36.68, 3.325, 0 },
 						size = { 30.54, 10.81, 13.76 },
 						look = "Tender",
 						shadow = true,
 					},
 					ShellP = {
-						mesh = 126649587179880,
+						mesh = 116361893600259,
 						center = { 36, 4.075, 6.31 },
 						size = { 26.1, 8.25, 0.98 },
 						livery = "Body",
@@ -761,7 +761,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					ShellN = {
-						mesh = 88249004874955,
+						mesh = 78523902711034,
 						center = { 36, 4.075, -6.31 },
 						size = { 26.1, 8.25, 0.98 },
 						livery = "Body",
@@ -769,7 +769,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					TrimP = {
-						mesh = 72310974733049,
+						mesh = 103356081388939,
 						center = { 36, 3.475, 6.603 },
 						size = { 23.69, 5.84, 0.046 },
 						livery = "Trim",
@@ -777,7 +777,7 @@ local TrainShell: {
 						shadow = false,
 					},
 					TrimN = {
-						mesh = 125067036895053,
+						mesh = 97290146203384,
 						center = { 36, 3.475, -6.603 },
 						size = { 23.69, 5.84, 0.046 },
 						livery = "Trim",
@@ -785,14 +785,14 @@ local TrainShell: {
 						shadow = false,
 					},
 					FittingsP = {
-						mesh = 94878698971550,
+						mesh = 109031285128457,
 						center = { 36, 3.71, 6.37 },
 						size = { 26.55, 11.428, 0.94 },
 						look = "Tender_P",
 						shadow = true,
 					},
 					FittingsN = {
-						mesh = 107563964719844,
+						mesh = 138345870494111,
 						center = { 36, 3.71, -6.37 },
 						size = { 26.55, 11.428, 0.94 },
 						look = "Tender_N",
@@ -869,7 +869,7 @@ local TrainShell: {
 				},
 				pieces = {
 					Shell = {
-						mesh = 90298669039565,
+						mesh = 132642619137430,
 						center = { 74.015, 3.975, 0 },
 						size = { 44.27, 10.65, 13.16 },
 						livery = "Body",
@@ -877,7 +877,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					Trim = {
-						mesh = 119383080420634,
+						mesh = 116420629962999,
 						center = { 69.915, 6.41, 0 },
 						size = { 36.13, 12.08, 11.899 },
 						livery = "Trim",
@@ -885,7 +885,7 @@ local TrainShell: {
 						shadow = false,
 					},
 					Roof = {
-						mesh = 132219786442481,
+						mesh = 122605609148591,
 						center = { 58, 10.18, 0 },
 						size = { 14, 1.92, 14.2 },
 						livery = "Roof",
@@ -893,28 +893,28 @@ local TrainShell: {
 						shadow = true,
 					},
 					Sign = {
-						mesh = 90885532559598,
+						mesh = 119000885256136,
 						center = { 76.355, 4.425, 0 },
 						size = { 39.71, 8.45, 13.32 },
 						look = "Locomotive_Sign",
 						shadow = false,
 					},
 					Fittings = {
-						mesh = 134745631309736,
+						mesh = 136359308405101,
 						center = { 74.5, 4.67, 0.29 },
 						size = { 45.8, 18.14, 13.18 },
 						look = "Locomotive",
 						shadow = true,
 					},
 					Glow = {
-						mesh = 74354745520383,
+						mesh = 136889194268534,
 						center = { 66.035, 3.535, 0 },
 						size = { 3.83, 9.17, 11.121 },
 						livery = "Lamp",
 						shadow = false,
 					},
 					ShellP = {
-						mesh = 89114754405519,
+						mesh = 103916883560357,
 						center = { 74.015, 3.975, 6.34 },
 						size = { 44.27, 10.65, 0.48 },
 						livery = "Body",
@@ -922,7 +922,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					ShellN = {
-						mesh = 91448705320883,
+						mesh = 99800534516510,
 						center = { 74.015, 3.975, -6.43 },
 						size = { 44.27, 10.65, 0.66 },
 						livery = "Body",
@@ -930,7 +930,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					TrimP = {
-						mesh = 85021321767187,
+						mesh = 88858586219326,
 						center = { 70.51, 4.45, 6.272 },
 						size = { 37.38, 9.7, 0.736 },
 						livery = "Trim",
@@ -938,7 +938,7 @@ local TrainShell: {
 						shadow = false,
 					},
 					TrimN = {
-						mesh = 112542508156454,
+						mesh = 89215096228664,
 						center = { 70.51, 4.45, -6.272 },
 						size = { 37.38, 9.7, 0.736 },
 						livery = "Trim",
@@ -946,21 +946,21 @@ local TrainShell: {
 						shadow = false,
 					},
 					FittingsP = {
-						mesh = 71335833257252,
+						mesh = 136415972974069,
 						center = { 74.04, 0.797, 6.34 },
 						size = { 44.28, 5.505, 1.04 },
 						look = "Locomotive_P",
 						shadow = true,
 					},
 					FittingsN = {
-						mesh = 103607114684260,
+						mesh = 84734384825760,
 						center = { 74.04, 2.81, -6.345 },
 						size = { 44.28, 8.38, 1.05 },
 						look = "Locomotive_N",
 						shadow = true,
 					},
 					DoorLeafL = {
-						mesh = 132542363051078,
+						mesh = 113128309663408,
 						center = { 57, 3.5, 6.77 },
 						size = { 2, 7, 0.3 },
 						livery = "Accent",
@@ -968,7 +968,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					DoorLeafR = {
-						mesh = 75583366824171,
+						mesh = 92881794982453,
 						center = { 59, 3.5, 6.77 },
 						size = { 2, 7, 0.3 },
 						livery = "Accent",
@@ -976,7 +976,7 @@ local TrainShell: {
 						shadow = true,
 					},
 					Boiler = {
-						mesh = 73278340132251,
+						mesh = 122551180968821,
 						center = { 79.33, 6.395, 0 },
 						size = { 30.76, 14.69, 11.2 },
 						look = "Locomotive_B",
@@ -987,7 +987,7 @@ local TrainShell: {
 		},
 		Kit = {
 			DoorLeafL = {
-				mesh = 131365759490341,
+				mesh = 91854905008918,
 				center = { 0, 0, 0.065 },
 				size = { 2.8, 7.5, 0.29 },
 				anchor = { 0, 0, 0 },
@@ -995,7 +995,7 @@ local TrainShell: {
 				look = "Doors",
 			},
 			DoorLeafR = {
-				mesh = 115632451028379,
+				mesh = 136295016520302,
 				center = { 0, 0, 0.065 },
 				size = { 2.8, 7.5, 0.29 },
 				anchor = { 0, 0, 0 },
@@ -1003,45 +1003,45 @@ local TrainShell: {
 				look = "Doors",
 			},
 			Bogie = {
-				mesh = 114006295546722,
+				mesh = 129550366207819,
 				center = { 0, -3.145, 0 },
 				size = { 7.2, 1.91, 13.36 },
 				anchor = { 0, -3, 0 },
 			},
 			Wheel = {
-				mesh = 120343796036224,
+				mesh = 125625207239198,
 				center = { 0, 0, 0 },
 				size = { 0.84, 3.48, 3.427 },
 				anchor = { 0, 0, 0 },
 			},
 			DriveWheelP = {
-				mesh = 97469404003640,
+				mesh = 79350746216526,
 				center = { -0.105, 0, 0 },
 				size = { 0.91, 5.92, 5.92 },
 				anchor = { 0, 0, 0 },
 				color = { 0.518, 0.133, 0.11 },
 			},
 			DriveWheelN = {
-				mesh = 78225284758024,
+				mesh = 117381317976775,
 				center = { 0.105, 0, 0 },
 				size = { 0.91, 5.92, 5.92 },
 				anchor = { 0, 0, 0 },
 				color = { 0.518, 0.133, 0.11 },
 			},
 			RodP = {
-				mesh = 109322905933366,
+				mesh = 125050814488012,
 				center = { 0, 0.075, 0.16 },
 				size = { 10.22, 1.07, 0.62 },
 				anchor = { 0, 0, 0 },
 			},
 			RodN = {
-				mesh = 74248730248768,
+				mesh = 131245091685950,
 				center = { 0, 0.075, -0.16 },
 				size = { 10.22, 1.07, 0.62 },
 				anchor = { 0, 0, 0 },
 			},
 			CoalLump = {
-				mesh = 102475244655342,
+				mesh = 112047003949135,
 				center = { -0.017, 0.245, 0.011 },
 				size = { 0.996, 0.531, 0.998 },
 				anchor = { 0, 0, 0 },
@@ -1050,10 +1050,10 @@ local TrainShell: {
 		Inside = {
 			look = "DoorInside",
 			lookHeavy = "DoorInsideHeavy",
-			GlazedPos = 137446218323301,
-			GlazedNeg = 134896742478787,
-			HeavyPos = 116434512456031,
-			HeavyNeg = 87952681170054,
+			GlazedPos = 98408428745219,
+			GlazedNeg = 93006273548635,
+			HeavyPos = 127501546203374,
+			HeavyNeg = 75779076671748,
 		},
 	}
 

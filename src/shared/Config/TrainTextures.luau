@@ -163,8 +163,8 @@ end
 -- over every carved window, whose flat neon arch (the car's Glow mesh) is then hidden, and the
 -- clerestory lights along the roof.
 local glass = table.freeze({
-	fanlight = table.freeze({ image = 130364638581168 :: number?, brightness = 1.15 }),
-	clerestory = table.freeze({ image = 102996832550403 :: number?, brightness = 1.0 }),
+	fanlight = table.freeze({ image = 127070577599847 :: number?, brightness = 1.15 }),
+	clerestory = table.freeze({ image = 104510076334319 :: number?, brightness = 1.0 }),
 })
 
 -- The engine in British paint (owner 11-17: "British, reshape later"; "Engine paint first"): the boiler and

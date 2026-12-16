@@ -25,60 +25,60 @@ export type Paper = { image: number?, studs: number }
 
 local pieces: { [string]: Piece } = {
 	bench = {
-		mesh = 102667199003332,
+		mesh = 104099945301015,
 		texture = nil,
 		look = true,
 		size = { 3.275, 4.52, 2.687 },
 		center = { 0, 2.26, 0.113 },
 	}, -- 8786 tris
 	wingchair = {
-		mesh = 130599325048049,
+		mesh = 137567459828074,
 		texture = nil,
 		look = true,
 		size = { 2.8, 4.042, 2.566 },
 		center = { 0, 2.021, 0.237 },
 	}, -- 8242 tris: the guard's wing chair (Builders/TrainInterior's armchair)
 	table = {
-		mesh = 123560806593838,
+		mesh = 73379590263525,
 		texture = nil,
 		look = true,
 		size = { 1.86, 2.966, 2.68 },
 		center = { 0, 1.483, -0.06 },
 	}, -- 936 tris
 	lamp = {
-		mesh = 83309007210449,
-		texture = 83586292487886,
+		mesh = 136441537345226,
+		texture = 137948182114909,
 		size = { 1.0, 1.41, 1.0 },
 		center = { 0, 0.705, 0 },
 	}, -- 1152 tris
 	wainscot = {
-		mesh = 80069988677235,
+		mesh = 100559596857140,
 		texture = nil,
 		look = true,
 		size = { 4.0, 3.34, 0.3 },
 		center = { 0, 1.67, -0.15 },
 	}, -- 824 tris
 	cornice = {
-		mesh = 93340373494781,
-		texture = 132637241427654,
+		mesh = 110730143638231,
+		texture = 97685441977905,
 		size = { 4.0, 0.59, 0.45 },
 		center = { 0, -0.295, -0.225 },
 	}, -- 1018 tris
 	map = {
-		mesh = 73702792841775,
-		texture = 117697140890504,
+		mesh = 88704412268351,
+		texture = 71568035934358,
 		size = { 1.279, 0.103, 0.921 },
 		center = { 0.088, 0.056, -0.069 },
 	}, -- 620 tris
 	mugs = {
-		mesh = 101976700743581,
-		texture = 85147031976274,
+		mesh = 106634709472608,
+		texture = 89378654418960,
 		size = { 0.78, 0.411, 0.637 },
 		center = { -0.112, 0.206, 0.01 },
 	}, -- 888 tris
 	coaldust = {
-		mesh = 81217993260369,
-		texture = 122967982549232,
+		mesh = 138652387074141,
+		texture = 133904225847025,
 		size = { 2.32, 0.085, 1.573 },
 		center = { 0.173, 0.042, 0.054 },
 	}, -- 548 tris
