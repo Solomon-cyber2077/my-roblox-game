@@ -189,6 +189,7 @@ type Hollow = {
 	door: BasePart?, -- the shut door it is forcing
 	sighting: SightingRun?, -- stop 1's scripted sighting: never hunts, strikes or grabs
 	reach: ReachRun?, -- the giant Brute's reach-in at the building its prey is in (Logic/ReachIn)
+	platformGone: number?, -- os.clock() the Ember Watcher gives up on prey on the platform and vanishes
 	flank: BruteFlank.Flank?, -- the Ember Watcher coming round to their side or back, shovel lifted (Logic/BruteFlank)
 	flankTried: { [Player]: number }, -- when he last tried coming round on each prey
 }
@@ -2277,6 +2278,8 @@ local function think(hollow: Hollow)
 		return
 	end
 
+	local platformGone = hollow.platformGone
+	hollow.platformGone = nil
 	if best and bestRoot then
 		hollow.target = best
 		hollow.model:SetAttribute("Target", best.UserId) -- who its head follows (HollowAnimator)
@@ -2287,7 +2290,22 @@ local function think(hollow: Hollow)
 			endStalk(hollow)
 			setState(hollow, "Repelled")
 			hollow.humanoid.WalkSpeed = walk
-			if targetLocal.Z < edge then
+			if targetLocal.Z < edge and hollow.kind == EMBER then
+				-- the Ember Watcher at the platform: he walks to the edge once and stands there, never
+				-- pacing after prey along it, then leaves after a few seconds (owner 12-17)
+				local gone = platformGone or clock + rng:NextNumber(4, 7)
+				hollow.platformGone = gone
+				if clock >= gone then
+					hollow.model.Parent = nil -- the think loop releases and removes him
+					return
+				end
+				if platformGone == nil then
+					local stand = 3 + StationService.Ground(targetLocal.X, edge + 6)
+					hollow.humanoid:MoveTo(StationService.ToWorld(ownLocal.X, stand, edge + 6))
+				elseif hollow.humanoid.MoveDirection.Magnitude < 0.05 then
+					hollow.humanoid.WalkSpeed = 0
+				end
+			elseif targetLocal.Z < edge then
 				local stand = 3 + StationService.Ground(targetLocal.X, edge + 2)
 				hollow.humanoid:MoveTo(spaced(hollow, StationService.ToWorld(targetLocal.X, stand, edge + 2)))
 			else

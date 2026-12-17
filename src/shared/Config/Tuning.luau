@@ -505,6 +505,16 @@ local Tuning = {
 		GlanceTouchGap = 8,
 	},
 
+	-- What the lobby piano plays, in turn, with a short silence between pieces (Builders/LobbyBuilder).
+	-- Only uploaded recordings go here; one piece alone just repeats (Config/Audio.LobbyPiano).
+	LobbyPiano = {
+		Pieces = {
+			118676662376743, -- Satie, Gnossienne No. 3 (own recording)
+			-- Chopin, Prelude in E minor, Op. 28 No. 4 (own recording): added once rendered, passed and uploaded
+		},
+		Gap = 10, -- seconds of quiet between two different pieces
+	},
+
 	-- The Depot Hall idle view (docs/direction/2026-10-23_lobby-idle-final.md). Provisional.
 	LobbyIdle = {
 		Enabled = true,
@@ -1223,6 +1233,12 @@ local Tuning = {
 			AmbientLift = 1.3, -- AmbientFloor x this
 			OutdoorLift = 1.3, -- OutdoorFloor x this
 			ExposureLift = 0.15, -- added to ExposureFloor
+			-- no shadows under Performance, so the scene reads flat and bright: take some of the direct
+			-- light and lift the contrast a touch, a lighter stand-in for shadows (owner 12-17). The floors
+			-- above still hold, so the dark never gets harder to see in.
+			Direct = 0.78, -- Lighting.Brightness x this
+			Contrast = 0.05, -- added to the grade's contrast
+			Lift = -0.02, -- added to the grade's brightness (the lamp-lit lobby too)
 		},
 		-- a cold moonlit edge on the nearest obstacles and tall structures, so silhouettes read
 		-- (Highlights: a fixed pool whose Adornee moves, never created per frame)

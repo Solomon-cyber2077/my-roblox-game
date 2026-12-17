@@ -619,7 +619,15 @@ local function track(model: Model, live: boolean)
 					audio.Play("StokeScrape", at)
 				end
 			end)
-			task.delay(StokingConfig.Swing.Throw, function()
+			-- a failed shovelful (smothered or damped) answers at once (owner 12-17: it came late); a good
+			-- one lands at the throw, counted from when the swing began, not from when the server's answer
+			-- arrived, so lag doesn't push it later
+			local failed = result == "Smothered" or result == "Damped"
+			local stoker = Players:GetPlayerByUserId((model:GetAttribute("Stoker") :: number?) or 0)
+			local began = stoker and stoker.Character and stoker.Character:GetAttribute("StokeAt")
+			local since = if type(began) == "number" then Workspace:GetServerTimeNow() - began else 0
+			local wait = if failed then 0 else math.max(StokingConfig.Swing.Throw - since, 0)
+			task.delay(wait, function()
 				if result == "Clean" or result == "Hot" then
 					if audio then
 						audio.Play("StokeCoal", at)

@@ -815,14 +815,25 @@ function Sky.floor(state: State, radius: number, phone: boolean?, performance: b
 	local P = V.Phone
 	local Q = V.Performance
 	if state.hidden then
-		if not phone then
+		if not phone and not performance then
 			return state
 		end
 		local lobby = table.clone(state)
-		lobby.exposure = state.exposure + P.LobbyExposure
+		if phone then
+			lobby.exposure = state.exposure + P.LobbyExposure
+		end
+		if performance then
+			lobby.contrast = state.contrast + Q.Contrast
+			lobby.lift = state.lift + Q.Lift
+		end
 		return lobby
 	end
 	local out = table.clone(state)
+	if performance then
+		out.brightness = state.brightness * Q.Direct
+		out.contrast = state.contrast + Q.Contrast
+		out.lift = state.lift + Q.Lift
+	end
 	local ambientLift = (if phone then P.AmbientLift else 1) * (if performance then Q.AmbientLift else 1)
 	local outdoorLift = (if phone then P.OutdoorLift else 1) * (if performance then Q.OutdoorLift else 1)
 	local exposureLift = (if phone then P.ExposureLift else 0) + (if performance then Q.ExposureLift else 0)

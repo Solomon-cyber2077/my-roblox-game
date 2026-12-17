@@ -83,7 +83,8 @@ local loops: { [string]: Sound } = {}
 local pools: { [string]: { sounds: { Sound }, next: number } } = {}
 -- The lobby idle piano (Tuning.LobbyIdle, only while Enabled): the hall's one server-made
 -- Gnossienne (Builders/LobbyBuilder, on the tagged PianoVoice) is moved, on this client only, into
--- a group of its own under Piano, which is silent until we have been idle; the room tone dips.
+-- a group of its own under Piano. The piano always plays at full volume (owner 12-17: it plays all
+-- the time); being idle only dips the room tone under it.
 local IDLE = Tuning.LobbyIdle
 local idleGroup: SoundGroup? = nil
 local idleSound: Sound? = nil
@@ -457,7 +458,7 @@ function AudioController.Start()
 	if IDLE.Enabled then
 		local made = Instance.new("SoundGroup")
 		made.Name = "IdlePiano"
-		made.Volume = 0
+		made.Volume = 1
 		made.Parent = mixes.Piano
 		idleGroup = made
 		local function adopt(child: Instance)
@@ -678,7 +679,7 @@ function AudioController.Start()
 		idlePiano = LobbyIdle.approach(idlePiano, idle, IDLE.PianoIn, IDLE.PianoOut, dt)
 		idleBed = LobbyIdle.approach(idleBed, idle, IDLE.PianoIn, IDLE.BedRestore, dt)
 		if idleGroup then
-			idleGroup.Volume = idlePiano
+			idleGroup.Volume = 1
 		end
 		targets.DepotHall *= 1 - (1 - IDLE.BedGain) * idleBed
 		targets.HallMurmur *= 1 - (1 - IDLE.BedGain) * idleBed
@@ -944,7 +945,7 @@ end
 
 -- False only while the idle piano is held down (always true when the feature is off).
 function AudioController.PianoAudible(): boolean
-	return idleGroup == nil or idlePiano > 0.05
+	return true
 end
 
 -- The SoundGroup of a mix ("Cues", "Steps", ...), for sounds made elsewhere (a Hollow's breath).

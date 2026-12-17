@@ -20,6 +20,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Audio = require(ReplicatedStorage.Shared.Config.Audio)
+local Tuning = require(ReplicatedStorage.Shared.Config.Tuning)
 local Kit = require(ReplicatedStorage.Shared.Visual.Kit)
 local GasFlame = require(ReplicatedStorage.Shared.Visual.GasFlame)
 local LobbyTiles = require(ReplicatedStorage.Shared.Logic.LobbyTiles)
@@ -1985,13 +1986,27 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 	music.Name = "Gnossienne"
 	music.SoundId = `rbxassetid://{cue.id}`
 	music.Volume = cue.volume
-	music.Looped = true
 	music.RollOffMode = Enum.RollOffMode.InverseTapered
 	-- the same volume everywhere in the hall: the farthest corner is ~161 studs from the piano
 	music.RollOffMinDistance = 170
 	music.RollOffMaxDistance = 180
-	music.Playing = true
 	music.Parent = voice
+	-- the pieces take turns; with one piece it simply loops, as before
+	local set = Tuning.LobbyPiano.Pieces
+	if #set > 1 then
+		local turn = 1
+		music.SoundId = `rbxassetid://{set[turn]}`
+		music.Ended:Connect(function()
+			turn = turn % #set + 1
+			task.wait(Tuning.LobbyPiano.Gap)
+			music.SoundId = `rbxassetid://{set[turn]}`
+			music.TimePosition = 0
+			music.Playing = true
+		end)
+	else
+		music.Looped = true
+	end
+	music.Playing = true
 
 	-- The crew's notice board on the back wall, left bare --
 	local nbx = -66
