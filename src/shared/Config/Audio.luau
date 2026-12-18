@@ -209,9 +209,6 @@ local Cues: { [string]: Cue } = {
 	StationEerie = { id = 9125440141, volume = 10, loop = true, mix = "Outdoor" },
 	-- the hall's bed: our own dark industrial room loop (owner passed 12-10), replaces the stock ambience
 	DepotHall = { id = 98791894764749, volume = 1.41, loop = true, mix = "Ambience" },
-	-- people waiting in the hall, under the hall's own bed and the piano (owner 11-07, life pass): a large,
-	-- reverberant crowd with footsteps and a far door (Pro Sound Effects, asset 9112823809)
-	HallMurmur = { id = 9112823809, volume = 0.55, loop = true, mix = "Ambience" },
 	-- the saloon's crockery rattling on its saucers at speed, now and then over a rail joint
 	-- ("Dishes Shaking 6", Pro Sound Effects; Controllers/TrainVisualsController)
 	SaloonCrockery = {

@@ -510,7 +510,7 @@ local Tuning = {
 	LobbyPiano = {
 		Pieces = {
 			118676662376743, -- Satie, Gnossienne No. 3 (own recording)
-			-- Chopin, Prelude in E minor, Op. 28 No. 4 (own recording): added once rendered, passed and uploaded
+			112646339025158, -- Chopin, Prelude in E minor, Op. 28 No. 4 (own recording, same loudness)
 		},
 		Gap = 10, -- seconds of quiet between two different pieces
 	},

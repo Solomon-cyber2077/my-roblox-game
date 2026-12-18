@@ -1996,12 +1996,15 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 	if #set > 1 then
 		local turn = 1
 		music.SoundId = `rbxassetid://{set[turn]}`
-		music.Ended:Connect(function()
-			turn = turn % #set + 1
-			task.wait(Tuning.LobbyPiano.Gap)
-			music.SoundId = `rbxassetid://{set[turn]}`
-			music.TimePosition = 0
-			music.Playing = true
+		-- pcall: the offline build (lune run audit) has no Sound events; in a server this always connects
+		pcall(function()
+			music.Ended:Connect(function()
+				turn = turn % #set + 1
+				task.wait(Tuning.LobbyPiano.Gap)
+				music.SoundId = `rbxassetid://{set[turn]}`
+				music.TimePosition = 0
+				music.Playing = true
+			end)
 		end)
 	else
 		music.Looped = true
