@@ -104,7 +104,7 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 	local sliceStart = os.clock()
 	local function breathe()
 		local tasks = task :: any -- absent where the offline audit builds stations
-		if tasks ~= nil and os.clock() - sliceStart > 0.006 and coroutine.isyieldable() then
+		if tasks ~= nil and os.clock() - sliceStart > 0.003 and coroutine.isyieldable() then
 			tasks.wait()
 			sliceStart = os.clock()
 		end
@@ -431,6 +431,7 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 				local z0 = step.z0
 				local level = LayoutGen.levelAt(plan, z0 - 0.001)
 				for gx = 0, plan.cols - 1 do
+					breathe()
 					local x0 = -plan.length / 2 + gx * plan.tile
 					local x1 = x0 + plan.tile
 					local slab = LayoutGen.slabAt(plan, (x0 + x1) / 2, z0 - plan.tile / 2)
@@ -473,12 +474,17 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 							if b - a > 0.5 then
 								local wall = Kit.block(
 									model,
-									Vector3.new(b - a, step.rise, G.WallThick),
-									flat((a + b) / 2, level + step.rise / 2, z0 - G.WallThick / 2),
+									Vector3.new(b - a, step.rise + Woven.Walls.Height, G.WallThick),
+									flat(
+										(a + b) / 2,
+										level + (step.rise + Woven.Walls.Height) / 2,
+										z0 - G.WallThick / 2
+									),
 									stone,
 									{ material = Enum.Material.Cobblestone, collide = true }
 								)
 								wall.Name = "RetainingWall"
+								wall:AddTag("StationBarrier")
 								wall.Parent = base.Parent :: Instance
 								Kit.weld(wall, base)
 							end
@@ -569,10 +575,11 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 			local height = W.Height + (hi - lo) + (if axis == "X" then 0.06 else 0)
 			local sink = W.Sink + (if axis == "X" then 0.037 else 0) -- nor two feet
 			local cf = docked * CFrame.new(x, lo + height / 2 - sink, z)
-			Kit.block(walls, Vector3.new(size.X, height, size.Z), cf, brick, {
+			local barrier = Kit.block(walls, Vector3.new(size.X, height, size.Z), cf, brick, {
 				material = Enum.Material.Brick,
 				collide = true,
 			})
+			barrier:AddTag("StationBarrier")
 			local coping = Kit.block(
 				walls,
 				-- wider than the wall, never longer: two runs' copings never overlap
@@ -586,7 +593,8 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 			coping:AddTag("Detail")
 			local slab = LayoutGen.slabAt(plan, x, z)
 			if slab and slabParts[slab.id] then
-				attachTo(walls, slab.id)
+				Kit.weld(barrier, slabParts[slab.id])
+				Kit.weld(coping, slabParts[slab.id])
 			end
 		end
 		for key, list in runs do
@@ -787,7 +795,10 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 	-- The lit budget holds for every seed: moonlit panes go dark first, then working room
 	-- bulbs.
 	local lit, spare = 0, { {}, {} } :: { { Light } }
-	for _, d in model:GetDescendants() do
+	for i, d in model:GetDescendants() do
+		if i % 128 == 0 then
+			breathe()
+		end
 		if (d:IsA("PointLight") or d:IsA("SpotLight") or d:IsA("SurfaceLight")) and (d :: Light).Enabled then
 			lit += 1
 			local name = (d.Parent :: Instance).Name
@@ -816,7 +827,10 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 	-- (Config/Stations Danger). Visual warning only: no SafeLight tag, no lamp pool.
 	local total = 0
 	local glasses: { BasePart } = {}
-	for _, d in model:GetDescendants() do
+	for i, d in model:GetDescendants() do
+		if i % 128 == 0 then
+			breathe()
+		end
 		if d:IsA("PointLight") or d:IsA("SpotLight") or d:IsA("SurfaceLight") then
 			total += 1
 		elseif d:IsA("BasePart") and d:HasTag("DangerLamp") then
@@ -847,7 +861,10 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 
 	-- One brass plaque on the platform lamp post nearest the dock (Design step 8): the premise in the world.
 	local plaqueLens: BasePart? = nil
-	for _, d in model:GetDescendants() do
+	for i, d in model:GetDescendants() do
+		if i % 128 == 0 then
+			breathe()
+		end
 		if d:IsA("BasePart") and d:HasTag("SafeLight") then
 			local lens = plaqueLens
 			if
@@ -922,7 +939,10 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 		end
 		return false
 	end
-	for _, part in model:GetDescendants() do
+	for i, part in model:GetDescendants() do
+		if i % 128 == 0 then
+			breathe()
+		end
 		if
 			part:IsA("BasePart")
 			and not part.CanCollide
@@ -937,7 +957,10 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 	end
 
 	-- Everything except Root moves with physics; Root holds the assembly when anchored.
-	for _, part in model:GetDescendants() do
+	for i, part in model:GetDescendants() do
+		if i % 128 == 0 then
+			breathe()
+		end
 		if part:IsA("BasePart") then
 			part.CollisionGroup = if part.Name == "EdgeRail"
 				then "EdgeRail"

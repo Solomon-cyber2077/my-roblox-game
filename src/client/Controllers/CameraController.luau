@@ -23,6 +23,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
+local CollectionService = game:GetService("CollectionService")
 
 local Shared = ReplicatedStorage.Shared
 local CameraFacing = require(Shared.Logic.CameraFacing)
@@ -134,6 +135,43 @@ end
 local function onCharacter(character: Model)
 	character:WaitForChild("Humanoid", 10)
 	resetCamera(true)
+end
+
+-- Keep a raised third-person lens below nearby wall tops. Cache the filter
+-- across frames and ease off outside the maximum zoom distance.
+local barriers = OverlapParams.new()
+barriers.FilterType = Enum.RaycastFilterType.Include
+local dirty = true
+local function refreshWalls()
+	dirty = true
+end
+CollectionService:GetInstanceAddedSignal("StationBarrier"):Connect(refreshWalls)
+CollectionService:GetInstanceRemovedSignal("StationBarrier"):Connect(refreshWalls)
+
+local function barrierPull(camera: Camera): number
+	local focus = camera.Focus.Position
+	local span = camera.CFrame.Position - focus
+	if span.Y <= 0.5 or span.Magnitude < 1 then
+		return 0
+	end
+	if dirty then
+		barriers.FilterDescendantsInstances = CollectionService:GetTagged("StationBarrier")
+		dirty = false
+	end
+	local allowed = span.Y
+	for _, wall in Workspace:GetPartBoundsInRadius(focus, CAM.MaxZoom + 10, barriers) do
+		local p = wall.CFrame:PointToObjectSpace(focus)
+		local half = wall.Size * 0.5
+		local top = half.Y - p.Y
+		if top > 0 and p.Y > -half.Y - 2 and wall.CFrame.UpVector.Y > 0.98 then
+			local x = math.max(0, math.abs(p.X) - half.X)
+			local z = math.max(0, math.abs(p.Z) - half.Z)
+			local fade = math.clamp((math.sqrt(x * x + z * z) - CAM.MaxZoom) / 10, 0, 1)
+			local limit = math.max(0.5, top - 1.25)
+			allowed = math.min(allowed, limit + fade * math.max(0, span.Y - limit))
+		end
+	end
+	return span.Magnitude * (1 - allowed / span.Y)
 end
 
 -- How far to pull the view in so it stays this side of the train's walls (0 when clear).
@@ -407,6 +445,9 @@ function CameraController.Start()
 		local offset = CFrame.identity
 		if camera.CameraType == Enum.CameraType.Custom then
 			local pull = wallPull(camera)
+			if station and (phase == "Dwell" or phase == "LastCall" or phase == "Departure") then
+				pull = math.max(pull, barrierPull(camera))
+			end
 			if pull > 0 then
 				offset = CFrame.new(0, 0, -pull)
 			end

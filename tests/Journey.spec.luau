@@ -13,6 +13,29 @@ local function area(rects)
 	return total
 end
 
+describe("Platform approach", function()
+	it("brakes without a speed boost after a one-second stall", function()
+		for _, hz in { 15, 30, 60 } do
+			local x = Motion.arrivalDistance()
+			local last = Tuning.Motion.CruiseSpeed
+			for frame = 1, 13 * hz do
+				local speed = -Motion.approachVelocity(x)
+				expect(speed >= 0 and speed <= last + 1e-6).toBe(true)
+				last = speed
+				if frame <= 5 * hz or frame > 6 * hz then
+					x -= speed / hz
+				end
+				if frame == 10 * hz then
+					expect(x > 0.15).toBe(true)
+				end
+			end
+			expect(x >= 0 and x < 0.15).toBe(true)
+		end
+		expect(Motion.approachVelocity(0)).toBe(0)
+		expect(Motion.approachVelocity(-0.5)).toBe(3)
+	end)
+end)
+
 describe("Journey biomes", function()
 	it("maps every archetype to a biome and starts in the railway corridor", function()
 		for id in Stations.List do

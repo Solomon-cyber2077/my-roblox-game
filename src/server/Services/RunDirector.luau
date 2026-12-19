@@ -457,6 +457,11 @@ local function arriveAtVillage()
 	state.info = info
 	state.plan = plan
 	Registry.StationService.Spawn(plan, info)
+	if state.phase ~= "Arrival" or state.info ~= info then
+		return
+	end
+	info.startedAt = now() + Tuning.Run.ArrivalSeconds
+	info.departAt = info.startedAt + info.dwell
 	StateService.Set({ "run", "station" }, info)
 end
 
@@ -505,6 +510,11 @@ Enter.Arrival = function()
 	state.info = info
 	state.plan = plan
 	Registry.StationService.Spawn(plan, info, if same then layoutSeed else nil)
+	if state.phase ~= "Arrival" or state.info ~= info then
+		return
+	end
+	info.startedAt = now() + Tuning.Run.ArrivalSeconds
+	info.departAt = info.startedAt + info.dwell
 	StateService.Set({ "run", "station" }, info)
 	if state.sealed then
 		-- the reveal: the full destination replaces the sealed one (UI/Unseal plays it)
@@ -696,11 +706,18 @@ local function transition(nextPhase: any, outcome: any)
 		Safe.call(`RunDirector.exit {previous}`, exitFn, nextPhase)
 	end
 	state.phase = nextPhase
+	state.endsAt = nil -- the previous deadline must not fire again while a station is staging
 	state.startedAt = now()
 	state.resolutionEndsAt = nil
 	local enterFn = Enter[nextPhase]
 	if enterFn then
 		Safe.call(`RunDirector.enter {nextPhase}`, enterFn, previous, outcome)
+	end
+	if state.phase ~= nextPhase then
+		return
+	end
+	if nextPhase == "Arrival" then
+		state.startedAt = now()
 	end
 	local duration = RunRules.duration(nextPhase, context())
 	state.endsAt = if duration then state.startedAt + duration else nil
@@ -732,6 +749,9 @@ local function tick()
 		then state.resolutionEndsAt or state.endsAt
 		else state.endsAt
 	if deadline and now() >= deadline then
+		if state.phase == "Arrival" and Registry.StationService.IsApproaching() then
+			return
+		end
 		local nextPhase = RunRules.next(state.phase, ctx)
 		if state.phase == "Departure" and state.village then
 			nextPhase = "Cruise" -- the Emergency Village: back on the interrupted trip
@@ -823,6 +843,9 @@ end
 
 -- Studio developer console: end the current phase on the next tick.
 function RunDirector.ForceAdvance()
+	if state.phase == "Arrival" and state.endsAt then
+		Registry.StationService.Dock()
+	end
 	if state.endsAt then
 		state.endsAt = now()
 	end

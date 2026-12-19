@@ -1,12 +1,8 @@
 --!strict
 --[[
 	The moving world. A station is one welded assembly riding a PrismaticConstraint
-	along the track. It is driven only while arriving or departing, and anchored
-	while docked, so clients get smooth interpolated physics in motion and a
-	perfectly still platform during the stop.
-
-	Velocity command each Heartbeat:  v = v_profile(t) + Kp * (x_profile(t) - x_actual)
-	with the profiles from Logic/Motion.
+	along the track. It brakes by remaining distance
+	and holds at the dock on the motor without re-anchoring the assembly.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -54,16 +50,22 @@ local DOCKED = CFrame.new(0, Tuning.World.FloorY, Tuning.World.PlatformEdgeZ)
 local ROOT_OFFSET = CFrame.new(0, -2, 6) -- where StationBuilder puts Root, in station space
 local DOCKED_ROOT = DOCKED * ROOT_OFFSET
 local GAIN = 4
-local TRICKLE_BUDGET = 600 -- instances a prebuilt stop sends per batch (trickleIn)
-local TRICKLE_GAP = 0.1 -- seconds between batches: ~6,000 a second, so a 30,000-instance stop takes ~5 s of a ~35 s cruise
-local DOCK_SLACK = 0.02 -- studs a docked station may sit off its spot before the motor nudges it back
--- A server hitch (or physics slowed under load) leaves the station behind its timetable. The catch-up
--- grew with the gap and the last of it was a jump onto the dock: the train "slingshotted" into the stop
--- (owner's runs, 12-08 and 12-09, Gallowgate). Now the catch-up is capped, and a station still short at
--- the timetable's end rolls in the rest of the way, for at most ARRIVE_GRACE seconds, before it docks.
-local CATCH_UP = 30 -- studs per second the correction may add to the timetable's speed, at most
-local ARRIVE_GRACE = 4 -- seconds a late station may keep rolling in after its arrival time
-local ARRIVE_CLOSE = 0.5 -- studs from the dock that count as arrived
+local TRICKLE_BUDGET = 240
+local TRICKLE_GAP = 0.04
+local DOCK_SLACK = 0.02
+local CATCH_UP = 30 -- departure only
+local ARRIVE_CLOSE = 0.15
+local spawnVersion = 0
+
+local function timeSlice(): () -> ()
+	local start = os.clock()
+	return function()
+		if os.clock() - start >= 0.003 then
+			task.wait()
+			start = os.clock()
+		end
+	end
+end
 
 local active: Active? = nil
 
@@ -76,7 +78,6 @@ local active: Active? = nil
 ]]
 type Prepared = { key: number, built: StationBuilder.Built?, done: boolean }
 local STAGED = CFrame.new(0, -300, 0)
-local PREPARE_WAIT = 5 -- seconds Spawn waits for a build still running
 local prepared: Prepared? = nil
 local staging: Folder? = nil
 
@@ -118,19 +119,16 @@ local function step()
 		return
 	end
 	local t = now() - station.modeStartedAt
-	local current = station.prismatic.CurrentPosition
+	local current = station.built.root.Position.X - DOCKED_ROOT.X
 	if station.mode == "Arriving" then
-		local late = t - Tuning.Run.ArrivalSeconds
-		if late >= 0 and (math.abs(current) <= ARRIVE_CLOSE or late >= ARRIVE_GRACE) then
+		if math.abs(current) <= ARRIVE_CLOSE or t >= Tuning.Run.ArrivalSeconds + 12 then
+			if math.abs(current) > ARRIVE_CLOSE then
+				warn("[StationService] stalled approach, remaining studs", current)
+			end
 			anchorAt(station, DOCKED_ROOT)
 			station.mode = "Docked"
-		elseif late >= 0 then
-			-- late: roll in the last stretch, no faster than the catch-up cap
-			station.prismatic.Velocity = math.clamp(-GAIN * current, -CATCH_UP, CATCH_UP)
 		else
-			local target = Motion.arrivalOffset(t)
-			station.prismatic.Velocity = Motion.arrivalVelocity(t)
-				+ math.clamp(GAIN * (target - current), -CATCH_UP, CATCH_UP)
+			station.prismatic.Velocity = Motion.approachVelocity(current)
 		end
 	elseif station.mode == "Docked" then
 		-- hold at the docked spot (offset 0); a still station is left at rest so it can sleep
@@ -181,7 +179,9 @@ end
 local function trickleIn(model: Model, root: BasePart, into: Instance, keep: () -> boolean): boolean
 	type Unit = { inst: Instance, parent: Instance, primary: BasePart? }
 	local units: { Unit } = {}
+	local breathe = timeSlice()
 	local function split(inst: Instance, parent: Instance)
+		breathe()
 		if inst:IsA("BasePart") or #inst:GetDescendants() < TRICKLE_BUDGET then
 			table.insert(units, { inst = inst, parent = parent, primary = nil } :: Unit)
 			return
@@ -207,6 +207,7 @@ local function trickleIn(model: Model, root: BasePart, into: Instance, keep: () 
 	for _, child in top do
 		if child ~= root then
 			child.Parent = nil
+			breathe()
 		end
 	end
 	for _, child in top do
@@ -236,12 +237,13 @@ local function trickleIn(model: Model, root: BasePart, into: Instance, keep: () 
 		return true
 	end
 
+	local spent = 2 + #root:GetDescendants()
 	local pending = units
 	while #pending > 0 do
 		local waiting: { Unit } = {}
-		local spent = 0
 		local progressed = false
 		for _, unit in pending do
+			breathe()
 			if unit.primary then
 				-- a split model's PrimaryPart is restored once its parts are back
 				local m = unit.parent
@@ -252,10 +254,8 @@ local function trickleIn(model: Model, root: BasePart, into: Instance, keep: () 
 					table.insert(waiting, unit)
 				end
 			elseif unit.parent:IsDescendantOf(Workspace) and ready(unit) then
-				unit.inst.Parent = unit.parent
-				progressed = true
-				spent += 1 + #unit.inst:GetDescendants()
-				if spent >= TRICKLE_BUDGET then
+				local cost = 1 + #unit.inst:GetDescendants()
+				if spent > 0 and spent + cost > TRICKLE_BUDGET then
 					spent = 0
 					task.wait(TRICKLE_GAP)
 					if not keep() then
@@ -267,6 +267,9 @@ local function trickleIn(model: Model, root: BasePart, into: Instance, keep: () 
 						return false
 					end
 				end
+				unit.inst.Parent = unit.parent
+				spent += cost
+				progressed = true
 			else
 				table.insert(waiting, unit)
 			end
@@ -288,6 +291,17 @@ local function trickleIn(model: Model, root: BasePart, into: Instance, keep: () 
 		pending = waiting
 	end
 	return keep()
+end
+
+local function stage(built: StationBuilder.Built, keep: () -> boolean): boolean
+	StationLook.apply(built.model, timeSlice())
+	if not keep() then
+		return false
+	end
+	built.root.Anchored = true
+	built.model:PivotTo(STAGED * built.model:GetPivot())
+	built.model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	return trickleIn(built.model, built.root, stagingFolder(), keep)
 end
 
 -- Builds the next stop out of sight while the train cruises. `key` (the stop's layout seed)
@@ -320,15 +334,15 @@ function StationService.Prepare(plan: LayoutGen.Plan, stationName: string, key: 
 			built.model:Destroy()
 			return
 		end
-		built.root.Anchored = true
-		built.model:PivotTo(STAGED * built.model:GetPivot())
-		built.model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-		local placed = trickleIn(built.model, built.root, stagingFolder(), function()
+		local staged, placed = pcall(stage, built, function()
 			return prepared == entry
 		end)
 		entry.done = true
-		if not placed then
+		if not staged or not placed or prepared ~= entry then
 			built.model:Destroy()
+			if not staged then
+				warn("[StationService] staging failed", placed)
+			end
 			return
 		end
 		entry.built = built
@@ -342,8 +356,8 @@ local function takePrepared(key: number?): (StationBuilder.Built?, CFrame?)
 		StationService.DiscardPrepared()
 		return nil, nil
 	end
-	local deadline = os.clock() + PREPARE_WAIT
-	while not entry.done and os.clock() < deadline and prepared == entry do
+	-- A slow build is still useful. Restarting it here doubles the work at arrival.
+	while not entry.done and prepared == entry do
 		task.wait()
 	end
 	local built = entry.built
@@ -363,9 +377,26 @@ end
 -- matches it) and starts braking it into the platform.
 function StationService.Spawn(plan: LayoutGen.Plan, info: Types.StationInfo, key: number?)
 	StationService.Clear()
+	local version = spawnVersion
 	local built, home = takePrepared(key)
+	if version ~= spawnVersion then
+		if built then
+			built.model:Destroy()
+		end
+		return
+	end
 	if built == nil then
-		built = StationBuilder.build(plan, DOCKED, info.name)
+		local fresh = StationBuilder.build(plan, DOCKED, info.name)
+		if
+			version ~= spawnVersion or not stage(fresh, function()
+				return version == spawnVersion
+			end)
+		then
+			fresh.model:Destroy()
+			return
+		end
+		built = fresh
+		home = STAGED:Inverse() * fresh.model:GetPivot()
 	end
 	assert(built, "station build")
 	-- the tutorial's first stop: the yard's lamp pools keep Hollows out too (HollowService)
@@ -383,7 +414,6 @@ function StationService.Spawn(plan: LayoutGen.Plan, info: Types.StationInfo, key
 			end
 		end
 	end
-	StationLook.apply(built.model)
 	local offset = Motion.arrivalDistance()
 	built.model:PivotTo(CFrame.new(offset, 0, 0) * (home or built.model:GetPivot()))
 
@@ -433,7 +463,13 @@ function StationService.Spawn(plan: LayoutGen.Plan, info: Types.StationInfo, key
 	}
 	active = station
 	release(station)
+	station.prismatic.Velocity = Motion.approachVelocity(offset)
 	StationService.Spawned:Fire(built, plan)
+end
+
+function StationService.IsApproaching(): boolean
+	local station = active
+	return station ~= nil and station.mode == "Arriving"
 end
 
 function StationService.Dock()
@@ -459,13 +495,14 @@ end
 function StationService.ReleaseAfter(seconds: number)
 	local station = active
 	task.delay(seconds, function()
-		if active == station then
+		if station and active == station then
 			StationService.Clear()
 		end
 	end)
 end
 
 function StationService.Clear()
+	spawnVersion += 1
 	local station = active
 	if station == nil then
 		return

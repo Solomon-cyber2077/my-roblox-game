@@ -29,6 +29,14 @@ function Motion.arrivalVelocity(t: number): number
 	return -2 * Motion.arrivalDistance() / total * (1 - u)
 end
 
+-- Brake from the distance actually left. A delayed physics frame must not create
+-- extra speed to make up lost time, or reverse the motor near the platform.
+function Motion.approachVelocity(remaining: number): number
+	local cruise = Tuning.Motion.CruiseSpeed
+	local braking = math.sqrt(2 * cruise * math.abs(remaining) / Tuning.Run.ArrivalSeconds)
+	return -math.sign(remaining) * math.min(cruise, braking, math.abs(remaining) * 6)
+end
+
 function Motion.departureOffset(t: number, accel: number): number
 	local s = math.max(t, 0)
 	return -0.5 * accel * s * s

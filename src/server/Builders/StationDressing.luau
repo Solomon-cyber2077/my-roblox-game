@@ -494,6 +494,7 @@ end
 -- A dry-stone wall: two courses of uneven stones and a line of copes.
 Builders.WallStone = function(ctx)
 	local length = ctx.width
+	local height = 12.17
 	local courses = {
 		{ y0 = 0, h = 1.2, depth = 1.6 },
 		{ y0 = 1.2, h = 1.05, depth = 1.42 },
@@ -524,12 +525,12 @@ Builders.WallStone = function(ctx)
 	block(
 		ctx,
 		Vector3.new(length, 0.42, 1.7),
-		f(ctx, 0, 2.46, 0),
+		f(ctx, 0, height + 0.21, 0),
 		shade(ctx, C.stone, 0.06),
 		M.Concrete,
 		true
 	)
-	if ctx.lean then
+	do
 		-- the full build: one core the length of the tile carries the wall (and its collision) under the copes;
 		-- the coursed stones over it are Quality only
 		-- the cores of neighbouring tiles overlap a little; alternate ones a touch thinner and higher off
@@ -537,14 +538,15 @@ Builders.WallStone = function(ctx)
 		local start = (ctx.frame * CFrame.new(-length / 2, 0, 0)).Position -- a tile's start, so a short corner piece still alternates
 		local odd = (math.floor(start.X / 12 + 0.25) + math.floor(start.Z / 12 + 0.25)) % 2
 		local bottom = 0.1 + 0.04 * odd
-		block(
+		local core = block(
 			ctx,
-			Vector3.new(length + 0.3, 2.25 - bottom, 1.3 - 0.06 * odd),
-			f(ctx, 0, (2.25 + bottom) / 2, 0),
-			shade(ctx, C.stone, 0.1),
+			Vector3.new(length + 0.3, height - bottom, 1.3 - 0.06 * odd),
+			f(ctx, 0, (height + bottom) / 2, 0),
+			if ctx.lean then shade(ctx, C.stone, 0.1) else C.stone,
 			M.Slate,
 			true
 		)
+		core:AddTag("StationBarrier")
 	end
 end
 

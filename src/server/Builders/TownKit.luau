@@ -990,7 +990,9 @@ Builders.AlleyFall = function(ctx)
 		}
 	)
 	-- the wall of air: the heap cannot be climbed (crew or Hollows), and it is solid up past any jump
-	part(ctx, Vector3.new(w, 12, 2.4), at(ctx, 0, 6, 0), C.stone, M.SmoothPlastic, true, 1)
+	part(ctx, Vector3.new(w, 12, 2.4), at(ctx, 0, 6, 0), C.stone, M.SmoothPlastic, true, 1):AddTag(
+		"StationBarrier"
+	)
 
 	-- Quality: loose bricks and stones about the heap's foot, ivy down the taller pier, a second bramble
 	local dd = TownDetail.new(ctx.parent, ctx.frame)
@@ -1022,20 +1024,24 @@ Builders.AlleyFall = function(ctx)
 	)
 end
 
--- A churchyard: its low wall with a gap for the gate, leaning headstones, a table tomb and two old yews.
+local function barrier(ctx: Context, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material)
+	part(ctx, size, cf, color, material, true):AddTag("StationBarrier")
+end
+
+-- A churchyard: its stone wall with a gap for the gate, leaning headstones, a table tomb and two old yews.
 Builders.Churchyard = function(ctx)
 	local rng = ctx.rng
 	local w, d = ctx.width - 1.2, ctx.depth - 1.2
-	part(ctx, Vector3.new(w, 3, 1.2), at(ctx, 0, 1.5, d / 2), C.stone, M.Slate, true)
+	local h = 12
+	barrier(ctx, Vector3.new(w, h, 1.2), at(ctx, 0, h / 2, d / 2), C.stone, M.Slate)
 	for _, sx in { -1, 1 } do
-		part(ctx, Vector3.new(1.2, 3.3, d), at(ctx, sx * w / 2, 1.65, 0), C.stone, M.Slate, true)
-		part(
+		barrier(ctx, Vector3.new(1.2, h + 0.3, d), at(ctx, sx * w / 2, (h + 0.3) / 2, 0), C.stone, M.Slate)
+		barrier(
 			ctx,
-			Vector3.new(w / 2 - 3, 3, 1.2),
-			at(ctx, sx * (w / 4 + 1.5), 1.5, -d / 2),
+			Vector3.new(w / 2 - 3, h, 1.2),
+			at(ctx, sx * (w / 4 + 1.5), h / 2, -d / 2),
 			C.stone,
-			M.Slate,
-			true
+			M.Slate
 		)
 	end
 	local stones = math.floor(w * d / 90)
@@ -1056,24 +1062,24 @@ Builders.Churchyard = function(ctx)
 	-- Quality: copings along the walls, gate piers with ball finials at the gap, the table tomb's plinth
 	-- and corner balusters
 	local dd = TownDetail.new(ctx.parent, ctx.frame)
-	coping(dd, ctx, 0, d / 2, w, 1.2, 3)
+	coping(dd, ctx, 0, d / 2, w, 1.2, h)
 	for _, sx in { -1, 1 } do
-		coping(dd, ctx, sx * w / 2, 0, d, 1.2, 3.3, true)
-		coping(dd, ctx, sx * (w / 4 + 1.5), -d / 2, w / 2 - 3, 1.2, 3)
+		coping(dd, ctx, sx * w / 2, 0, d, 1.2, h + 0.3, true)
+		coping(dd, ctx, sx * (w / 4 + 1.5), -d / 2, w / 2 - 3, 1.2, h)
 		local px = sx * 3.9
 		TownDetail.block(
 			dd,
-			Vector3.new(1.7, 4.2 + TownDetail.SINK, 1.7),
-			at(ctx, px, (4.2 - TownDetail.SINK) / 2, -d / 2),
+			Vector3.new(1.7, h + 1.2 + TownDetail.SINK, 1.7),
+			at(ctx, px, (h + 1.2 - TownDetail.SINK) / 2, -d / 2),
 			C.stoneLight,
 			M.Limestone
 		)
-		TownDetail.block(dd, Vector3.new(2, 0.35, 2), at(ctx, px, 4.375, -d / 2), C.stone, M.Limestone)
+		TownDetail.block(dd, Vector3.new(2, 0.35, 2), at(ctx, px, h + 1.375, -d / 2), C.stone, M.Limestone)
 		tag(
 			Kit.ball(
 				ctx.parent,
 				1.1,
-				at(ctx, px, 5.1, -d / 2),
+				at(ctx, px, h + 2.1, -d / 2),
 				C.stoneLight,
 				{ material = M.Limestone, collide = false }
 			)
@@ -1729,19 +1735,19 @@ end
 -- The school's playground: a brick wall round it with railings on top, the gate gap, the swings.
 Builders.Playground = function(ctx)
 	local w, d = ctx.width - 1.2, ctx.depth - 1.2
-	part(ctx, Vector3.new(w, 3.6, 1), at(ctx, 0, 1.8, d / 2), C.brick, M.Brick, true)
+	local h = 12
+	barrier(ctx, Vector3.new(w, h, 1), at(ctx, 0, h / 2, d / 2), C.brick, M.Brick)
 	for _, sx in { -1, 1 } do
-		part(ctx, Vector3.new(1, 3.9, d), at(ctx, sx * w / 2, 1.95, 0), C.brick, M.Brick, true)
-		part(
+		barrier(ctx, Vector3.new(1, h + 0.3, d), at(ctx, sx * w / 2, (h + 0.3) / 2, 0), C.brick, M.Brick)
+		barrier(
 			ctx,
-			Vector3.new(w / 2 - 3, 3.6, 1),
-			at(ctx, sx * (w / 4 + 1.5), 1.8, -d / 2),
+			Vector3.new(w / 2 - 3, h, 1),
+			at(ctx, sx * (w / 4 + 1.5), h / 2, -d / 2),
 			C.brick,
-			M.Brick,
-			true
+			M.Brick
 		)
 	end
-	part(ctx, Vector3.new(w, 2.4, 0.2), at(ctx, 0, 4.8, d / 2), rgb(30, 32, 32), M.Metal, false, 0.55)
+	part(ctx, Vector3.new(w, 2.4, 0.2), at(ctx, 0, h + 1.2, d / 2), rgb(30, 32, 32), M.Metal, false, 0.55)
 	local sub = table.clone(ctx)
 	sub.frame = at(ctx, -w / 5, 0, 2)
 	StationDressing.build("Swings", sub :: any)
@@ -1751,19 +1757,19 @@ Builders.Playground = function(ctx)
 	-- Quality: copings on the walls, gate piers at the gap, the slide's side rails, rungs through the
 	-- ladder post
 	local dd = TownDetail.new(ctx.parent, ctx.frame)
-	coping(dd, ctx, 0, d / 2, w, 1, 3.6)
+	coping(dd, ctx, 0, d / 2, w, 1, h)
 	for _, sx in { -1, 1 } do
-		coping(dd, ctx, sx * w / 2, 0, d, 1, 3.9, true)
-		coping(dd, ctx, sx * (w / 4 + 1.5), -d / 2, w / 2 - 3, 1, 3.6)
+		coping(dd, ctx, sx * w / 2, 0, d, 1, h + 0.3, true)
+		coping(dd, ctx, sx * (w / 4 + 1.5), -d / 2, w / 2 - 3, 1, h)
 		local px = sx * 3.8
 		TownDetail.block(
 			dd,
-			Vector3.new(1.5, 4.6 + TownDetail.SINK, 1.4),
-			at(ctx, px, (4.6 - TownDetail.SINK) / 2, -d / 2),
+			Vector3.new(1.5, h + 1 + TownDetail.SINK, 1.4),
+			at(ctx, px, (h + 1 - TownDetail.SINK) / 2, -d / 2),
 			C.brickDark,
 			M.Brick
 		)
-		TownDetail.block(dd, Vector3.new(1.8, 0.3, 1.7), at(ctx, px, 4.75, -d / 2), C.stone, M.Slate)
+		TownDetail.block(dd, Vector3.new(1.8, 0.3, 1.7), at(ctx, px, h + 1.15, -d / 2), C.stone, M.Slate)
 	end
 	local slide = at(ctx, w / 4, 2.4, 0) * Kit.angles(-22, 0, 0)
 	for _, rx in { -0.95, 0.95 } do
@@ -1881,17 +1887,16 @@ end
 Builders.WalledGarden = function(ctx)
 	local rng = ctx.rng
 	local w, d = ctx.width - 1.4, ctx.depth - 1.4
-	local h = 9
-	part(ctx, Vector3.new(w, h, 1.4), at(ctx, 0, h / 2, d / 2), C.brick, M.Brick, true)
+	local h = 12
+	barrier(ctx, Vector3.new(w, h, 1.4), at(ctx, 0, h / 2, d / 2), C.brick, M.Brick)
 	for _, sx in { -1, 1 } do
-		part(ctx, Vector3.new(1.4, h + 0.4, d), at(ctx, sx * w / 2, (h + 0.4) / 2, 0), C.brick, M.Brick, true)
-		part(
+		barrier(ctx, Vector3.new(1.4, h + 0.4, d), at(ctx, sx * w / 2, (h + 0.4) / 2, 0), C.brick, M.Brick)
+		barrier(
 			ctx,
 			Vector3.new(w / 2 - 2.5, h, 1.4),
 			at(ctx, sx * (w / 4 + 1.25), h / 2, -d / 2),
 			C.brick,
-			M.Brick,
-			true
+			M.Brick
 		)
 	end
 	part(ctx, Vector3.new(w + 1.6, 0.6, 1.8), at(ctx, 0, h + 0.3, d / 2), C.stone, M.Slate)

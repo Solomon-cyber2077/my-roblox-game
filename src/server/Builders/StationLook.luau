@@ -18,7 +18,7 @@ local function rgb(c: { number }): Color3
 	return Color3.fromRGB(c[1], c[2], c[3])
 end
 
-function StationLook.apply(model: Instance)
+function StationLook.apply(model: Instance, breathe: (() -> ())?)
 	local L = Tuning.StationLook
 	if not L.Enabled then
 		return
@@ -31,7 +31,10 @@ function StationLook.apply(model: Instance)
 		local flame = LampTone.warm(from, L.Flame, L.FlameBlue)
 		return rgb(if glass and LampTone.pale(from) then LampTone.glass(flame, L.Glass) else flame)
 	end
-	for _, d in model:GetDescendants() do
+	for i, d in model:GetDescendants() do
+		if breathe and i % 128 == 0 then
+			breathe()
+		end
 		if d:IsA("Light") then
 			d.Color = tone(d.Color, false) or d.Color
 		elseif d:IsA("BasePart") and d.Material == Enum.Material.Neon then

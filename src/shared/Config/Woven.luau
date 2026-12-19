@@ -28,7 +28,7 @@ return table.freeze({
 	Parts = table.freeze({ Yard = true, Grounds = true }) :: { [string]: boolean },
 	-- the yard walls along a twin's streets (LayoutGen yardWalls, Builders/StationBuilder): higher than a
 	-- jump, so the streets are the only ways through
-	Walls = table.freeze({ Height = 8.5, Thick = 1, Sink = 0.4, Color = table.freeze({ 108, 70, 56 }) }),
+	Walls = table.freeze({ Height = 12.5, Thick = 1, Sink = 0.4, Color = table.freeze({ 108, 70, 56 }) }),
 	-- the soft "face the train" pull on a twin (Controllers that turn the camera toward the train):
 	-- an ease of the camera's yaw over Ease seconds, only while the player moves and only when the
 	-- train lies more than Behind degrees off their view; never a snap
