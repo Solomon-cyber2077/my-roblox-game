@@ -395,7 +395,9 @@ Enter.Cruise = function()
 		local params = state.params :: Types.HazardParams
 		params.lootMul = Mystery.lootMul(params.lootMul)
 	end
-	state.cruiseSeconds = DifficultyModel.cruiseSeconds(option.distanceKm)
+	state.cruiseSeconds = if state.intro and state.nextStop == 1
+		then Tuning.Run.Intro.CruiseSeconds or DifficultyModel.cruiseSeconds(option.distanceKm)
+		else DifficultyModel.cruiseSeconds(option.distanceKm)
 	do
 		-- the stop is known now: build its station during the ride, so arriving only slides it in
 		local ahead = state.params :: Types.HazardParams

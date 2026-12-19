@@ -214,7 +214,7 @@ return table.freeze({
 			tier = 1,
 			when = "AwayFromTrain",
 			-- the SafeLights are the platform lamps and the train's lights, on tutorial runs only
-			text = "On this ride, the platform lights are the only thing that keeps the Hollows back.",
+			text = "On this ride, the platform and train lights are the only things keeping Hollows back.",
 		},
 		{
 			id = "Edge",

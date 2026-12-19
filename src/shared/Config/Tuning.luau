@@ -25,7 +25,7 @@ local Tuning = {
 		FirstJunctionSeconds = 6,
 		-- a first run's first stop stays open at most this long: 9 of 25 newcomers who stepped off quit
 		-- during that stop, a median 68 s in, while it ran ~2.5-3 min (newcomer audit 12-08)
-		FirstStopMaxDwell = 100,
+		FirstStopMaxDwell = 80, -- owner 12-19: 100 -> 80
 		CruiseBaseSeconds = 18,
 		CruiseSecondsPerKm = 6,
 		ArrivalSeconds = 10,
@@ -44,7 +44,8 @@ local Tuning = {
 		-- straight on the train for a one-stop scripted run, offered once ever (profile.seenHints
 		-- IntroOffered); SKIP before the stop returns them to the hall. Enabled false: the hall as before
 		-- HoldSeconds: the tutorial notice shows this long at the platform, then it goes and the train leaves
-		Intro = table.freeze({ Enabled = true, Stops = 1, HoldSeconds = 6 }),
+		-- CruiseSeconds: the tutorial ride's one cruise, fixed (the scripted leak opens a third of the way in)
+		Intro = table.freeze({ Enabled = true, Stops = 1, HoldSeconds = 6, CruiseSeconds = 15 }),
 		RunEndSeconds = 12,
 		JoinInProgressMaxStation = 6,
 		RouteOptionCount = 2,
