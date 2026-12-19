@@ -254,7 +254,7 @@ end
 local function offerWelcome(player: Player)
 	StateService.SetPrivate(player, { "tutorial", "welcome" }, true)
 	TutorialService.Step(player, "welcome_shown")
-	local hold = Tuning.Run.Intro.HoldSeconds or 5
+	local hold = Tuning.Run.Intro.HoldSeconds or 6
 	Registry.RunDirector.HoldIntro(hold)
 	task.delay(hold, function()
 		if player.Parent and StateService.GetPrivate(player, { "tutorial", "welcome" }) == true then

@@ -43,8 +43,8 @@ local Tuning = {
 		-- the first visit's tutorial ride (owner, 12-10): a brand-new player alone in the hall is put
 		-- straight on the train for a one-stop scripted run, offered once ever (profile.seenHints
 		-- IntroOffered); SKIP before the stop returns them to the hall. Enabled false: the hall as before
-		-- HoldSeconds: the train waits at the platform this long while the tutorial card is read, then leaves (BEGIN leaves at once)
-		Intro = table.freeze({ Enabled = true, Stops = 1, HoldSeconds = 5 }),
+		-- HoldSeconds: the tutorial notice shows this long at the platform, then it goes and the train leaves
+		Intro = table.freeze({ Enabled = true, Stops = 1, HoldSeconds = 6 }),
 		RunEndSeconds = 12,
 		JoinInProgressMaxStation = 6,
 		RouteOptionCount = 2,
