@@ -7,7 +7,7 @@
 	          the platform (swept) and building foundations (indoors) stay bare
 	  roofs   every pitched roof wedge gets a sheet along its slope
 
-	Each sheet is welded to the part it lies on, so it goes down with a collapsing slab and
+	Each sheet follows the part it lies on, so it goes down with a collapsing slab and
 	away with the departing station. Under the Performance graphics setting nothing is laid.
 
 	With Tuning.Weather on, the stop's weather (Logic/Weather) decides instead: dress only notes the
@@ -37,7 +37,7 @@
 	            its edge and blown across it in drifts, a few white cracks (Quality); hoarfrost gives
 	            a thinner, clearer skin with a white rime round the edge. Performance keeps the skin
 	            and its rim. In rain, rings spread on the puddles and the water (Quality)
-	Each piece is welded to what it lies on, grown by re-seating it (weld off, move, weld on).
+	Each piece grows in its own slab's frame.
 ]]
 
 local Players = game:GetService("Players")
@@ -100,7 +100,10 @@ local NO_LEDGE = {
 }
 
 -- the weather's laying (Tuning.Weather): the stop noted by dress, and the sheets laid for it
-local pending: { model: Model, archetype: string, parent: Instance, laid: boolean }? = nil
+type Stop = { model: Model, archetype: string, parent: Instance, laid: boolean }
+local pending: Stop? = nil
+local job: thread? = nil
+local deadline = 0
 local laying = false
 local yardOnly = false
 local sheets: { BasePart } = {}
@@ -123,9 +126,16 @@ local shadeOf: { [BasePart]: number } = {} -- each sheet's own tint, so the yard
 local yardY = 0 -- the yard's height (world), for keeping icicles over heads
 local roofs: { { wedge: WedgePart, width: number, slope: number, lift: number } } = {}
 local iceSkins: { BasePart } = {}
+-- An include filter expanded the entire station for every ray. Check only the hits.
 local sky = RaycastParams.new()
-sky.FilterType = Enum.RaycastFilterType.Include
+
 local frame = CFrame.identity -- the station's own frame while laying (x along the track, z away)
+-- Resume on the next weather frame, in the station's new position during braking.
+local function checkpoint()
+	if job and os.clock() >= deadline then
+		coroutine.yield()
+	end
+end
 local grid: { [string]: string } = {} -- tile cell -> slab kind
 local offX, offZ = 0, 0 -- where tile centres fall, station-local
 
@@ -143,12 +153,16 @@ local PUDDLES = 0.18 -- share of yard tiles with a puddle once soaked
 local SOFT_SNOW = { material = Enum.Material.Snow, collide = false, shadow = false }
 
 local function openSky(at: Vector3): boolean
+	local stop = pending
+	if not stop then
+		return true
+	end
 	local from = at + Vector3.new(0, 0.05, 0)
 	for _ = 1, 4 do
 		local hit = Workspace:Raycast(from, Vector3.new(0, SKY - (from.Y - at.Y), 0), sky)
 		if hit == nil then
 			return true
-		elseif hit.Instance.Transparency < 0.9 then
+		elseif hit.Instance.Transparency < 0.9 and hit.Instance:IsDescendantOf(stop.model) then
 			return false
 		end
 		from = hit.Position + Vector3.new(0, 0.05, 0)
@@ -160,7 +174,7 @@ end
 local function tileSheltered(top: BasePart): boolean
 	local covered = 0
 	local reach = top.Size.X * 0.3
-	for _, o in
+	for i, o in
 		{
 			Vector3.zero,
 			Vector3.new(reach, 0, 0),
@@ -171,36 +185,54 @@ local function tileSheltered(top: BasePart): boolean
 	do
 		if not openSky((top.CFrame * CFrame.new(o + Vector3.new(0, top.Size.Y / 2, 0))).Position) then
 			covered += 1
+			if covered == 4 then
+				return true
+			end
+		end
+		if i - covered >= 2 then
+			return false
 		end
 	end
 	return covered >= 4
 end
 
--- A settled piece: no collision, no queries (it never blocks a step, a ray or a Hollow's sight).
+-- Group the weather by its supporting part. Never rebuild the moving assembly
+-- to add snow or to change the depth of an existing drift.
+local layers: { [BasePart]: Model } = {}
+local support: { [BasePart]: BasePart? } = {}
+local function follow()
+	for base, layer in layers do
+		if not base.Parent or not layer.Parent then
+			layers[base] = nil
+		elseif layer.WorldPivot ~= base.CFrame then
+			layer:PivotTo(base.CFrame)
+		end
+	end
+end
+
 local function piece(part: BasePart, on: BasePart, name: string): BasePart
 	part.Name = name
-	part.Anchored = false
-	part.Massless = true
+	part.Anchored = true
+	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
 	part.Transparency = 1
-	Kit.weld(part, on)
+	local layer = layers[on]
+	if not layer then
+		local model = Instance.new("Model")
+		model.Name = "WeatherCover"
+		model.WorldPivot = on.CFrame
+		model.Parent = on
+		layers[on] = model
+		layer = model
+	end
+	part.Parent = layer
 	return part
 end
 
--- Re-seats a welded piece at `cf` in its base's frame (the weld takes the new offset when it is back on).
 local function seat(p: Piece, cf: CFrame)
-	local on = p.on
-	if on == nil then
-		return
-	end
-	local weld = p.part:FindFirstChildOfClass("WeldConstraint")
-	if weld then
-		weld.Enabled = false
-	end
-	p.part.CFrame = on.CFrame * cf
-	if weld then
-		weld.Enabled = true
+	if p.on then
+		p.part.CFrame = p.on.CFrame * cf
 	end
 end
 
@@ -233,11 +265,13 @@ local function sheet(parent: Instance, on: BasePart, size: Vector3, cf: CFrame)
 	local part =
 		Kit.block(parent, size, cf, SNOW, { material = Enum.Material.Snow, collide = false, shadow = false })
 	part.Name = "Snow"
-	part.Anchored = false
-	part.Massless = true
-	Kit.weld(part, on)
-	if laying then
-		part.Transparency = 1
+	if not laying then
+		part.Anchored = false
+		part.Massless = true
+		Kit.weld(part, on)
+	else
+		piece(part, on, "Snow")
+		support[part] = on
 		local id = on:GetAttribute("SlabId")
 		shadeOf[part] = Random.new(if type(id) == "number" then id * 4111 + 3 else #sheets + 3):NextNumber()
 		table.insert(sheets, part)
@@ -256,17 +290,13 @@ function StationSnow.performance(): boolean
 end
 
 -- Lays the snow over `model` (a Station_<archetype>) into `parent`; returns how many sheets.
-function StationSnow.dress(model: Model, archetype: string, parent: Instance): number
-	if Tuning.Weather.Enabled and not laying then
-		pending = { model = model, archetype = archetype, parent = parent, laid = false }
-		sheets, edges, coverNow, coverShown = {}, {}, 0, -1
-		return 0
-	end
+local function dress(model: Model, archetype: string, parent: Instance): number
 	if not laying and (not StationSnow.snowy(archetype) or StationSnow.performance()) then
 		return 0
 	end
 	local count = 0
 	for _, part in model:GetDescendants() do
+		checkpoint()
 		if not part:IsA("BasePart") or part.Transparency > 0.5 then
 			continue
 		end
@@ -307,6 +337,19 @@ function StationSnow.dress(model: Model, archetype: string, parent: Instance): n
 	return count
 end
 
+function StationSnow.dress(model: Model, archetype: string, parent: Instance): number
+	if Tuning.Weather.Enabled then
+		job, laying = nil, false
+		table.clear(layers)
+		table.clear(support)
+		table.clear(shadeOf)
+		pending = { model = model, archetype = archetype, parent = parent, laid = false }
+		sheets, edges, coverNow, coverShown = {}, {}, 0, -1
+		return 0
+	end
+	return dress(model, archetype, parent)
+end
+
 -- Maps the stop's slabs onto the tile grid (station-local), for the blanket's ends.
 -- the yard slab on each tile, so snow only runs on across a seam onto a slab at the same height: on a
 -- stop built up a slope the slabs step and tilt, and a heap or mound carried over a step hung in the air
@@ -336,6 +379,7 @@ local function mapGrid(model: Model)
 	local tops: { BasePart } = {}
 	local sum, floors = 0, 0
 	for _, part in model:GetDescendants() do
+		checkpoint()
 		if part:IsA("BasePart") and part.Name == "Top" and part:GetAttribute("SlabId") then
 			table.insert(tops, part)
 			if part:GetAttribute("SlabKind") == "Floor" then
@@ -348,6 +392,7 @@ local function mapGrid(model: Model)
 	end
 	yardY = if floors > 0 then sum / floors else frame.Y
 	for _, top in tops do
+		checkpoint()
 		local here = frame:PointToObjectSpace(top.Position)
 		local size = top.Size
 		local kind = top:GetAttribute("SlabKind")
@@ -380,8 +425,8 @@ local function layEdges(stop: { model: Model, parent: Instance }, quality: boole
 	-- the grid is already mapped (settle), with the sheltered tiles marked by the laying
 	local sides = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
 	for _, sheetPart in sheets do
-		local on = sheetPart:FindFirstChildOfClass("WeldConstraint")
-		local slab = on and on.Part0
+		checkpoint()
+		local slab = support[sheetPart]
 		if slab == nil or slab:IsA("WedgePart") or slab:GetAttribute("SlabKind") ~= "Floor" then
 			continue
 		end
@@ -445,8 +490,8 @@ end
 local function layMounds(stop: { parent: Instance }, quality: boolean)
 	local lean = (math.abs(frame.X * 0.37 + frame.Z * 0.11) % 6.283) -- the stop's own wind line
 	for _, sheetPart in sheets do
-		local weld = sheetPart:FindFirstChildOfClass("WeldConstraint")
-		local slab = weld and weld.Part0
+		checkpoint()
+		local slab = support[sheetPart]
 		if slab == nil or slab:IsA("WedgePart") then
 			continue
 		end
@@ -525,8 +570,8 @@ end
 -- catches the lamps. Placed by each tile's own id, so every client puts them in the same spots.
 local function layPuddles(stop: { model: Model, parent: Instance })
 	for _, sheetPart in sheets do
-		local weld = sheetPart:FindFirstChildOfClass("WeldConstraint")
-		local slab = weld and weld.Part0
+		checkpoint()
+		local slab = support[sheetPart]
 		if slab == nil or slab:IsA("WedgePart") or slab:GetAttribute("SlabKind") ~= "Floor" then
 			continue
 		end
@@ -576,6 +621,7 @@ end
 local function findWater(model: Model): { BasePart }
 	local found: { BasePart } = {}
 	for _, part in model:GetDescendants() do
+		checkpoint()
 		if not part:IsA("Part") or part.Shape ~= Enum.PartType.Block or part.Name == "Puddle" then
 			continue
 		end
@@ -602,8 +648,8 @@ end
 -- The first snow on each yard tile (Quality): three patches that spread until they meet.
 local function layPatches(stop: { parent: Instance })
 	for _, sheetPart in sheets do
-		local weld = sheetPart:FindFirstChildOfClass("WeldConstraint")
-		local slab = weld and weld.Part0
+		checkpoint()
+		local slab = support[sheetPart]
 		if slab == nil or slab:IsA("WedgePart") then
 			continue
 		end
@@ -646,7 +692,8 @@ end
 local function layLedges(stop: { model: Model, parent: Instance }, quality: boolean)
 	local found: { { part: Part, area: number } } = {}
 	for _, part in stop.model:GetDescendants() do
-		if not part:IsA("Part") or part.Shape ~= Enum.PartType.Block then
+		checkpoint()
+		if not part:IsA("Part") or part.Name == "Trim" or part.Shape ~= Enum.PartType.Block then
 			continue
 		end
 		if
@@ -685,6 +732,7 @@ local function layLedges(stop: { model: Model, parent: Instance }, quality: bool
 	local cap = if quality then LEDGE_MAX.Quality else LEDGE_MAX.Performance
 	local count = 0
 	for _, f in found do
+		checkpoint()
 		if count >= cap then
 			break
 		end
@@ -743,6 +791,7 @@ end
 local function layEaves(stop: { parent: Instance })
 	local icicles = 0
 	for _, roof in roofs do
+		checkpoint()
 		local wedge = roof.wedge
 		if wedge.Parent == nil then
 			continue
@@ -796,6 +845,7 @@ end
 -- across it in drifts and a few white cracks.
 local function layIce(stop: { model: Model, parent: Instance }, quality: boolean, snowing: boolean)
 	for _, water in findWater(stop.model) do
+		checkpoint()
 		local s = water.Size
 		local top = s.Y / 2
 		local skin =
@@ -868,6 +918,7 @@ end
 -- Every still water at the stop ripples in the rain too (Quality).
 local function rippleWater(stop: { model: Model })
 	for _, water in findWater(stop.model) do
+		checkpoint()
 		ripple(water, Enum.NormalId.Top)
 	end
 end
@@ -877,80 +928,54 @@ function StationSnow.ice(): { BasePart }
 	return iceSkins
 end
 
--- The weather on the docked stop's ground: `amount` 0..1 (Logic/Weather.cover, or how soaked the
--- ground is), `look` what lies: "Snow", "Frost" (hoarfrost) or "Wet" (a rain-dark sheen and puddles);
--- `rain` 0..1 how hard it is raining now (rings on the water).
-function StationSnow.settle(amount: number, look: string?, rain: number?)
-	coverNow, lookNow = amount, look
-	local stop = pending
-	if stop == nil then
-		return
-	elseif stop.model.Parent == nil then
-		pending, sheets, edges, coverNow = nil, {}, {}, 0
-		table.clear(roofs)
-		table.clear(iceSkins)
-		table.clear(ripples)
-		table.clear(shadeOf)
+local function prepare(stop: Stop, wet: boolean, frost: boolean, quality: boolean)
+	laying, yardOnly = true, wet
+	table.clear(roofs)
+	table.clear(iceSkins)
+	table.clear(ripples)
+	if wet and not quality then
+		laying = false
 		return
 	end
-	if look == nil then
-		return
+	mapGrid(stop.model)
+
+	dress(stop.model, stop.archetype, stop.parent)
+	laying = false
+	if wet then
+		-- no film: a see-through layer over the paving never read as wet in Studio, so the sheets
+		-- only find the yard tiles for the puddles and go (a wet look on the paving itself needs a
+		-- material variant)
+		if quality then
+			layPuddles(stop)
+			rippleWater(stop)
+		end
+		for _, part in sheets do
+			checkpoint()
+			part:Destroy()
+		end
+		table.clear(sheets)
+	else
+		layLedges(stop, quality)
+		layIce(stop, quality, not frost)
+		layEdges(stop, quality)
+		layMounds(stop, quality)
+		if quality then
+			if PATCHES and not frost then
+				layPatches(stop)
+			end
+			layEaves(stop)
+		end
 	end
+end
+
+local function display(amount: number, look: string)
 	local frost, wet = look == "Frost", look == "Wet"
 	local quality = not StationSnow.performance()
-	if not stop.laid then
-		if amount <= 0 then
-			return
-		end
-		stop.laid = true
-		-- rain lays nothing on the roofs; snow lies on them on every setting (Performance without eaves)
-		laying, yardOnly = true, wet
-		frame = stop.model:GetPivot()
-		table.clear(roofs)
-		table.clear(iceSkins)
-		table.clear(ripples)
-		sky.FilterDescendantsInstances = { stop.model }
-		mapGrid(stop.model)
-		StationSnow.dress(stop.model, stop.archetype, stop.parent)
-		laying = false
-		if wet then
-			-- no film: a see-through layer over the paving never read as wet in Studio, so the sheets
-			-- only find the yard tiles for the puddles and go (a wet look on the paving itself needs a
-			-- material variant)
-			if quality then
-				layPuddles(stop)
-				rippleWater(stop)
-			end
-			for _, part in sheets do
-				part:Destroy()
-			end
-			table.clear(sheets)
-		else
-			layLedges(stop, quality)
-			layIce(stop, quality, not frost)
-			layEdges(stop, quality)
-			layMounds(stop, quality)
-			if quality then
-				if PATCHES and not frost then
-					layPatches(stop)
-				end
-				layEaves(stop)
-			end
-		end
-	end
-	if wet then
-		local falling = math.clamp(rain or 0, 0, 1)
-		for _, emitter in ripples do
-			emitter.Rate = 7 * falling
-		end
-	end
-	if math.abs(amount - coverShown) < Tuning.Weather.CoverStep and look == lookShown then
-		return
-	end
 	coverShown, lookShown = amount, look
 	if wet then
 		local pools = 1 - 0.5 * saturate((amount - 0.3) / 0.5)
 		for _, edge in edges do
+			checkpoint()
 			if edge.kind == "Puddle" and edge.part.Parent then
 				edge.part.Transparency = pools
 			end
@@ -967,6 +992,7 @@ function StationSnow.settle(amount: number, look: string?, rain: number?)
 	local thick = if frost then THICK * 0.5 else THICK + (DEEP - THICK) * a
 	local base = if frost then FROST else SNOW
 	for _, part in sheets do
+		checkpoint()
 		if part.Parent then
 			part.Transparency = transparency
 			part.Color = base -- one white: a per-tile tint drew the tiles' squares
@@ -979,6 +1005,7 @@ function StationSnow.settle(amount: number, look: string?, rain: number?)
 	local ice = if frost then 1 - 0.55 * saturate(a / 0.3) else 1 - 0.8 * saturate(a / 0.2)
 	local icicleGrow = if frost then 0.35 * saturate(a / 0.6) else saturate((a - 0.35) / 0.5)
 	for _, edge in edges do
+		checkpoint()
 		local part = edge.part
 		if part.Parent == nil then
 			continue
@@ -1055,6 +1082,69 @@ function StationSnow.settle(amount: number, look: string?, rain: number?)
 			local d = (edge.w or 1) * saturate((a - 0.15) / 0.6)
 			part.Transparency = if d < 0.2 then 1 else 0
 			part.Size = Vector3.new(0.04, math.max(d, 0.2), math.max(d, 0.2))
+		end
+	end
+end
+
+-- The weather on the docked stop's ground: `amount` 0..1 (Logic/Weather.cover, or how soaked the
+-- ground is), `look` what lies: "Snow", "Frost" (hoarfrost) or "Wet" (a rain-dark sheen and puddles);
+-- `rain` 0..1 how hard it is raining now (rings on the water).
+function StationSnow.settle(amount: number, look: string?, rain: number?)
+	coverNow, lookNow = amount, look
+	local stop = pending
+	if stop == nil then
+		return
+	elseif stop.model.Parent == nil then
+		job, laying = nil, false
+		table.clear(layers)
+		table.clear(support)
+		table.clear(shadeOf)
+		pending, sheets, edges, coverNow = nil, {}, {}, 0
+		table.clear(roofs)
+		table.clear(iceSkins)
+		table.clear(ripples)
+		return
+	end
+	follow()
+	if look == nil then
+		return
+	end
+	local frost, wet = look == "Frost", look == "Wet"
+	local quality = not StationSnow.performance()
+	if not stop.laid then
+		if amount <= 0 then
+			return
+		end
+		stop.laid = true
+		-- rain lays nothing on the roofs; snow lies on them on every setting (Performance without eaves)
+		local target = stop
+		job = coroutine.create(function()
+			prepare(target, wet, frost, quality)
+			display(coverNow, lookNow or "Snow")
+		end)
+	elseif not job and (math.abs(amount - coverShown) >= Tuning.Weather.CoverStep or look ~= lookShown) then
+		local kind = look
+		job = coroutine.create(function()
+			display(amount, kind)
+		end)
+	end
+	local work = job
+	if work then
+		frame = stop.model:GetPivot()
+		deadline = os.clock() + 0.002
+		local ok, reason = coroutine.resume(work)
+		if ok and coroutine.status(work) ~= "dead" then
+			return
+		end
+		job, laying = nil, false
+		if not ok then
+			error(reason)
+		end
+	end
+	if wet then
+		local falling = math.clamp(rain or 0, 0, 1)
+		for _, emitter in ripples do
+			emitter.Rate = 7 * falling
 		end
 	end
 end

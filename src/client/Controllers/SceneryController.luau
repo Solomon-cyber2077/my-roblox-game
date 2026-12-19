@@ -23,6 +23,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
@@ -292,7 +293,7 @@ end
 -- The plan and the odometer -----------------------------------------------------------------------
 
 local function findStation()
-	for _, child in Workspace:GetChildren() do
+	for _, child in CollectionService:GetTagged("ActiveStation") do
 		if child:IsA("Model") and string.sub(child.Name, 1, 8) == "Station_" then
 			stationModel = child
 			return
@@ -428,8 +429,8 @@ function SceneryController.Start()
 	World.density = qualityDensity()
 	strided = Players.LocalPlayer:GetAttribute("GraphicsQuality") == "Performance"
 	World.sparse = strided
-	Workspace.ChildAdded:Connect(findStation)
-	Workspace.ChildRemoved:Connect(findStation)
+	CollectionService:GetInstanceAddedSignal("ActiveStation"):Connect(findStation)
+	CollectionService:GetInstanceRemovedSignal("ActiveStation"):Connect(findStation)
 	findStation()
 
 	local roots: { BasePart } = {}

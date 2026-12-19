@@ -774,7 +774,12 @@ end
 	The stalking grounds' pieces (Builders/VillageDress places each with its Lite and its sight boxes), in
 	station-local studs, given the overgrowth already grown (VillageGround.cover), which they keep clear of.
 ]]
-function VillageGround.grounds(plan: Plan, ground: { [number]: Ground }, cover: { CoverSpot }): { CoverSpot }
+function VillageGround.grounds(
+	plan: Plan,
+	ground: { [number]: Ground },
+	cover: { CoverSpot },
+	breathe: (() -> ())?
+): { CoverSpot }
 	local cfg = Tuning.StationRemake
 	local G = cfg.Grounds
 	local rng = Rng.new(Rng.derive(plan.seed, "villageGrounds", plan.archetype))
@@ -921,6 +926,9 @@ function VillageGround.grounds(plan: Plan, ground: { [number]: Ground }, cover: 
 	local tiles = walkable(plan, ground)
 	local candidates = {}
 	for _, i in sorted(floor) do
+		if breathe then
+			breathe()
+		end
 		local x = -half + (i % cols + 0.5) * tile + rng:range(-2, 2)
 		local z = (i // cols + 0.5) * tile + rng:range(-2, 2)
 		local edgeOk = true
@@ -952,6 +960,9 @@ function VillageGround.grounds(plan: Plan, ground: { [number]: Ground }, cover: 
 		end
 	end
 	for _, q in already do
+		if breathe then
+			breathe()
+		end
 		if not lit(lights, q[1], q[2], 1) then
 			for t, p in tiles do
 				local dx, dz = q[1] - p[1], q[2] - p[2]
@@ -971,6 +982,9 @@ function VillageGround.grounds(plan: Plan, ground: { [number]: Ground }, cover: 
 		-- the most new cover first; with none left to add, the furthest from the clusters already placed
 		local ranked = {}
 		for _, cand in candidates do
+			if breathe then
+				breathe()
+			end
 			local gain = 0
 			for _, key in cand.keys do
 				if not covered[key] then
@@ -994,6 +1008,9 @@ function VillageGround.grounds(plan: Plan, ground: { [number]: Ground }, cover: 
 			return a.cand.i < b.cand.i
 		end)
 		for _, r in ranked do
+			if breathe then
+				breathe()
+			end
 			local cand = r.cand
 			local seed = Rng.derive(plan.seed, "villageCluster", plan.archetype, pick, cand.i)
 			local yaw0 = Rng.new(seed):range(0, 360)

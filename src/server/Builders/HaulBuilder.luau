@@ -70,6 +70,8 @@ function B.stores(parent: Instance, origin: CFrame): (Model, BasePart, BasePart)
 	-- lock to the aisle; it used to sit inside a crate
 	local cf = origin * CFrame.new(9.25, 1.1, -4.55) * CFrame.Angles(0, math.rad(90), 0)
 	local body = part(m, "Locked strongbox", Vector3.new(3.2, 1.8, 2.2), cf, iron)
+	-- The moving edge rail passes through train fixtures as it pulls in.
+	body.CollisionGroup = "Train"
 	body.CanCollide = true
 	m.PrimaryPart = body
 	part(m, "Lid", Vector3.new(3.3, 0.15, 2.3), cf * CFrame.new(0, 0.98, 0), iron)

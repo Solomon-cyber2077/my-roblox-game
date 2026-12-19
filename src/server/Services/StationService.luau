@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Tuning = require(Shared.Config.Tuning)
+local StationTrimBuilder = require(script.Parent.Parent.Builders.StationTrimBuilder)
 local StationLook = require(script.Parent.Parent.Builders.StationLook)
 local HazardSchedule = require(Shared.Logic.HazardSchedule)
 local LayoutGen = require(Shared.Logic.LayoutGen)
@@ -73,8 +74,8 @@ local active: Active? = nil
 	The next stop, built during the ride before it. It waits under the world (above
 	FallenPartsDestroyHeight, -500) in a folder of its own, so the build and the
 	stream to phones land while the train is cruising and the scenery and station
-	scripts (which look for a Station_ model straight under Workspace) ignore it.
-	Spawn moves it into Workspace: a parent and pivot change, not a fresh copy.
+	scripts ignore it until Spawn marks it active. Changing the parent of an entire
+	town here used to stall the server for over a tenth of a second.
 ]]
 type Prepared = { key: number, built: StationBuilder.Built?, done: boolean }
 local STAGED = CFrame.new(0, -300, 0)
@@ -295,6 +296,7 @@ end
 
 local function stage(built: StationBuilder.Built, keep: () -> boolean): boolean
 	StationLook.apply(built.model, timeSlice())
+	StationTrimBuilder.pack(built.model, built.slabParts, timeSlice())
 	if not keep() then
 		return false
 	end
@@ -447,7 +449,7 @@ function StationService.Spawn(plan: LayoutGen.Plan, info: Types.StationInfo, key
 
 	rig.Parent = Workspace
 	built.model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	built.model.Parent = Workspace
+	built.model:AddTag("ActiveStation")
 
 	local station: Active = {
 		built = built,
@@ -491,12 +493,51 @@ function StationService.BeginDeparture(accel: number)
 	release(station)
 end
 
+-- The station has already passed out of view. Keep its rail and supporting
+-- slabs intact until their scenery is gone. A reset can still clear it at once.
+local function retire(station: Active)
+	local built = station.built
+	local supports: { [Instance]: boolean } = { [built.root] = true }
+	for _, base in built.slabParts do
+		supports[base] = true
+	end
+	local spent = 0
+	for _, item in built.model:GetDescendants() do
+		if (item:IsA("BasePart") and not supports[item]) or item:IsA("StringValue") then
+			item:Destroy()
+			spent += if item:IsA("StringValue") then 12 else 1
+			if spent >= 96 then
+				spent = 0
+				task.wait()
+				if active ~= station then
+					return
+				end
+			end
+		end
+	end
+	for _, base in built.slabParts do
+		base:Destroy()
+		spent += 1
+		if spent >= 48 then
+			spent = 0
+			task.wait()
+			if active ~= station then
+				return
+			end
+		end
+	end
+	task.wait()
+	if active == station then
+		StationService.Clear()
+	end
+end
+
 -- Lets the departing station slide on, then removes it.
 function StationService.ReleaseAfter(seconds: number)
 	local station = active
 	task.delay(seconds, function()
 		if station and active == station then
-			StationService.Clear()
+			retire(station)
 		end
 	end)
 end

@@ -135,8 +135,11 @@ local BY_NAME: { [string]: (Model) -> () } = {
 	Siding = siding,
 }
 
-function PhoneSlim.apply(station: Instance)
-	for _, d in station:GetDescendants() do
+function PhoneSlim.apply(station: Instance, breathe: (() -> ())?)
+	for index, d in station:GetDescendants() do
+		if breathe and index % 128 == 0 then
+			breathe()
+		end
 		local slim = BY_NAME[d.Name]
 		if slim and d:IsA("Model") then
 			slim(d)

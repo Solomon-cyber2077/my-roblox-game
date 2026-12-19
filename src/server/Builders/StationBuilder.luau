@@ -910,16 +910,19 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 
 	-- the station remake's yard: surfaces and weeds (the switch off: nothing changes)
 	if VillageDress.enabled(plan.archetype) then
-		VillageDress.ground(plan, model, slabParts, L)
+		breathe()
+		VillageDress.ground(plan, model, slabParts, L, breathe)
 	end
 	-- life at a remade stop (Tuning.StationLife): marks only, the crows and moving pieces are the clients'
 	if StationLife.enabled(plan.archetype) then
-		StationLife.dress(plan, model, slabParts, L)
+		breathe()
+		StationLife.dress(plan, model, slabParts, L, breathe)
 	end
 
 	-- a stop laid out by its town plan: its Performance build slimmed for phones (Builders/PhoneSlim)
 	if plan.town then
-		PhoneSlim.apply(model)
+		breathe()
+		PhoneSlim.apply(model, breathe)
 	end
 
 	-- Small decor a phone may leave out (the Performance setting; Controllers/DetailController hides

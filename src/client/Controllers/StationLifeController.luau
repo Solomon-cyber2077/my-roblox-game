@@ -27,6 +27,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
@@ -638,7 +639,7 @@ function StationLifeController.Start()
 			end)
 		end
 	end
-	Workspace.ChildAdded:Connect(onChild)
+	CollectionService:GetInstanceAddedSignal("ActiveStation"):Connect(onChild)
 	Players.LocalPlayer:GetAttributeChangedSignal("GraphicsQuality"):Connect(function()
 		-- after DetailController has applied the new setting
 		task.defer(function()
@@ -648,13 +649,13 @@ function StationLifeController.Start()
 			end
 		end)
 	end)
-	Workspace.ChildRemoved:Connect(function(child)
+	CollectionService:GetInstanceRemovedSignal("ActiveStation"):Connect(function(child)
 		if child == station then
 			clear()
 			station = nil
 		end
 	end)
-	for _, child in Workspace:GetChildren() do
+	for _, child in CollectionService:GetTagged("ActiveStation") do
 		onChild(child)
 	end
 	RunService.RenderStepped:Connect(step)

@@ -292,7 +292,8 @@ local function cover(
 	ground: any,
 	slabAt: (number, number) -> BasePart?,
 	L: (number, number, number) -> CFrame,
-	withGrounds: boolean
+	withGrounds: boolean,
+	breathe: (() -> ())?
 )
 	local folder = Kit.model("Overgrowth", model)
 	local spots = VillageGround.cover(plan, ground)
@@ -303,7 +304,7 @@ local function cover(
 		return
 	end
 	local grounds = Kit.model("Grounds", model)
-	for _, spot in VillageGround.grounds(plan, ground, spots) do
+	for _, spot in VillageGround.grounds(plan, ground, spots, breathe) do
 		placeCover(grounds, spot, slabAt, L)
 	end
 end
@@ -998,7 +999,7 @@ end
 	Performance build stays inside the stop's part budget and keeps the yard exactly as the game has it today.
 ]]
 local SEAM_LEVELS = 6
-local function seams(plan: any, model: Model, slabParts: { [number]: BasePart })
+local function seams(plan: any, model: Model, slabParts: { [number]: BasePart }, breathe: (() -> ())?)
 	local folder = Kit.model("Seams", model)
 	local cols = plan.cols
 	local owner: { [number]: any } = {}
@@ -1013,6 +1014,9 @@ local function seams(plan: any, model: Model, slabParts: { [number]: BasePart })
 	end
 	local level: { [number]: number } = {}
 	for _, slab in plan.slabs do
+		if breathe then
+			breathe()
+		end
 		local top = slabParts[slab.id]
 		-- a checkerboard of the floor tiles (every building's foundation has one too)
 		local carries = slab.kind == "Foundation" or (slab.kind == "Floor" and (slab.gx + slab.gz) % 2 == 0)
@@ -1051,7 +1055,8 @@ function VillageDress.ground(
 	plan: any,
 	model: Model,
 	slabParts: { [number]: BasePart },
-	L: (number, number, number) -> CFrame
+	L: (number, number, number) -> CFrame,
+	breathe: (() -> ())?
 )
 	-- each part through enabled(), so a woven twin's own parts (Config/Woven Parts) count too
 	local arch = plan.archetype
@@ -1063,6 +1068,9 @@ function VillageDress.ground(
 	local ground = VillageGround.classify(plan)
 	local tile = plan.tile
 	local function slabAt(x: number, z: number): BasePart?
+		if breathe then
+			breathe()
+		end
 		local gx = math.floor((x + plan.length / 2) / tile)
 		local gz = math.floor(z / tile)
 		for _, slab in plan.slabs do
@@ -1084,9 +1092,12 @@ function VillageDress.ground(
 				part.Color = Kit.jitter(Kit.rgb(look.color), look.jitter, rng:NextNumber())
 			end
 		end
-		seams(plan, model, slabParts) -- after the surfaces: each plate takes its tile's final look
+		seams(plan, model, slabParts, breathe) -- after the surfaces: each plate takes its tile's final look
 		local folder = Kit.model("Verges", model)
 		for _, spot in VillageGround.verges(plan, ground) do
+			if breathe then
+				breathe()
+			end
 			local base = slabAt(spot.x, spot.z)
 			if base and VillageDress.has(spot.piece) then
 				VillageDress.place(
@@ -1100,7 +1111,7 @@ function VillageDress.ground(
 		end
 	end
 	if parts.Cover then
-		cover(plan, model, ground, slabAt, L, parts.Grounds)
+		cover(plan, model, ground, slabAt, L, parts.Grounds, breathe)
 	end
 end
 

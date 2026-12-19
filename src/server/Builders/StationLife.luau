@@ -146,7 +146,8 @@ function StationLife.dress(
 	plan: any,
 	model: Model,
 	slabParts: { [number]: BasePart },
-	L: (number, number, number) -> CFrame
+	L: (number, number, number) -> CFrame,
+	breathe: (() -> ())?
 )
 	local cfg = Tuning.StationLife
 	local host: BasePart? = nil
@@ -174,7 +175,10 @@ function StationLife.dress(
 
 	-- every colliding part, once, for the gates' sweep test
 	local solids: { BasePart } = {}
-	for _, part in model:GetDescendants() do
+	for index, part in model:GetDescendants() do
+		if breathe and index % 128 == 0 then
+			breathe()
+		end
 		if part:IsA("BasePart") and part.CanCollide then
 			table.insert(solids, part)
 		end
@@ -182,6 +186,9 @@ function StationLife.dress(
 
 	local shutters, tarps, panes, drips = 0, 0, 0, {}
 	for _, building in plan.buildings do
+		if breathe then
+			breathe()
+		end
 		local bp = building.plan
 		local def = Buildings.Defs[bp.kind or building.kind]
 		local frame = L(building.x, 0, building.z)
@@ -298,7 +305,10 @@ function StationLife.dress(
 	-- chimney stacks (carried up by the remake, or BuildingBuilder's own)
 	local chimneyTop = if VillageDress.has("ChimneyA") then 0.62 else 0
 	local roostId = 1000
-	for _, part in model:GetDescendants() do
+	for index, part in model:GetDescendants() do
+		if breathe and index % 128 == 0 then
+			breathe()
+		end
 		if
 			part:IsA("BasePart")
 			and (part.Name == "Stack" or (part.Name == "Chimney" and part.Transparency < 0.99))
@@ -318,6 +328,9 @@ function StationLife.dress(
 	-- props: pier caps, burnt-out chimneys, dead trees' limbs; a gate left on some piers
 	local gates = 0
 	for _, prop in model:GetChildren() do
+		if breathe then
+			breathe()
+		end
 		if prop.Name == "GatePier" or prop.Name == "Chimney" then
 			roostId += 1
 			local top, size = ledge(prop, 2.5)
@@ -403,7 +416,10 @@ function StationLife.dress(
 
 	-- trees the remake redrew: the branch tips its tree kit marks (Attachments named "Perch" on the kept trunk)
 	local treeRoost: { [Instance]: number } = {}
-	for _, d in model:GetDescendants() do
+	for index, d in model:GetDescendants() do
+		if breathe and index % 128 == 0 then
+			breathe()
+		end
 		if d:IsA("Attachment") and d.Name == "Perch" and d.Parent and d.Parent:IsA("BasePart") then
 			local trunk = d.Parent :: BasePart
 			if treeRoost[trunk] == nil then

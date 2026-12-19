@@ -13,6 +13,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
@@ -387,8 +388,8 @@ function StationVisualsController.Init()
 end
 
 function StationVisualsController.Start()
-	Workspace.ChildAdded:Connect(onChild)
-	for _, child in Workspace:GetChildren() do
+	CollectionService:GetInstanceAddedSignal("ActiveStation"):Connect(onChild)
+	for _, child in CollectionService:GetTagged("ActiveStation") do
 		onChild(child)
 	end
 

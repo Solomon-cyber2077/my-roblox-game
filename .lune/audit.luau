@@ -325,7 +325,8 @@ table.insert(targets, {
 		local origin = CFrame.new()
 		local train = TrainBuilder.build(origin, nil).model
 		train.Parent = folder
-		local stores = HaulBuilder.stores(folder, origin)
+		local stores, box = HaulBuilder.stores(folder, origin)
+		assert(box.CanCollide and box.CollisionGroup == "Train", "Strongbox can jam the station edge rail")
 		HaulBuilder.stack(stores, {
 			"Sovereign",
 			"SilverWatch",

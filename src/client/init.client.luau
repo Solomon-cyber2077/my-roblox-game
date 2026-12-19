@@ -46,6 +46,7 @@ local ORDER = {
 	"LobbyLampsController",
 	"FootstepController",
 	"DetailController",
+	"StationTrimController",
 	"VoidCurrentController",
 	"MistController",
 	"LobbyIdleController",

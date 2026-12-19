@@ -77,7 +77,7 @@ local function bindDeath(character: Model)
 end
 
 local function station(): Model?
-	for _, child in Workspace:GetChildren() do
+	for _, child in CollectionService:GetTagged("ActiveStation") do
 		if child:IsA("Model") and string.sub(child.Name, 1, 8) == "Station_" then
 			return child
 		end
