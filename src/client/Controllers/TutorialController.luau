@@ -138,9 +138,12 @@ local function happening(when: string, run: any): boolean
 	local status = Session.status()
 	local off = status == "Afield" or status == "Straggler"
 	if when == "RunStart" then
-		return (phase == "Boarding" or phase == "Junction") and (run.nextStop or 1) == 1
+		-- the tutorial ride is under way before Junction ends, so its first cruise counts too
+		return (phase == "Boarding" or phase == "Junction" or (run.intro == true and phase == "Cruise"))
+			and (run.nextStop or 1) == 1
 	elseif when == "OffTrain" then
-		return off
+		-- off for a full second: a moment's flicker at the door as the train docks is not stepping off
+		return off and offSince ~= nil and os.clock() - offSince >= 1
 	elseif when == "AwayFromTrain" then
 		return off and offSince ~= nil and os.clock() - offSince >= T.AwaySeconds
 	elseif when == "NearEdge" then
@@ -233,13 +236,6 @@ local function step(dt: number)
 		seen = {}
 		queue = {}
 		showing = nil
-	end
-	-- no prompts behind the welcome card: they wait until it is answered
-	if Registry.StateController.GetPrivate({ "tutorial", "welcome" }) == true then
-		if panel then
-			panel.Visible = false
-		end
-		return
 	end
 	local status = Session.status()
 	local stop = run.nextStop or 1

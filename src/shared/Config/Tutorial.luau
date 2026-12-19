@@ -214,7 +214,7 @@ return table.freeze({
 			tier = 1,
 			when = "AwayFromTrain",
 			-- the SafeLights are the platform lamps and the train's lights, on tutorial runs only
-			text = "On this ride, the platform and train lights are the only things keeping Hollows back.",
+			text = "The train's lights always keep Hollows back, and on your first runs so do platform lamps.",
 		},
 		{
 			id = "Edge",
@@ -284,13 +284,6 @@ return table.freeze({
 			intro = true,
 			text = "Steam is wearing down the hull here. Hold E on the red mark to seal it with a spare part.",
 			touch = "Steam is wearing down the hull here. Press and hold the red mark to seal it with a part.",
-		},
-		{
-			id = "IntroJunction",
-			tier = 1,
-			when = "Junction",
-			intro = true,
-			text = "On a full line the crew votes here for the next stop, but this ride's route is set.",
 		},
 		{
 			id = "Voting",

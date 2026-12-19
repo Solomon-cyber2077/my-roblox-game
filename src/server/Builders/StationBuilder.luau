@@ -183,7 +183,7 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 	-- off a platform end or the far side of the bed is a fall nobody sees coming
 	local railHeight = Tuning.VoidMist.WallHeight
 	local bedFar, bedNear = trackZ - 7.5, 0.5
-	local stops: { { size: Vector3, at: CFrame } } = {
+	local stops: { { size: Vector3, at: CFrame, crossesTrain: boolean? } } = {
 		{ size = Vector3.new(plan.length, railHeight, 0.4), at = L(0, railHeight / 2 - 6.25, bedFar) },
 	}
 	-- the ends run on across the platform rows, which the yard's side rails (LayoutGen EdgeMark) leave open
@@ -198,6 +198,7 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 		table.insert(stops, {
 			size = Vector3.new(0.4, railHeight, bedNear - bedFar),
 			at = flat(side * endX, railHeight / 2 - 6.25, (bedFar + bedNear) / 2),
+			crossesTrain = true,
 		})
 	end
 	for _, spec in stops do
@@ -209,6 +210,13 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 			{ name = "EdgeRail", transparency = 1, shadow = false }
 		)
 		stop.CanQuery = false
+		if spec.crossesTrain then
+			-- an end stop runs across the track, so it sweeps the length of the train as the stop slides in
+			-- and out (Studio 12-19: it pushed the crew down the cars and off the back). It is solid only
+			-- while the stop is docked (StationService END_STOP).
+			stop:SetAttribute("EndStop", true)
+			stop.CanCollide = false
+		end
 	end
 	for _, part in track:GetChildren() do
 		if part:IsA("BasePart") then

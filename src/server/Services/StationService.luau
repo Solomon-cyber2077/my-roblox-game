@@ -92,6 +92,19 @@ end
 	platform would slide along with it for the whole stop (badly so when a dev skip
 	docks the station mid-brake). Stop the motor, anchor, then zero the motion.
 ]]
+-- The platform-end stops cross the track: solid only while docked, so they never sweep the train.
+local function setEndStops(station: Active, solid: boolean)
+	local track = station.built.model:FindFirstChild("Track")
+	if track == nil then
+		return
+	end
+	for _, part in track:GetChildren() do
+		if part:IsA("BasePart") and part:GetAttribute("EndStop") == true then
+			part.CanCollide = solid
+		end
+	end
+end
+
 -- Docks the station at `cframe` and holds it there on the rail motor. It is not anchored: anchoring a
 -- whole stop (4,000+ welded parts) makes every client rebuild the assembly in one frame, which froze
 -- phones as each stop opened (Studio, Dec 8: 160-630 ms on a desktop per re-anchor, none on release).
@@ -102,9 +115,11 @@ local function anchorAt(station: Active, cframe: CFrame)
 	root.CFrame = cframe
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.AssemblyAngularVelocity = Vector3.zero
+	setEndStops(station, true)
 end
 
 local function release(station: Active)
+	setEndStops(station, false)
 	local root = station.built.root
 	station.prismatic.ActuatorType = Enum.ActuatorType.Motor
 	station.prismatic.Velocity = 0

@@ -849,18 +849,19 @@ do
 	tut.id = "Tutorial"
 	tut.weight = 0
 	tut.length = 216
-	tut.depth = 180
-	tut.containers = { Crate = 5, CoalBin = 2, ToolChest = 1 }
-	tut.looseItems = 5
+	-- owner 12-19: "halving it, literally means halving it": the near half of the stop, 8 of its 15
+	-- tile rows, so the far edge and its sinkhole sit half as far from the train, with half its contents
+	tut.depth = 96
+	tut.containers = { Crate = 3, CoalBin = 1, ToolChest = 1 }
+	tut.looseItems = 3
 	tut.structures = {} -- room for cover between the cottages
 	tut.landmarks = {
-		{ kind = "BookingHall", zones = { "Near" } },
-		{ kind = "House", zones = { "Near", "Mid" } },
-		{ kind = "House", zones = { "Near", "Mid" } },
-		{ kind = "House", zones = { "Mid", "Far" } },
-		{ kind = "House", zones = { "Mid", "Far" } },
+		-- the Near band is a single row at half depth, so the booking hall may stand in Mid too
+		{ kind = "BookingHall", zones = { "Near", "Mid" } },
+		{ kind = "House", zones = { "Near", "Mid", "Far" } },
+		{ kind = "House", zones = { "Near", "Mid", "Far" } },
 	}
-	tut.yardTrees = 3
+	tut.yardTrees = 2
 	-- its own ground shade, one step off the Halt's, so the dressing can tell the two stops apart
 	local palette = table.clone(Archetypes.Halt.palette :: any)
 	local g: { number } = palette.ground
@@ -869,7 +870,7 @@ do
 	tut.terrain = nil
 	tut.village = nil
 	local layout = table.clone(Archetypes.Halt.layout :: any)
-	layout.groundCount = 4
+	layout.groundCount = 2
 	tut.layout = layout
 	Archetypes.Tutorial = tut
 end

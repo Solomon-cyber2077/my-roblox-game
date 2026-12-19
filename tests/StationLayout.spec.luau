@@ -105,8 +105,13 @@ describe("Station layouts", function()
 						end
 					end
 				end
-				-- the tutorial ride's stop is a quarter of the ground, its four cottages the main cover (Config/Stations Tutorial)
-				expect(count).toBeAtLeast(if id == "Tutorial" then 2 else 8)
+				-- the tutorial ride's stop is an eighth of the ground (owner 12-19, half of the old quarter): its
+				-- booking hall and two cottages are the main cover, counted with the props (Config/Stations Tutorial)
+				if id == "Tutorial" then
+					expect(count + #plan.buildings).toBeAtLeast(3)
+				else
+					expect(count).toBeAtLeast(8)
+				end
 				for k, cell in cover do
 					for dx = -1, 1 do
 						for dz = -1, 1 do

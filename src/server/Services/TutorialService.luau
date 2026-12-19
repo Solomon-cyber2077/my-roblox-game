@@ -248,19 +248,15 @@ local function skipped(player: Player, reason: string): boolean
 	return false
 end
 
--- The welcome card: the ride holds at the platform until RIDE ALONG, and leaves on its own after
--- Tuning.Run.Intro.HoldSeconds if the card is never answered (12-19: a new player sat on it while
--- the train left and the stop closed around them).
+-- The tutorial notice: shown while the ride pulls out, gone after Tuning.Run.Intro.NoticeSeconds.
+-- The ride does not wait for it (owner 12-19: the train moves as soon as the player is aboard).
 local function offerWelcome(player: Player)
 	StateService.SetPrivate(player, { "tutorial", "welcome" }, true)
 	TutorialService.Step(player, "welcome_shown")
-	local hold = Tuning.Run.Intro.HoldSeconds or 6
-	Registry.RunDirector.HoldIntro(hold)
-	task.delay(hold, function()
+	TutorialService.Step(player, "ride_along")
+	task.delay(Tuning.Run.Intro.NoticeSeconds or 6, function()
 		if player.Parent and StateService.GetPrivate(player, { "tutorial", "welcome" }) == true then
 			StateService.SetPrivate(player, { "tutorial", "welcome" }, nil)
-			Registry.RunDirector.ReleaseIntro()
-			TutorialService.Step(player, "ride_along")
 		end
 	end)
 end
@@ -346,7 +342,6 @@ function TutorialService.Start()
 		end
 		StateService.SetPrivate(player, { "tutorial", "welcome" }, nil)
 		if ride then
-			Registry.RunDirector.ReleaseIntro()
 			TutorialService.Step(player, "ride_along")
 		elseif Registry.RunDirector.CancelIntro() then
 			local telemetry = Registry.TelemetryService

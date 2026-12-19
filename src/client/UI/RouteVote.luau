@@ -205,7 +205,9 @@ function RouteVote.mount(gui: ScreenGui)
 			task.delay(LINGER_SECONDS + 0.05, render)
 		end
 		local lingering = chosen ~= nil and builtKey ~= nil and os.clock() < lingerUntil
-		local visible = TicketModel.ballotShown(phase, route, Session.isAlive(), lingering)
+		-- no ballot on the tutorial ride: its route is set
+		local visible = State.Get({ "run", "intro" }) ~= true
+			and TicketModel.ballotShown(phase, route, Session.isAlive(), lingering)
 		container.Visible = visible
 		if not visible then
 			board.update({ active = false, tickets = {}, options = {}, votes = {}, vote = castVote })

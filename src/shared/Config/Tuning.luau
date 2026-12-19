@@ -43,9 +43,17 @@ local Tuning = {
 		-- the first visit's tutorial ride (owner, 12-10): a brand-new player alone in the hall is put
 		-- straight on the train for a one-stop scripted run, offered once ever (profile.seenHints
 		-- IntroOffered); SKIP before the stop returns them to the hall. Enabled false: the hall as before
-		-- HoldSeconds: the tutorial notice shows this long at the platform, then it goes and the train leaves
-		-- CruiseSeconds: the tutorial ride's one cruise, fixed (the scripted leak opens a third of the way in)
-		Intro = table.freeze({ Enabled = true, Stops = 1, HoldSeconds = 6, CruiseSeconds = 15 }),
+		-- NoticeSeconds: the tutorial notice stays this long while the train pulls out (no prompts behind it)
+		-- BoardingSeconds / JunctionSeconds: the ride leaves once the player is aboard and skips the vote
+		-- CruiseSeconds: the ride's one cruise, fixed (the scripted leak opens a third of the way in)
+		Intro = table.freeze({
+			Enabled = true,
+			Stops = 1,
+			NoticeSeconds = 6,
+			BoardingSeconds = 1.5,
+			JunctionSeconds = 0.5,
+			CruiseSeconds = 15,
+		}),
 		RunEndSeconds = 12,
 		JoinInProgressMaxStation = 6,
 		RouteOptionCount = 2,

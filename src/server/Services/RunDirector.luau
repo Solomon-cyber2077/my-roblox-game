@@ -56,7 +56,6 @@ type RunState = {
 	runTier: number,
 	cashOut: Types.CashOutOffer?, -- the stop-five cash-out while the junction after it runs
 	cashOutStop: number?, -- the stop of the last cash-out taken this run (first-run ones are stop 1)
-	introHoldUntil: number?, -- the tutorial ride waits in Boarding until this (or until released)
 	intro: boolean, -- the first visit's one-stop tutorial ride (Tuning.Run.Intro)
 	cashedOut: { [string]: string }, -- user id -> display name of everyone who cashed out this run
 	lastArchetype: string?,
@@ -99,7 +98,6 @@ local state: RunState = {
 	runTier = 1,
 	cashOut = nil,
 	intro = false,
-	introHoldUntil = nil,
 	cashedOut = {},
 	lastArchetype = nil,
 	chosen = nil,
@@ -160,6 +158,7 @@ local function context(): RunRules.Context
 		chaseSeconds = if state.params then state.params.chaseWindow + state.params.whistleHold else 6,
 		holdCountdown = Registry.LobbyService.HoldCountdown(),
 		firstJunction = state.tutorial == 1 and state.nextStop == 1,
+		intro = state.intro,
 	}
 end
 
@@ -210,7 +209,6 @@ local function cleanupRun()
 	state.cashOutStop = nil
 	StateService.Set({ "run", "cashOutStop" }, nil)
 	state.intro = false
-	state.introHoldUntil = nil
 	StateService.Set({ "run", "intro" }, nil)
 	state.cashedOut = {}
 	StateService.Set({ "run", "cashedOut" }, nil)
@@ -750,13 +748,6 @@ local function tick()
 			Safe.call("RunDirector.depart", depart)
 		end
 	end
-	-- the tutorial ride stays at the platform until the welcome card is answered or its wait runs out
-	if state.phase == "Boarding" and state.introHoldUntil then
-		if now() < state.introHoldUntil then
-			return
-		end
-		state.introHoldUntil = nil
-	end
 	local deadline = if state.phase == "Departure"
 		then state.resolutionEndsAt or state.endsAt
 		else state.endsAt
@@ -970,18 +961,6 @@ function RunDirector.LaunchIntro(player: Player): boolean
 		return false
 	end
 	return true
-end
-
--- Keeps the tutorial ride in Boarding for at most `seconds` (TutorialService, while the welcome card is up).
-function RunDirector.HoldIntro(seconds: number)
-	if state.intro and state.phase == "Boarding" then
-		state.introHoldUntil = now() + seconds
-	end
-end
-
--- The welcome card was answered: the held tutorial ride leaves now.
-function RunDirector.ReleaseIntro()
-	state.introHoldUntil = nil
 end
 
 function RunDirector.IsIntro(): boolean
