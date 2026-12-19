@@ -863,7 +863,7 @@ do
 		{ kind = "House", zones = { "Near", "Mid" } },
 		{ kind = "House", zones = { "Near", "Mid" } },
 		{ kind = "House", zones = { "Mid", "Far" } },
-		{ kind = "House", zones = { "Mid", "Far" } },
+		{ kind = "House", zones = { "Near", "Mid", "Far" } },
 	}
 	tut.yardTrees = 3
 	-- its own ground shade, one step off the Halt's, so the dressing can tell the two stops apart
@@ -871,8 +871,12 @@ do
 	local g: { number } = palette.ground
 	palette.ground = { g[1] + 1, g[2], g[3] }
 	tut.palette = palette
-	-- one gentle field bank at the far end, the last dead end climbing it to the sinkhole edge
-	tut.terrain = { steps = { { kind = "Bank", row = 13, rows = 1, rise = 2 } } }
+	-- three levels: the platform, a field bank up to the pond, and a stone terrace wall to the back lane
+	local steps: { TerrainStep } = {
+		{ kind = "Bank", row = 6, rows = 1, rise = 3 },
+		{ kind = "Wall", row = 10, rise = 4 },
+	}
+	tut.terrain = { steps = steps } :: Terrain
 	tut.village = nil
 	local layout = table.clone(Archetypes.Halt.layout :: any)
 	layout.groundCount = 4

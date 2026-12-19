@@ -2147,6 +2147,7 @@ function LayoutGen.generate(archetypeId: string, seed: number, lootMul: number, 
 					and occupancy[index(nx, nz)] == 0
 					and not bankRow[nz]
 					and not walled(gx, gz, nx, nz)
+					and not keepClear[index(gx, gz)] -- a lane over the payroll's spot keeps it clear
 				then
 					local x = tileX(gx) + dir[1] * (tile / 2 - G.PostInset)
 					local z = tileZ(gz) + dir[2] * (tile / 2 - G.PostInset)
