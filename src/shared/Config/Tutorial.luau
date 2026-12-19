@@ -183,7 +183,7 @@ return table.freeze({
 	}),
 
 	-- Shown to a crew member riding below their own tier (Logic/Tutorial.crewTier).
-	NewHandPace = "Riding at a new Hand's pace.",
+	NewHandPace = "The train is keeping to a new Hand's pace for this run.",
 
 	-- ROUGH DRAFT: the owner rewrites these freely. Order is the order they queue in.
 	Prompts = table.freeze({
@@ -192,64 +192,65 @@ return table.freeze({
 			id = "Move",
 			tier = 1,
 			when = "RunStart",
-			text = "WASD to move. Hold SHIFT to sprint.",
-			touch = "Move with the left stick. Tap RUN to sprint, tap again to walk.",
+			text = "Walk with W, A, S and D, and hold Shift to run.",
+			touch = "Walk with the stick on the left, and tap RUN to run or to walk again.",
 		},
 		{
 			id = "Loot",
 			tier = 1,
 			when = "OffTrain",
-			text = "Search crates and bags with E until the bell. Coal and parts go back aboard.",
-			touch = "Tap crates and bags to search them until the bell. Coal and parts go back aboard.",
+			text = "Search crates and bags with E, and carry any coal and parts back to the train.",
+			touch = "Tap crates and bags to search them, and carry any coal and parts back to the train.",
 		},
 		{
 			id = "Drop",
 			tier = 1,
 			when = "Full", -- the first time the backpack is full (clutter list E2)
-			text = "Right-click an item in your backpack to drop it.",
-			touch = "Press and hold an item in your backpack to drop it.",
+			text = "Your backpack is full, so right-click an item in it to drop what you no longer need.",
+			touch = "Your backpack is full, so press and hold an item in it to drop what you no longer need.",
 		},
 		{
 			id = "Light",
 			tier = 1,
 			when = "AwayFromTrain",
 			-- the SafeLights are the platform lamps and the train's lights, on tutorial runs only
-			text = "On this ride, platform lamps and train lights keep Hollows back. Past them, nothing does.",
+			text = "On this ride the lamps and train lights hold Hollows back, though nothing does past them.",
 		},
 		{
 			id = "Edge",
 			tier = 1,
 			when = "NearEdge",
-			text = "The far edge drops into a sinkhole, and the mist there hurts. Keep back from it.",
+			text = "The far edge falls into a sinkhole whose mist will harm you, so keep well back from it.",
 		},
 		{
 			id = "Face",
 			tier = 1,
 			when = "Stalked",
 			skipIntro = true, -- owner 12-10: a tutorial-only rule, cut from the tutorial ride
-			text = "Face it and it stops. Staring only buys time, and a quick look back doesn't count.",
+			text = "A Hollow stands still while you face it, though a passing glance will not hold it long.",
 		},
 		{
 			id = "Bell",
 			tier = 1,
 			when = "BackAboard",
-			text = "Ready to leave? Ring the bell by the saloon's platform door and the train pulls out.",
-			touch = "Ready to leave? Tap the bell by the saloon's platform door and the train pulls out.",
+			text = "When you are ready to leave, ring the bell beside the saloon's platform door.",
+			touch = "When you are ready to leave, tap the bell beside the saloon's platform door.",
 		},
 		{
 			id = "Firebox",
 			tier = 1,
 			when = "Stoke",
-			text = "Long ride? Stoke the fire on the footplate: click where it burns dull, walk to step back.",
-			touch = "Long ride? Stoke the fire on the footplate: tap where it burns dull, walk to step back.",
+			skipIntro = true, -- one short stop: the fire needs no tending on the tutorial ride
+			text = "On a long ride, stoke the fire on the footplate by clicking wherever it burns dull.",
+			touch = "On a long ride, stoke the fire on the footplate by tapping wherever it burns dull.",
 		},
 		-- run 2: the skill check
 		{
 			id = "SkillCheck",
 			tier = 2,
 			when = "Grabbed",
-			text = "Press {KEY} when the marker is on the amber.",
-			touch = "Tap when the marker is on the amber.",
+			text = "Press {KEY} as the marker crosses the amber.",
+			touch = "Tap as the marker crosses the amber.",
 			inline = true,
 		},
 		-- run 3: the hull, leaks, stamina, voting
@@ -257,7 +258,7 @@ return table.freeze({
 			id = "Hull",
 			tier = 3,
 			when = "Cruise",
-			text = "Watch the hull. Repair it with parts at the Workbench.",
+			text = "Keep an eye on the hull, and repair it with parts at the Workbench.",
 		},
 		{
 			id = "Leaks",
@@ -265,13 +266,13 @@ return table.freeze({
 			tier = 1,
 			when = "Leak",
 			skipIntro = true,
-			text = "A steam leak! Follow the red ! and patch it with a part before it drains the hull.",
+			text = "A steam leak has opened aboard, so follow the red mark and seal it with a part.",
 		},
 		{
 			id = "LastLightLeak",
 			tier = 1,
 			when = "LastLightLeak",
-			text = "The Last Light is leaking! Fix it at the Workshop's workbench with parts.",
+			text = "The Last Light car is leaking and needs parts brought to the Workshop's workbench.",
 			anyRun = true,
 			skipIntro = true,
 		},
@@ -281,28 +282,21 @@ return table.freeze({
 			tier = 1,
 			when = "Leak",
 			intro = true,
-			text = "Steam is escaping in this car. Hold E on the red mark to seal it with a spare part.",
-			touch = "Steam is escaping in this car. Press and hold the red mark to seal it with a spare part.",
-		},
-		{
-			id = "IntroHull",
-			tier = 1,
-			when = "Leak",
-			intro = true,
-			text = "Open leaks wear the hull down. Seal one on the spot, or take parts to the Workbench.",
+			text = "Steam is wearing down the hull here. Hold E on the red mark to seal it with a spare part.",
+			touch = "Steam is wearing down the hull here. Press and hold the red mark to seal it with a part.",
 		},
 		{
 			id = "IntroJunction",
 			tier = 1,
 			when = "Junction",
 			intro = true,
-			text = "Crews usually vote on the next stop here. This time the route is already set.",
+			text = "On a full line the crew votes here for the next stop, but this ride's route is set.",
 		},
 		{
 			id = "Voting",
 			tier = 3,
 			when = "Junction",
-			text = "Choose a ticket to vote for the next stop. More danger, better loot.",
+			text = "Choose a ticket to vote for the next stop. The more dangerous stops hold the better loot.",
 			inline = true,
 		},
 	} :: { Prompt }),

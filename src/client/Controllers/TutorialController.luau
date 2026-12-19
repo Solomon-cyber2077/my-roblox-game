@@ -93,21 +93,23 @@ local function textOf(id: string): string
 end
 
 local function build(slot: Frame)
-	local plate = Ui.panel({
+	-- a plain dark plate: the words are the point, not the frame
+	local plate = Ui.new("Frame", {
 		Name = "TutorialPrompt",
 		Size = UDim2.fromScale(1, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = Theme.Color.steel,
-		BackgroundTransparency = 0.12,
+		BackgroundTransparency = 0.08,
+		BorderSizePixel = 0,
 		Visible = false,
 		Parent = slot,
 	})
+	Ui.corner(6).Parent = plate
 	Ui.padding(8, 10).Parent = plate
-	Ui.stroke(Theme.Color.brass, 1, 0.25).Parent = plate
 	local text = Ui.text({
 		Text = "",
 		Font = Theme.Font.bodyBold,
-		TextSize = 15,
+		TextSize = 16,
 		Color = Theme.Color.white,
 		Size = UDim2.fromScale(1, 0),
 	})
@@ -231,6 +233,13 @@ local function step(dt: number)
 		seen = {}
 		queue = {}
 		showing = nil
+	end
+	-- no prompts behind the welcome card: they wait until it is answered
+	if Registry.StateController.GetPrivate({ "tutorial", "welcome" }) == true then
+		if panel then
+			panel.Visible = false
+		end
+		return
 	end
 	local status = Session.status()
 	local stop = run.nextStop or 1

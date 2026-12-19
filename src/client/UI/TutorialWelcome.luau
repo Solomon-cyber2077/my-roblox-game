@@ -12,19 +12,25 @@ local Ui = require(script.Parent.Ui)
 
 local TutorialWelcome = {}
 
-local WIDTH, HEIGHT = 470, 156
-local COMPACT = { maxWidth = 400, minWidth = 280, height = 152, pad = 12, margin = 8 }
+local WIDTH, HEIGHT = 470, 176
+local COMPACT = { maxWidth = 400, minWidth = 280, height = 172, pad = 12, margin = 8 }
 
 function TutorialWelcome.mount(gui: ScreenGui)
 	local answered = false
-	local card = Ui.ticket({
+	-- a plain dark plate, the same as the tutorial prompts: no card art to read past
+	local card = Ui.new("Frame", {
 		Name = "TutorialWelcome",
 		Visible = false,
+		BackgroundColor3 = Theme.Color.steel,
+		BackgroundTransparency = 0.08,
+		BorderSizePixel = 0,
 		Parent = gui,
 	})
+	Ui.corner(6).Parent = card
 	local body = Ui.text({
-		Text = "This train leaves now. Ride along for one stop to learn the ropes.",
-		Color = Theme.Color.ink,
+		Text = "Every new Hand rides a single stop with the Company before joining a full line. "
+			.. "The train will wait at the platform until you are ready.",
+		Color = Theme.Color.white,
 		Wrapped = true,
 		YAlign = Enum.TextYAlignment.Top,
 	})

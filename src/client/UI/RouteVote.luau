@@ -285,7 +285,10 @@ function RouteVote.mount(gui: ScreenGui)
 		end
 		updateStamps(votes)
 		-- a new hand's first votes: the strip says what the tickets are for until the vote is in
-		local teach = if mine == nil then Tutorial.inline("Voting", State.Get({ "run", "tutorial" })) else nil
+		-- not on the tutorial ride: its route is set, and its own junction prompt says so
+		local teach = if mine == nil and State.Get({ "run", "intro" }) ~= true
+			then Tutorial.inline("Voting", State.Get({ "run", "tutorial" }))
+			else nil
 		tieNote.Text = if chosen
 			then ""
 			else TicketModel.tieNote(votes, options) or (if teach then teach.text else "")
