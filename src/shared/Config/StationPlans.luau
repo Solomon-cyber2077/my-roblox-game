@@ -955,6 +955,52 @@ local FULL: { [string]: Full } = {
 		more = 22,
 	},
 }
+-- The tutorial's stop (Config/Stations Tutorial: a woven layout of Cowgate, 18 x 15 tiles). The lane
+-- climbs from the booking hall and bends east so the train drops out of sight, then runs on to the back
+-- lane by the far edge; the west lane loops back to the platform past the duck pond; three short dead
+-- ends hold the best loot, one of them up the field bank under the sinkhole edge; one alley is closed by a fallen
+-- wall.
+Plans.Tutorial = {
+	theme = "farm halt, woven",
+	streets = {
+		road(2, 1, 16),
+		{ along = "z", x = 8, z = 3, to = 5, w = 2, main = true },
+		{ along = "x", x = 8, z = 6, to = 12, w = 2, main = true },
+		{ along = "z", x = 11, z = 8, to = 12, main = true },
+		-- the west loop, past the pond and back down to the platform
+		road(12, 4, 10),
+		{ along = "z", x = 4, z = 3, to = 11 },
+		-- the dead ends: two east off the lane, and the payroll's nook up the bank under the edge
+		road(5, 10, 15),
+		road(10, 12, 15),
+		road(13, 8, 10),
+	},
+	-- the closed alley between the pond and the west lane's cottages
+	keep = { { 5, 10, 1, 1 } },
+	pieces = {
+		{ kind = "WaterTower", x = 14, z = 8, w = 2, d = 2 },
+		{ kind = "Pond", x = 5, z = 8, w = 3, d = 2 },
+		{ kind = "AlleyFall", x = 5, z = 10, w = 1, d = 1 },
+	},
+	homes = { BookingHall = { 5, 3 }, House = { 11, 3 } },
+	shells = { max = 14, widths = { 1 }, depth = 2, styles = { "Cottage" }, join = 0.9, open = 0 },
+	planting = {
+		{ kind = "Single", species = { "Willow" }, x = 8, z = 9, forms = { 2, 3 } },
+		{ kind = "Belt", species = { "Oak", "Ash", "Elm" }, chance = 0.45 },
+	},
+	props = {
+		{ kind = "Pump", x = 7.4, z = 2.6, rot = 0 },
+		{ kind = "Haystack", x = 9, z = 10.4, rot = 0 },
+	},
+	yards = {
+		backland = { "Ricks", "Pens", "Garden", "Stables" },
+		more = 6,
+		trees = 8,
+		species = { "Apple", "Oak", "Elm", "Willow" },
+		edge = 2,
+	},
+}
+
 for id, full in FULL do
 	Plans[id].full = table.freeze(full)
 end

@@ -82,6 +82,9 @@ describe("Station reach", function()
 
 	it("leaves no walkable ground cut off from the platform", function()
 		eachPlan(function(id, _, plan)
+			if Stations.isTwin(id) then
+				return -- a woven layout (the twins and the tutorial's stop) is held to its own spec (WovenStations): its edge ring is shut on purpose
+			end
 			local reach = StationReach.measure(plan)
 			for gz = plan.safeRows, plan.rows - 1 do
 				for gx = 0, plan.cols - 1 do

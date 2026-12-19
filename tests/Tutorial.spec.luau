@@ -108,7 +108,7 @@ describe("Tutorial stop 1 in the bigger stations", function()
 						end
 					end
 					-- pools across the yard, and the dark between them for the teaching Hollow
-					expect(pools).toBeAtLeast(if id == "Tutorial" then 2 else 6) -- the ride's stop, half depth since 12-19
+					expect(pools).toBeAtLeast(if id == "Tutorial" then 3 else 6) -- the ride's small stop
 					expect(pools).toBeAtMost(Stations.Lamps.YardMax)
 					expect(rails).toBeGreaterThan(20)
 				end

@@ -157,6 +157,9 @@ end)
 describe("Every stop's ground", function()
 	it("places every building and structure it places on the flat", function()
 		for _, id in Stations.Order do
+			if Stations.isTwin(id) then
+				continue -- a woven layout (the twins and the tutorial's stop) is held to its own spec (WovenStations): it is never laid out flat
+			end
 			for seed = 1, SEEDS do
 				local flat = LayoutGen.generate(id, seed * 7919 + 11, 1.35, {})
 				local plan = LayoutGen.generate(id, seed * 7919 + 11, 1.35, ON)

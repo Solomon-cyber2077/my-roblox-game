@@ -33,8 +33,8 @@ end
 function Woven.group(id: string, config: any?): (string?, string)
 	local cfg = config or WovenConfig
 	local base = Stations.baseOf(id)
-	if not cfg.Enabled then
-		return nil, base
+	if not cfg.Enabled or id == "Tutorial" then
+		return nil, base -- the tutorial's stop is laid out woven but is neither half of the split
 	end
 	if Stations.isTwin(id) then
 		return "woven", base

@@ -848,29 +848,34 @@ do
 	local tut = table.clone(Archetypes.Halt) :: any
 	tut.id = "Tutorial"
 	tut.weight = 0
+	-- owner 12-19: back to this size (a quarter of Cowgate's ground), laid out as a woven stop: a woven
+	-- layout of Cowgate (base Halt: its looks and remake switches, the twins' Yard and Grounds parts, yard
+	-- walls, its own street plan Config/StationPlans Tutorial). Never offered: Woven.pick only picks twins
+	-- of Config/Woven Bases, and Woven.group leaves it out of the split.
+	tut.base = "Halt"
 	tut.length = 216
-	-- owner 12-19: "halving it, literally means halving it": the near half of the stop, 8 of its 15
-	-- tile rows, so the far edge and its sinkhole sit half as far from the train, with half its contents
-	tut.depth = 96
-	tut.containers = { Crate = 3, CoalBin = 1, ToolChest = 1 }
-	tut.looseItems = 3
-	tut.structures = {} -- room for cover between the cottages
+	tut.depth = 180
+	tut.containers = { Crate = 5, CoalBin = 2, ToolChest = 1 }
+	tut.looseItems = 5
+	tut.structures = {} -- the plan's pieces and closed cottages are the cover
 	tut.landmarks = {
-		-- the Near band is a single row at half depth, so the booking hall may stand in Mid too
-		{ kind = "BookingHall", zones = { "Near", "Mid" } },
-		{ kind = "House", zones = { "Near", "Mid", "Far" } },
-		{ kind = "House", zones = { "Near", "Mid", "Far" } },
+		{ kind = "BookingHall", zones = { "Near" } },
+		{ kind = "House", zones = { "Near", "Mid" } },
+		{ kind = "House", zones = { "Near", "Mid" } },
+		{ kind = "House", zones = { "Mid", "Far" } },
+		{ kind = "House", zones = { "Mid", "Far" } },
 	}
-	tut.yardTrees = 2
+	tut.yardTrees = 3
 	-- its own ground shade, one step off the Halt's, so the dressing can tell the two stops apart
 	local palette = table.clone(Archetypes.Halt.palette :: any)
 	local g: { number } = palette.ground
 	palette.ground = { g[1] + 1, g[2], g[3] }
 	tut.palette = palette
-	tut.terrain = nil
+	-- one gentle field bank at the far end, the last dead end climbing it to the sinkhole edge
+	tut.terrain = { steps = { { kind = "Bank", row = 13, rows = 1, rise = 2 } } }
 	tut.village = nil
 	local layout = table.clone(Archetypes.Halt.layout :: any)
-	layout.groundCount = 2
+	layout.groundCount = 4
 	tut.layout = layout
 	Archetypes.Tutorial = tut
 end

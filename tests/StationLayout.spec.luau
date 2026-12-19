@@ -71,6 +71,9 @@ describe("Station layouts", function()
 
 	it("stands cover in a rhythm a Hollow can always walk round", function()
 		for _, id in laidOut() do
+			if Stations.isTwin(id) then
+				continue -- a woven layout (the twins and the tutorial's stop) is held to its own spec (WovenStations): its cover is the walled frontage
+			end
 			local arch = Stations.List[id]
 			local kinds = {}
 			for _, list in { arch.layout.cover, arch.layout.sights or {} } do
@@ -105,13 +108,8 @@ describe("Station layouts", function()
 						end
 					end
 				end
-				-- the tutorial ride's stop is an eighth of the ground (owner 12-19, half of the old quarter): its
-				-- booking hall and two cottages are the main cover, counted with the props (Config/Stations Tutorial)
-				if id == "Tutorial" then
-					expect(count + #plan.buildings).toBeAtLeast(3)
-				else
-					expect(count).toBeAtLeast(8)
-				end
+				-- the tutorial ride's stop is a quarter of the ground, its cottages the main cover (Config/Stations Tutorial)
+				expect(count).toBeAtLeast(if id == "Tutorial" then 2 else 8)
 				for k, cell in cover do
 					for dx = -1, 1 do
 						for dz = -1, 1 do
@@ -200,6 +198,9 @@ describe("Station layouts", function()
 
 	it("keeps the very back clear for the payroll crate", function()
 		for _, id in Stations.Order do
+			if Stations.isTwin(id) then
+				continue -- a woven layout (the twins and the tutorial's stop) is held to its own spec (WovenStations): its garden walls line the payroll's nook
+			end
 			for seed = 1, 4 do
 				local plan = LayoutGen.generate(id, seed * 29, 1)
 				local spot = plan.payroll

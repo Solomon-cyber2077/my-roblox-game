@@ -14,8 +14,12 @@ local SOLO_CARRY = 13.65 / Tuning.Crew.WalkSpeed
 local cache: { { id: string, plan: any } } = {}
 local function eachTwin(fn: (string, any) -> ())
 	if #cache == 0 then
+		local ids = {}
 		for _, base in WovenConfig.Bases do
-			local id = base .. WovenConfig.Suffix
+			table.insert(ids, base .. WovenConfig.Suffix)
+		end
+		table.insert(ids, "Tutorial") -- the tutorial's stop is laid out woven too (Config/Stations)
+		for _, id in ids do
 			for seed = 1, SEEDS do
 				table.insert(cache, { id = id, plan = LayoutGen.generate(id, seed * 7919 + 11, 1.35) })
 			end
@@ -142,6 +146,32 @@ describe("Woven stations", function()
 		end)
 	end)
 
+	it("leaves the payroll's spot at the back clear of anything built, dropped or stood", function()
+		eachTwin(function(id, plan)
+			local spot = plan.payroll
+			if spot == nil then
+				return
+			end
+			local gx, gz = StationReach.tileOf(plan, spot.x, spot.z)
+			local half = Stations.Payroll.HalfTiles
+			for _, list in { plan.structures, plan.buildings } do
+				for _, b in list do
+					if b.gz <= gz and b.gz + b.d > gz and b.gx <= gx + half and b.gx + b.w > gx - half then
+						error(`{id}: a {b.kind} stands on the payroll's spot`)
+					end
+				end
+			end
+			for _, list in { plan.props, plan.containers, plan.loose } do
+				for _, t in list do
+					local tx, tz = StationReach.tileOf(plan, t.x, t.z)
+					if t.slab ~= 1 and tz == gz and math.abs(tx - gx) <= half then
+						error(`{id}: something lies on the payroll's spot`)
+					end
+				end
+			end
+		end)
+	end)
+
 	it("marks the main street where the Ember Watcher may never land", function()
 		eachTwin(function(id, plan)
 			expect(plan.noTeleport ~= nil).toBe(true)
@@ -172,7 +202,9 @@ describe("Woven stations", function()
 				end
 			end
 			local share = #plan.buildings / (#plan.buildings + shells)
-			if share < 0.2 or share > 0.55 then
+			-- the tutorial's stop keeps its four walk-in cottages (owner 12-10: more enterable houses there)
+			local most = if id == "Tutorial" then 0.6 else 0.55
+			if share < 0.2 or share > most then
 				error(`{id}: {#plan.buildings} walk-in of {#plan.buildings + shells}`)
 			end
 		end)
