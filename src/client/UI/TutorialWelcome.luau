@@ -28,15 +28,15 @@ function TutorialWelcome.mount(gui: ScreenGui)
 	})
 	Ui.corner(6).Parent = card
 	local body = Ui.text({
-		Text = "Every new Hand rides a single stop with the Company before joining a full line. "
-			.. "The train will wait at the platform until you are ready.",
+		Text = "This is the tutorial, a single stop with the Company before your first full line, "
+			.. "and the train leaves in a few seconds.",
 		Color = Theme.Color.white,
 		Wrapped = true,
 		YAlign = Enum.TextYAlignment.Top,
 	})
 	body.Parent = card
 
-	local rideAlong = Ui.button("RIDE ALONG", "Primary", function()
+	local rideAlong = Ui.button("BEGIN NOW", "Primary", function()
 		if not card.Visible or answered then
 			return
 		end
