@@ -1,9 +1,11 @@
 --!strict
 --[[
-	The tutorial notice: one line near the top of the screen while the tutorial ride waits at the
-	platform (Tuning.Run.Intro.HoldSeconds). No button: it goes when the train leaves.
+	The tutorial notice: one line near the top of the screen as the tutorial ride pulls out
+	(Tuning.Run.Intro.NoticeSeconds). No button. Once it is on screen the server hears so (TutorialNotice),
+	which is when the tutorial funnel counts it shown.
 ]]
 
+local Net = require(script.Parent.Parent.Net)
 local Registry = require(script.Parent.Parent.Registry)
 local Theme = require(script.Parent.Theme)
 local Ui = require(script.Parent.Ui)
@@ -30,7 +32,7 @@ function TutorialWelcome.mount(gui: ScreenGui)
 	Ui.corner(6).Parent = card
 	Ui.padding(8, 12).Parent = card
 	local body = Ui.text({
-		Text = "This is the tutorial, a single stop with the Company, and the train leaves in a moment.",
+		Text = "This is the tutorial, a single stop with the Company.",
 		Font = Theme.Font.bodyBold,
 		TextSize = 16,
 		Color = Theme.Color.white,
@@ -42,7 +44,16 @@ function TutorialWelcome.mount(gui: ScreenGui)
 	body.Parent = card
 
 	Registry.StateController.Observe("private", { "tutorial", "welcome" }, function(welcome: any)
-		card.Visible = welcome == true
+		local shown = welcome == true
+		if shown and not card.Visible then
+			-- after the frame it is drawn in, so the receipt means it reached the screen
+			task.defer(function()
+				if card.Visible and card.AbsoluteSize.Y > 0 then
+					Net.Fire("TutorialNotice")
+				end
+			end)
+		end
+		card.Visible = shown
 	end)
 end
 

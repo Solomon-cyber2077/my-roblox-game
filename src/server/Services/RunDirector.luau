@@ -967,18 +967,6 @@ function RunDirector.IsIntro(): boolean
 	return state.intro
 end
 
--- SKIP on the tutorial ride, before its stop: the run is called off and the crew walk into the hall.
-function RunDirector.CancelIntro(): boolean
-	if not state.intro or not RunRules.isRunPhase(state.phase) or state.phase == "Dwell" then
-		return false
-	end
-	if state.phase ~= "Boarding" and state.phase ~= "Junction" and state.phase ~= "Cruise" then
-		return false
-	end
-	transition("Lobby", nil)
-	return true
-end
-
 function RunDirector.Phase(): Phase
 	return state.phase
 end

@@ -358,15 +358,7 @@ function TelemetryService.TutorialStep(player: Player, name: string)
 		return
 	end
 	keep(player, "tutorial_step", 1, { name, TelemetryService.Device(player) })
-	if name == "ride_along" then
-		TelemetryService.Event(player, "tutorial_choice", 1, { name, TelemetryService.Device(player) })
-	end
 	milestone(player, "tutorial", step)
-end
-
-function TelemetryService.TutorialSkipped(player: Player)
-	keep(player, "tutorial_skipped", 1, { "welcome", TelemetryService.Device(player) })
-	TelemetryService.Event(player, "tutorial_choice", 1, { "skipped", TelemetryService.Device(player) })
 end
 
 -- A team test account (Tuning.Telemetry.TeamUserIds) or any Studio session.
