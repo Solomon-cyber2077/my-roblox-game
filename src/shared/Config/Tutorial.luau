@@ -156,7 +156,7 @@ return table.freeze({
 	-- is off (Config/Experiments); E2's arm decides while it runs. A harmless Stalker appears in
 	-- sight of a crew member off the train, holds the Stalk freeze, then withdraws at walking pace.
 	Sighting = table.freeze({
-		Enabled = true,
+		Enabled = false, -- owner 12-19: removed from the first run
 		Kind = "Stalker",
 		Near = 15, -- studs from that player: inside Visibility RadiusMin 18 at every setting
 		Far = 17,
@@ -192,8 +192,8 @@ return table.freeze({
 			id = "Move",
 			tier = 1,
 			when = "RunStart",
-			text = "Walk with W, A, S and D, and hold Shift to run.",
-			touch = "Walk with the stick on the left, and tap RUN to run or to walk again.",
+			text = "Hold Shift to run.",
+			touch = "Tap RUN to run, and tap it again to walk.",
 		},
 		{
 			id = "Loot",
@@ -206,21 +206,21 @@ return table.freeze({
 			id = "Drop",
 			tier = 1,
 			when = "Full", -- the first time the backpack is full (clutter list E2)
-			text = "Your backpack is full, so right-click an item in it to drop what you no longer need.",
-			touch = "Your backpack is full, so press and hold an item in it to drop what you no longer need.",
+			text = "Your backpack is full, so take it back to the train or drop what you do not need.",
+			touch = "Your backpack is full, so take it back to the train or drop what you do not need.",
 		},
 		{
 			id = "Light",
 			tier = 1,
 			when = "AwayFromTrain",
 			-- the SafeLights are the platform lamps and the train's lights, on tutorial runs only
-			text = "On this ride the lamps and train lights hold Hollows back, though nothing does past them.",
+			text = "On this ride, the platform lights are the only thing that keeps the Hollows back.",
 		},
 		{
 			id = "Edge",
 			tier = 1,
 			when = "NearEdge",
-			text = "The far edge falls into a sinkhole whose mist will harm you, so keep well back from it.",
+			text = "The far edge falls into a sinkhole. The mist that comes from it will harm you.",
 		},
 		{
 			id = "Face",
