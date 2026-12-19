@@ -147,6 +147,7 @@ local function complete(rq: NpcQuest.RunQuest, deliveredBy: Player?): boolean
 						name = def.name,
 						role = def.role,
 						text = credit.story,
+						mabelCompletion = rq.npc == "Mabel",
 					})
 					deliveredStory = deliveredStory or player == deliveredBy
 				end

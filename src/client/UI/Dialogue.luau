@@ -10,6 +10,7 @@ local Ui = require(script.Parent.Ui)
 local Dialogue = {}
 
 local SECONDS = 2.5
+local MABEL_COMPLETION_SECONDS = 10
 local REPLY_ACTION = "LTO_WalkUpReply"
 
 function Dialogue.mount(gui: ScreenGui)
@@ -62,7 +63,7 @@ function Dialogue.mount(gui: ScreenGui)
 	end
 	reply.Activated:Connect(answer)
 
-	local function show(text: string, canReply: boolean)
+	local function show(text: string, canReply: boolean, duration: number?)
 		generation += 1
 		local current = generation
 		clear()
@@ -83,15 +84,15 @@ function Dialogue.mount(gui: ScreenGui)
 				return Enum.ContextActionResult.Pass
 			end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.R, Enum.KeyCode.ButtonY)
 		end
-		task.delay(SECONDS, function()
+		task.delay(duration or SECONDS, function()
 			if generation == current then
 				clear()
 			end
 		end)
 	end
 
-	Net.On("Dialogue", function(payload: { text: string })
-		show(payload.text, false)
+	Net.On("Dialogue", function(payload: { text: string, mabelCompletion: boolean? })
+		show(payload.text, false, if payload.mabelCompletion then MABEL_COMPLETION_SECONDS else nil)
 	end)
 	Net.On("WalkUp", function(payload: { text: string })
 		show(payload.text, true)

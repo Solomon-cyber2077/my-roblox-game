@@ -90,9 +90,15 @@ local function inRun(player: Player): boolean
 	return RunRules.isRunPhase(phase() :: any) and Registry.CrewService.IsMember(player)
 end
 
-local function say(player: Player, npcId: string, text: string)
+local function say(player: Player, npcId: string, text: string, completed: boolean?)
 	local def = Npcs.List[npcId]
-	NetService.Fire("Dialogue", player, { npc = npcId, name = def.name, role = def.role, text = text })
+	NetService.Fire("Dialogue", player, {
+		npc = npcId,
+		name = def.name,
+		role = def.role,
+		text = text,
+		mabelCompletion = completed and npcId == "Mabel",
+	})
 end
 
 local function accept()
@@ -151,9 +157,9 @@ local function complete(deliveredBy: Player)
 				end)
 			end
 			if player == deliveredBy then
-				say(player, e.npc, `{e.lines.thanks} {quest.story}`)
+				say(player, e.npc, `{e.lines.thanks} {quest.story}`, true)
 			elseif advances then
-				say(player, e.npc, quest.story)
+				say(player, e.npc, quest.story, true)
 			else
 				say(player, e.npc, e.lines.helper)
 			end

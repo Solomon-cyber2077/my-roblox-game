@@ -44,7 +44,7 @@ return table.freeze({
 	}),
 
 	Train = table.freeze({
-		Bulb = fixture(AMBER, 0.6, 11),
+		Bulb = fixture(AMBER, 0.54, 11),
 		BoardLantern = fixture(AMBER, 0.4, 12), -- over the route board's tickets
 		Firebox = fixture(COALS, 1.0, 13),
 		Banker = fixture(AMBER, 0.55, 9),
@@ -54,9 +54,8 @@ return table.freeze({
 		GaugeLamp = fixture(AMBER, 0.45, 7),
 		-- the footplate's hanging lamp (owner 2026-12-16: "illuminates at an amber hue, enough so that players
 		-- can see the room while keeping dark corners and edges"): reach about the cab's width, with shadows
-		CabLamp = fixture(AMBER, 0.525, 10, true),
-		-- the saloon ceiling's square lanterns: the hall's back-wall lamp light (Hall.Gooseneck's gas
-		-- colour and strength), reach cut to a car's width
-		Lantern = fixture(GAS, 0.95, 20, true),
+		CabLamp = fixture(AMBER, 0.4725, 10, true),
+		-- Saloon ceiling lanterns use the hall's gas colour and reach across a car.
+		Lantern = fixture(GAS, 0.855, 20, true),
 	}),
 })
