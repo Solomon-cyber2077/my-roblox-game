@@ -139,6 +139,7 @@ local Vocab = table.freeze({
 		"stoking", -- a shovelful on the firebox (Logic/Stoking)
 		"fall_rescue", -- a tutorial-run fall put back on solid ground (CrewService)
 		"auto_start", -- a first visit readied by the hall after sitting idle (LobbyService)
+		"tutorial_replay", -- asked Mrs. Pell at the tea room for the tutorial ride (TutorialService.Replay)
 		"roblox_menu", -- the Roblox menu, where Leave is (Controllers/HealthController)
 	}),
 	FeatureAction = list({

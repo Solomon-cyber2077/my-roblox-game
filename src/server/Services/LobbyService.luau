@@ -244,6 +244,25 @@ function LobbyService.Init()
 			Registry.ShopService.ToggleSupply(player)
 		end)
 	end
+	-- Mrs. Pell at the tea room rides anyone through the tutorial again (owner 12-19: "make the tutorial
+	-- possible when going to the guy at the cafe"); TutorialService.Replay decides
+	if Tuning.Run.Intro.Enabled then
+		local spot = Instance.new("Part")
+		spot.Name = "TutorialPrompt"
+		spot.Anchored = true
+		spot.CanCollide = false
+		spot.CanQuery = false
+		spot.CanTouch = false
+		spot.Transparency = 1
+		spot.Size = Vector3.new(2, 2, 2)
+		spot.CFrame = b.teaRoom:GetPivot() + Vector3.new(0, 1.5, 0)
+		spot.Parent = b.board.Parent
+		prompt(spot, "Tutorial", "Mrs. Pell · Tea Rooms", "Tutorial")
+		local tutorialPrompt = spot:FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt
+		tutorialPrompt.Triggered:Connect(function(player)
+			Registry.TutorialService.Replay(player)
+		end)
+	end
 	-- every chair and bench in the hall: step up onto it and you sit, jump to stand (SeatWatch)
 	SeatWatch.watch("LobbyService.seat", b.seats, Tuning.Lobby.SeatRetouchDelay)
 	StateService.Set({ "lobby" }, { ready = {}, origin = origin })

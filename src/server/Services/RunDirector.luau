@@ -286,9 +286,12 @@ Enter.Boarding = function()
 	Registry.TrainService.ResetForRun()
 	Registry.TrainService.SetDoors(false)
 	Registry.CrewService.BeginRun(crew)
-	state.tutorial = Registry.TutorialService.CrewTier(crew)
+	-- the tutorial ride always goes at the first run's pace, a replay from the tea room included
+	state.tutorial = if state.intro then 1 else Registry.TutorialService.CrewTier(crew)
 	StateService.Set({ "run", "tutorial" }, state.tutorial)
-	Registry.TutorialService.AnnouncePace(crew, state.tutorial)
+	if not state.intro then
+		Registry.TutorialService.AnnouncePace(crew, state.tutorial)
+	end
 	chooseRoute(crew)
 	Registry.CosmeticService.RefreshLivery()
 	Registry.LobbyService.ResetReady()

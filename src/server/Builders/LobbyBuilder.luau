@@ -41,6 +41,7 @@ export type Built = {
 	outfitter: BasePart,
 	ledger: BasePart,
 	booth: BasePart, -- the ticket booth's counter top (the Supplies counter)
+	teaRoom: Model, -- Mrs. Pell behind the tea-room counter (she offers the tutorial ride, LobbyService)
 	seats: { Seat },
 	displayTrain: Model,
 	displayCabins: { Cabin },
@@ -2250,7 +2251,7 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 		end
 		return figure
 	end
-	resident("TeaRoom", 109.5, 50, 90, 1)
+	local teaRoom = resident("TeaRoom", 109.5, 50, 90, 1)
 	resident("Outfitter", 52, 39.6, 0, 1)
 	resident("TicketClerk", 34, 68.2 + 6.5, 0, 1)
 	kitHead(resident("Guard", DISPLAY_X - 96 + 2.4, TRACK_Z + 1.5, 90), Passengers.KitHeads.Guard) -- over the end balustrade, looking down the line
@@ -2310,6 +2311,7 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 		outfitter = outfitter,
 		ledger = ledger,
 		booth = boothCounter :: BasePart,
+		teaRoom = teaRoom.model,
 		seats = seats,
 		displayTrain = display.model,
 		displayCabins = display.cabins,

@@ -315,6 +315,48 @@ function TutorialService.TryIntro(player: Player): boolean
 	return result
 end
 
+-- Mrs. Pell at the tea room (LobbyService): the tutorial ride again, for anyone in the hall while the
+-- train is free. Its prompts show again (their seen marks are cleared), it goes at the first run's pace and
+-- it does not count toward anyone's tutorial runs (Logic/Tutorial.counts).
+local REPLAY_BUSY = "The train is spoken for at present. Ask again when it returns."
+function TutorialService.Replay(player: Player): boolean
+	if not Tuning.Run.Intro.Enabled or deciding[player] then
+		return false
+	end
+	local phase = Registry.RunDirector.Phase()
+	local busy = (phase ~= "Lobby" and phase ~= "Countdown")
+		or Registry.CrewService.IsMember(player)
+		or Registry.CarService.IsAboard(player)
+	if not busy then
+		for _, other in Registry.LobbyService.ReadyPlayers() do
+			if other ~= player then
+				busy = true
+				break
+			end
+		end
+	end
+	if busy then
+		NetService.Fire("Notify", player, "Info", REPLAY_BUSY)
+		return false
+	end
+	if DataService.IsLoaded(player) then
+		DataService.Update(player, function(p)
+			for _, prompt in TutorialConfig.Prompts do
+				if prompt.tier == 1 and not prompt.anyRun then
+					p.seenHints[prompt.id] = nil
+				end
+			end
+		end)
+	end
+	if not Registry.RunDirector.LaunchIntro(player) then
+		NetService.Fire("Notify", player, "Info", REPLAY_BUSY)
+		return false
+	end
+	offerWelcome(player)
+	Registry.TelemetryService.Feature(player, "tutorial_replay", "used")
+	return true
+end
+
 -- Studio only (DevService `intro`): the tutorial ride with its notice, without the profile checks.
 function TutorialService.DevIntro(player: Player): boolean
 	if not Registry.RunDirector.LaunchIntro(player) then
