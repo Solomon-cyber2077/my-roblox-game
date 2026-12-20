@@ -212,7 +212,18 @@ local function happening(when: string, run: any): boolean
 	return false
 end
 
+-- The loading cover is off: the world is playable and the cover has faded (first/LoadingScreen).
+local function coverOff(): boolean
+	local player = Players.LocalPlayer
+	local gui = player:FindFirstChildOfClass("PlayerGui")
+	return player:GetAttribute("ClientPlayable") == true
+		and (gui == nil or gui:FindFirstChild("LoadingScreen") == nil)
+end
+
 local function step(dt: number)
+	if not coverOff() then
+		return -- a prompt under the loading cover is a prompt nobody reads; they wait
+	end
 	if not movedAndSprinted and Registry.MovementController.IsSprinting() then
 		local character = Players.LocalPlayer.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")

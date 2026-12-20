@@ -1,10 +1,14 @@
 --!strict
 --[[
-	The tutorial notice: one line near the top of the screen as the tutorial ride pulls out
-	(Tuning.Run.Intro.NoticeSeconds). No button. Once it is on screen the server hears so (TutorialNotice),
-	which is when the tutorial funnel counts it shown.
+	The tutorial notice: one line near the top of the screen as the tutorial ride pulls out. It waits for
+	the loading cover to lift, then stays Tuning.Run.Intro.NoticeSeconds. No button. Once it is on screen
+	the server hears so (TutorialNotice), which is when the tutorial funnel counts it shown.
 ]]
 
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Tuning = require(ReplicatedStorage.Shared.Config.Tuning)
 local Net = require(script.Parent.Parent.Net)
 local Registry = require(script.Parent.Parent.Registry)
 local Theme = require(script.Parent.Theme)
@@ -14,6 +18,7 @@ local TutorialWelcome = {}
 
 local MAX_WIDTH = 420
 local TOP = 64 -- below the Roblox top bar
+local NOTICE_SECONDS = Tuning.Run.Intro.NoticeSeconds or 6
 
 function TutorialWelcome.mount(gui: ScreenGui)
 	local card = Ui.new("Frame", {
@@ -43,17 +48,35 @@ function TutorialWelcome.mount(gui: ScreenGui)
 	body.AutomaticSize = Enum.AutomaticSize.Y
 	body.Parent = card
 
-	Registry.StateController.Observe("private", { "tutorial", "welcome" }, function(welcome: any)
-		local shown = welcome == true
-		if shown and not card.Visible then
-			-- after the frame it is drawn in, so the receipt means it reached the screen
-			task.defer(function()
-				if card.Visible and card.AbsoluteSize.Y > 0 then
-					Net.Fire("TutorialNotice")
+	-- shown once the loading cover is off, for NoticeSeconds from then (a slow phone still gets them all)
+	local shownAt: number? = nil
+	local player = Players.LocalPlayer
+	local playerGui = player:WaitForChild("PlayerGui")
+	task.spawn(function()
+		while card.Parent do
+			local wanted = Registry.StateController.GetPrivate({ "tutorial", "welcome" }) == true
+			if not wanted then
+				shownAt = nil
+				card.Visible = false
+			elseif shownAt == nil then
+				if
+					player:GetAttribute("ClientPlayable") == true
+					and playerGui:FindFirstChild("LoadingScreen") == nil
+				then
+					shownAt = os.clock()
+					card.Visible = true
+					-- after the frame it is drawn in, so the receipt means it reached the screen
+					task.defer(function()
+						if card.Visible and card.AbsoluteSize.Y > 0 then
+							Net.Fire("TutorialNotice")
+						end
+					end)
 				end
-			end)
+			elseif os.clock() - shownAt >= NOTICE_SECONDS then
+				card.Visible = false
+			end
+			task.wait(0.1)
 		end
-		card.Visible = shown
 	end)
 end
 

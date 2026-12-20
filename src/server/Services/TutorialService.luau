@@ -248,17 +248,17 @@ local function skipped(player: Player, reason: string): boolean
 	return false
 end
 
--- The tutorial notice: shown while the ride pulls out, gone after Tuning.Run.Intro.NoticeSeconds.
--- The ride does not wait for it (owner 12-19: the train moves as soon as the player is aboard).
+-- The tutorial notice: offered while the ride is on its way out to the stop; the client shows it once its
+-- loading cover is off, for Tuning.Run.Intro.NoticeSeconds (UI/TutorialWelcome). The ride does not wait
+-- for it (owner 12-19: the train moves as soon as the player is aboard).
 local noticeSeen: { [Player]: boolean } = {}
+-- left on the tutorial ride before their notice reached the screen (a slow load): counted once it does,
+-- because the tutorial funnel takes its steps in order
+local departed: { [Player]: boolean } = {}
 local function offerWelcome(player: Player)
 	noticeSeen[player] = nil
+	departed[player] = nil
 	StateService.SetPrivate(player, { "tutorial", "welcome" }, true)
-	task.delay(Tuning.Run.Intro.NoticeSeconds or 6, function()
-		if player.Parent and StateService.GetPrivate(player, { "tutorial", "welcome" }) == true then
-			StateService.SetPrivate(player, { "tutorial", "welcome" }, nil)
-		end
-	end)
 end
 
 local function tryIntro(player: Player): boolean
@@ -342,6 +342,10 @@ function TutorialService.Start()
 		if StateService.GetPrivate(player, { "tutorial", "welcome" }) == true and not noticeSeen[player] then
 			noticeSeen[player] = true
 			TutorialService.Step(player, "welcome_shown")
+			if departed[player] then
+				departed[player] = nil
+				TutorialService.Step(player, "ride_along")
+			end
 		end
 	end)
 	Registry.RunDirector.PhaseChanged:Connect(function(phase: string, previous: string)
@@ -355,10 +359,22 @@ function TutorialService.Start()
 		elseif phase == "Boarding" or (phase == "Lobby" and previous ~= "RunEnd") then
 			table.clear(steppedOff)
 		end
+		-- the notice is offered only on the way out: at the stop (or a reset) it is withdrawn
+		if phase ~= "Boarding" and phase ~= "Junction" and phase ~= "Cruise" then
+			for _, player in Players:GetPlayers() do
+				if StateService.GetPrivate(player, { "tutorial", "welcome" }) == true then
+					StateService.SetPrivate(player, { "tutorial", "welcome" }, nil)
+				end
+			end
+		end
 		-- the tutorial ride has left the platform with them aboard (there is no choice to make)
 		if phase == "Junction" and previous == "Boarding" and Registry.RunDirector.IsIntro() then
 			for _, player in Registry.CrewService.AlivePlayers() do
-				TutorialService.Step(player, "ride_along")
+				if noticeSeen[player] then
+					TutorialService.Step(player, "ride_along")
+				else
+					departed[player] = true
+				end
 			end
 		end
 	end)
@@ -393,6 +409,7 @@ function TutorialService.Start()
 	Players.PlayerRemoving:Connect(function(player)
 		steppedOff[player] = nil
 		noticeSeen[player] = nil
+		departed[player] = nil
 		overrides[player] = nil
 		endedOverrides[player] = nil
 	end)
