@@ -297,6 +297,9 @@ return table.freeze({
 	PromptGap = 1.2, -- seconds between one prompt and the next
 	AwaySeconds = 8,
 	EdgeDistance = 30,
+	-- the tutorial ride is scripted, not left to where the player wanders: its edge tip also comes this many
+	-- seconds after stepping off, near a sinkhole edge or not (Controllers/TutorialController)
+	IntroEdgeSeconds = 18,
 	EdgeTag = "SinkholeEdge",
 
 	-- The owner's account: the only one the `/tutorial` chat command answers.

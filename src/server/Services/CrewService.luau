@@ -588,6 +588,9 @@ function CrewService.Eliminate(player: Player, cause: Cause)
 	publish(member)
 	print(`[Crew] {player.Name} eliminated: {cause} at stop {Registry.RunDirector.NextStop()}`)
 	Registry.TelemetryService.Eliminated(player, cause)
+	if Registry.RunDirector.IsIntro() then
+		Registry.TelemetryService.TutorialLost(player, cause) -- a newcomer lost on the tutorial ride
+	end
 	Registry.InventoryService.Clear(player)
 	NetService.Fire("Fx", player, "Eliminated", { cause = cause, canRescue = not member.rescued })
 	NetService.FireAll(

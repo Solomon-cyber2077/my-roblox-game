@@ -3155,10 +3155,11 @@ function HollowService.Configure(hazards: Types.HazardParams)
 	end
 	table.clear(offTrainAt)
 	scripted = {
-		-- the tutorial ride has one stop: its teaching Hollow comes there
+		-- never on the tutorial ride: it has no Hollow at all (owner 12-20); the skill check is taught on a real run
 		pending = tier ~= nil
 			and tier.scriptedGrab
-			and (hazards.stop or 1) == (if Registry.RunDirector.IsIntro() then 1 else T.ScriptedGrab.Stop),
+			and not Registry.RunDirector.IsIntro()
+			and (hazards.stop or 1) == T.ScriptedGrab.Stop,
 		hollow = nil,
 	}
 	-- E2's arm when it runs (hazards.sighting), else the Config/Tutorial flag

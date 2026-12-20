@@ -129,7 +129,9 @@ local function autoStart(player: Player)
 	end
 	-- the profile in use (a stored one, or the fresh one a store outage or Studio gives)
 	local profile = Registry.DataService.GetProfile(player)
-	if profile == nil or (profile.tutorialRuns or 0) > 0 then
+	-- only a player who has never played a run: a returning player with no counted tutorial run (one who
+	-- never stepped off, or only rode Mrs. Pell's replay) arrives in the hall and stays there
+	if profile == nil or (profile.tutorialRuns or 0) > 0 or (profile.stats.runs or 0) > 0 then
 		return
 	end
 	ready[player] = true

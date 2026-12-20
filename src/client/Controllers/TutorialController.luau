@@ -152,6 +152,9 @@ local function happening(when: string, run: any): boolean
 		if root == nil or not off then
 			return false
 		end
+		if run.intro == true and offSince ~= nil and os.clock() - offSince >= T.IntroEdgeSeconds then
+			return true
+		end
 		for _, edge in CollectionService:GetTagged(T.EdgeTag) do
 			-- on the ground plane: the rail is a tall wall (Tuning.VoidMist.WallHeight)
 			local gap = edge:IsA("BasePart") and (edge.Position - root.Position) * Vector3.new(1, 0, 1)

@@ -377,6 +377,9 @@ function TutorialService.Start()
 	NetService.Handle("HintSeen", function(player, id: string)
 		if promptIds[id] then
 			TutorialService.Once(player, id)
+			if Registry.RunDirector.IsIntro() then
+				TutorialService.Step(player, `tip_{id}`) -- each tip a newcomer sees on the ride (Funnels.tutorial)
+			end
 		end
 	end)
 	-- the notice reached the player's screen (UI/TutorialWelcome): counted shown once per ride

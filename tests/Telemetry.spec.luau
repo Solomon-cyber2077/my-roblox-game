@@ -132,7 +132,9 @@ describe("Telemetry.check", function()
 			"ride_along",
 			"leak_sealed",
 			"stepped_off",
-			"grabbed",
+			"tip_Loot",
+			"tip_Light",
+			"tip_Edge",
 			"bell_rung",
 			"finished",
 		}

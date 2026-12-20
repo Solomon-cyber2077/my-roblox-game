@@ -361,6 +361,11 @@ function TelemetryService.TutorialStep(player: Player, name: string)
 	milestone(player, "tutorial", step)
 end
 
+-- How a player was lost on the tutorial ride (CrewService.Eliminate): kept to see if it happens to newcomers.
+function TelemetryService.TutorialLost(player: Player, cause: string)
+	keep(player, "tutorial_lost", 1, { cause, TelemetryService.Device(player) })
+end
+
 -- A team test account (Tuning.Telemetry.TeamUserIds) or any Studio session.
 local function isTeam(player: Player): boolean
 	return RunService:IsStudio() or table.find(T.TeamUserIds, player.UserId) ~= nil
