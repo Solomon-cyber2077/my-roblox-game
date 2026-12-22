@@ -1,14 +1,14 @@
-# LORE: Last Train Out, lore bible and period reference
+# LORE: Keepbound, lore bible and period reference
 
 Every change to story, names, signs, clothing, props or architecture follows this file. If a request conflicts with it,
 flag it rather than drift. The design source of truth for mechanics is still the blueprint linked in README.md.
 
 ## 0. Premise
 
-- Coldharbour Depot is the last lit place. The Company sends its young down the dead line on the last train to strip
+- The Keep is the last lit place. The Company sends its young down the dead line on the last train to strip
   the stations for coal, parts and valuables. Nobody believes in rebuilding; the trips delay the end.
-- Players are Hands (the Company's Hands); a run is a Relief; the lobby is Coldharbour Depot. The game's title stays
-  Last Train Out. UI and copy take these names from `Config/Premise`; code identifiers stay as they are.
+- Players are Hands (the Company's Hands); a run is a Relief; the lobby is The Keep. The game's title stays
+  Keepbound. UI and copy take these names from `Config/Premise`; code identifiers stay as they are.
 - The Depot's departures are a standing order: "THE DEPOT STANDS WHILE THE LINE RUNS", "RELIEF DEPARTS AT DUSK. HANDS
   REPORT TO THE CLERK".
 - Those who come back from the Terminus go on the Roll of the Terminus, with titles and liveries (the Line Mastery
