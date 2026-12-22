@@ -132,21 +132,49 @@ local function flare(position: Vector3)
 end
 
 local function flash(position: Vector3, radius: number)
-	local sphere =
-		part(Vector3.one * 2, CFrame.new(position), Color3.fromRGB(255, 250, 228), Enum.PartType.Ball)
-	sphere.Transparency = 0.2
+	local origin = position + Vector3.new(0, 0.65, 0)
+	local amber = Color3.fromRGB(255, 153, 60)
+	local holder = part(Vector3.one * 0.2, CFrame.new(origin), amber)
+	holder.Transparency = 1
+
+	-- Catch the nearby silhouettes in one warm exposure, then leave the ember color hanging in soot.
 	local light = Instance.new("PointLight")
 	light.Range = radius * 2
-	light.Brightness = 10
-	light.Color = Color3.fromRGB(255, 250, 228)
-	light.Parent = sphere
-	TweenService:Create(
-		sphere,
-		TweenInfo.new(0.3, Enum.EasingStyle.Quad),
-		{ Size = Vector3.one * radius * 2, Transparency = 1 }
-	):Play()
-	TweenService:Create(light, TweenInfo.new(0.6), { Brightness = 0 }):Play()
-	Debris:AddItem(sphere, 0.7)
+	light.Brightness = 8
+	light.Color = amber
+	light.Parent = holder
+	TweenService:Create(light, TweenInfo.new(0.38, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Brightness = 0,
+		Range = radius * 0.6,
+	}):Play()
+
+	local wash = Instance.new("ParticleEmitter")
+	wash.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	wash.Rate = 0
+	wash.Lifetime = NumberRange.new(0.6, 0.92)
+	wash.Speed = NumberRange.new(3, 5)
+	wash.SpreadAngle = Vector2.new(55, 55)
+	wash.Acceleration = Vector3.new(0, 2, 0)
+	wash.Drag = 3
+	wash.Rotation = NumberRange.new(-180, 180)
+	wash.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 213, 137)),
+		ColorSequenceKeypoint.new(0.19, Color3.fromRGB(202, 103, 44)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(68, 47, 41)),
+	})
+	wash.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.9),
+		NumberSequenceKeypoint.new(0.3, 3.1),
+		NumberSequenceKeypoint.new(1, 4.2),
+	})
+	wash.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.29),
+		NumberSequenceKeypoint.new(0.3, 0.54),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	wash.Parent = holder
+	wash:Emit(if Players.LocalPlayer:GetAttribute("GraphicsQuality") == "Performance" then 4 else 10)
+	Debris:AddItem(holder, 1)
 	audio("Flash", position)
 end
 
