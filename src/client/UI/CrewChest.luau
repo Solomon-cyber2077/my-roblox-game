@@ -142,7 +142,7 @@ function CrewChest.mount(gui: ScreenGui)
 			end
 		end
 		if not any then
-			empty(mine, "Nothing to stow: flares, tonics and flashbulbs go in here.")
+			empty(mine, "Nothing to stow: flares, tonics and flame flasks go in here.")
 		end
 		local train = State.Get({ "train" }) or {}
 		local stored: { string } = train.chest or {}

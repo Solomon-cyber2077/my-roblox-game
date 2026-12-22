@@ -959,7 +959,7 @@ local function nearChest(player: Player): boolean
 end
 
 local CHEST_REFUSALS: { [string]: string } = {
-	NotStorable = "Only flares, tonics and flashbulbs go in the crew chest.",
+	NotStorable = "Only flares, tonics and flame flasks go in the crew chest.",
 	Full = "The crew chest is full.",
 	NoRoom = "No room in your backpack.",
 }

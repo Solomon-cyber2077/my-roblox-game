@@ -1152,7 +1152,7 @@ local Items: { [string]: ItemDef } = {
 	},
 	Flashbulb = {
 		id = "Flashbulb",
-		name = "Flashbulb",
+		name = "Flame Flask",
 		kind = "Tool",
 		slots = 1,
 		heavy = false,
