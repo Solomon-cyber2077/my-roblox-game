@@ -279,7 +279,7 @@ function RouteBoard.new(onEngagedChanged: () -> ()): Board
 			end
 		end
 		local clockGui = surface("RouteBoardClock", found.clock, 128 / found.clock.Size.X, gui)
-		local clockFace = dial(clockGui, 12, 360, "L.T.O.")
+		local clockFace = dial(clockGui, 12, 360, "K.B.")
 		clockHands = {
 			hour = hand(clockFace, 0.24, 6, Theme.Color.ink, 6),
 			minute = hand(clockFace, 0.36, 4, Theme.Color.ink, 7),

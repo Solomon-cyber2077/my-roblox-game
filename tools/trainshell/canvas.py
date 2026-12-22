@@ -322,7 +322,7 @@ def paint_canvas(side):
         dg.polygon(star, fill=255)
         mono = font("Merriweather-Regular.ttf", max(8, int(ri * 0.5)))
         if mono:
-            dg.text((c0, c0 + ri * 0.38), "LTO", fill=255, font=mono, anchor="mm")
+            dg.text((c0, c0 + ri * 0.38), "KB", fill=255, font=mono, anchor="mm")
         gg = np.asarray(g.filter(ImageFilter.GaussianBlur(0.6)), np.float32) / 255
         ff = np.asarray(f.filter(ImageFilter.GaussianBlur(0.8)), np.float32) / 255
         if side < 0:

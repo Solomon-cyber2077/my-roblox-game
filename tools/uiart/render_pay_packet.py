@@ -154,7 +154,7 @@ def text(body, size, loc, align="LEFT"):
 
 
 z_ink = PT * 0.6 + PT / 2 + 0.0018
-text("LAST TRAIN OUT", 0.075, (0, 0.31, z_ink), "CENTER")
+text("KEEPBOUND", 0.075, (0, 0.31, z_ink), "CENTER")
 text("WAGES  ·  FARE SETTLED AT STOP 5", 0.032, (0, 0.255, z_ink), "CENTER")
 for i, label in enumerate(("NAME", "No.", "STOPS", "BRASS")):
     y = 0.15 - i * 0.105

@@ -135,7 +135,7 @@ if PART == "face":
     label("LINE BLOCKED", 0, 0.56, 0.052, cream)
     label("TRAIN ON LINE", 52, 0.56, 0.052, cream)
     # the railway's name under the boss, as the instrument makers stamped it
-    label("LAST TRAIN OUT", 180, 0.36, 0.07, None, True)
+    label("KEEPBOUND", 180, 0.36, 0.07, None, True)
     label("BLOCK INSTRUMENT No. 5", 180, 0.50, 0.045, None, True)
     # fine tick ring
     for i in range(-80, 81, 10):

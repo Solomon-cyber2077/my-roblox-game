@@ -110,22 +110,24 @@ function Preview.build(def: Cosmetics.CosmeticDef): Model?
 				METAL
 			)
 		end
-		-- Physical L T O lettering remains visible in a ViewportFrame.
+		-- Physical K B lettering remains visible in a ViewportFrame: x, y, width, height, turn in degrees.
 		local strokes = {
-			{ -0.38, 0, 0.025, 0.14 },
-			{ -0.33, -0.06, 0.12, 0.025 },
-			{ 0, 0, 0.025, 0.14 },
-			{ 0, 0.06, 0.14, 0.025 },
-			{ 0.3, 0.06, 0.13, 0.025 },
-			{ 0.3, -0.06, 0.13, 0.025 },
-			{ 0.24, 0, 0.025, 0.14 },
-			{ 0.36, 0, 0.025, 0.14 },
+			{ -0.22, 0, 0.025, 0.14, 0 },
+			{ -0.16, 0.034, 0.1, 0.025, 40 },
+			{ -0.16, -0.034, 0.1, 0.025, -40 },
+			{ 0.12, 0, 0.025, 0.14, 0 },
+			{ 0.165, 0.06, 0.09, 0.022, 0 },
+			{ 0.165, 0, 0.09, 0.022, 0 },
+			{ 0.165, -0.06, 0.09, 0.022, 0 },
+			{ 0.215, 0.031, 0.025, 0.05, 0 },
+			{ 0.215, -0.031, 0.025, 0.05, 0 },
 		}
 		for _, stroke in strokes do
 			Kit.block(
 				model,
 				Vector3.new(stroke[3], stroke[4], 0.02),
-				CFrame.new(stroke[1], -0.31 + stroke[2], side * 0.525),
+				CFrame.new(stroke[1] * side, -0.31 + stroke[2], side * 0.525)
+					* Kit.angles(0, 0, stroke[5] * side),
 				trim,
 				METAL
 			)

@@ -380,7 +380,7 @@ def Stores(spec, P, C):
         # above the security strap (y 1.5); the data block sits at the blind end, clear of the door leaves
         feat["stencils"].append({"side": side, "x": big, "y": 2.15, "h": 0.78, "text": "STORES"})
         xb = x1 - 2.1
-        feat["stencils"].append({"side": side, "x": xb, "y": 2.3, "h": 0.26, "text": "L.T.O. No 5"})
+        feat["stencils"].append({"side": side, "x": xb, "y": 2.3, "h": 0.26, "text": "K.B. No 5"})
         feat["stencils"].append({"side": side, "x": xb, "y": 2.0, "h": 0.22, "text": "TARE 11-4-0"})
         feat["stencils"].append({"side": side, "x": xb, "y": 1.77, "h": 0.22, "text": "KEEP DRY"})
     for d in C.doors(1):

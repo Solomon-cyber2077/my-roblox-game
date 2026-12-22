@@ -1,6 +1,6 @@
 # Stoat
 
-Last Train Out is a co-op survival game for one to four players. The crew starts at Coldharbour Depot
+Keepbound is a co-op survival game for one to four players. The crew starts at The Keep
 and rides the Relief. At each stop, the crew has until departure to search for supplies and get back aboard.
 
 ## Routes

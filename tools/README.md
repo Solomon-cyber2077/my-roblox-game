@@ -1,4 +1,4 @@
-# Last Train Out playtest tools
+# Keepbound playtest tools
 
 Drop the `tools/` folder in the repo root (next to `default.project.json`).
 

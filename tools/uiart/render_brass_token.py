@@ -125,7 +125,7 @@ def letters(text, radius, size, top, sign=1):
         bpy.data.meshes.remove(me)
 
 
-letters("LAST TRAIN OUT", 0.70, 0.235, True)
+letters("KEEPBOUND", 0.70, 0.235, True)
 letters("GOOD FOR ONE FARE", 0.70, 0.205, False)
 letters("NOT TRANSFERABLE", 0.70, 0.17, True, -1)
 # five-point stars between the two lines

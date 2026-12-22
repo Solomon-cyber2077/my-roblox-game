@@ -109,7 +109,7 @@ Theme.Image = table.freeze({
 	plateEngraved = table.freeze({ id = "rbxassetid://100427668928434", slice = Rect.new(96, 40, 416, 72) }),
 	ticketTab = table.freeze({ id = "rbxassetid://90728791318087", slice = Rect.new(56, 20, 200, 60) }),
 	woodGrain = "rbxassetid://89663280929748", -- tile 256, dark on alpha
-	stamp = "rbxassetid://85718881222615", -- the company's COUNTED stamp (white, tint it)
+	stamp = "rbxassetid://98863146106337", -- the company's COUNTED stamp (white, tint it)
 	crest = "rbxassetid://106683508671975", -- winged wheel
 	lampLit = "rbxassetid://83762380348173",
 	lampDark = "rbxassetid://106873137646986",
@@ -117,7 +117,7 @@ Theme.Image = table.freeze({
 	knobRight = "rbxassetid://77927799742001",
 	-- the fare token beside a stop's banked Brass (tools/uiart/render_brass_token.py, 256 px, baked colour);
 	-- empty until the image is uploaded: the feed line then shows text alone
-	brassToken = "rbxassetid://137787733781261",
+	brassToken = "rbxassetid://100366920172801",
 	-- Downed (UI/DownedCue): the bone-white signal lens and the claw furrow decal (tools/uiart/render_downed.py);
 	-- empty until uploaded: the lens is then a plain rounded square and no furrows are drawn
 	downedBeacon = "",
@@ -131,13 +131,13 @@ Theme.Image = table.freeze({
 	}),
 	-- the stop-five cash-out's pay packet (tools/uiart/render_pay_packet.py, 256 px, baked colour);
 	-- empty until uploaded, the card then shows text and buttons alone
-	payPacket = "rbxassetid://82844215011448",
+	payPacket = "rbxassetid://132703988458703",
 	-- the touch action button: a brass push-plate, up and pressed (tools/uiart/render_action_plate.py,
 	-- 512 x 176, drawn at 168 x 58); empty until uploaded, the enamel Primary button stands in
 	-- the crew queue's block instrument (tools/uiart/render_queue_dial.py, 256 px, baked colour): face and a
 	-- needle the car panel swings; empty until uploaded, the panel shows text alone
 	queueDial = table.freeze({
-		face = "rbxassetid://91999834340119",
+		face = "rbxassetid://123083077250291",
 		needle = "rbxassetid://140628221566719",
 	}),
 	-- the phone bag button's icon: a conductor's leather satchel (tools/uiart/render_bag.py, 256 px, baked colour);

@@ -140,12 +140,22 @@ def plate(rect, lines, oval):
         size = int(h * rel)
         f = font("Merriweather-Regular.ttf", size)
         bb = dl.textbbox((0, 0), txt, font=f)
-        while bb[2] - bb[0] > w * 0.8 and size > 8:  # long numbers shrink to fit inside the rim
+        cy = h * (0.5 + (i - (n - 1) / 2) * 0.21) if oval else h * (i + 1) / (n + 1)
+
+        def room(box):
+            """The clear width for this line: on an oval, the inner ring's chord at the line's far edge."""
+            if not oval:
+                return w * 0.8
+            rx, ry = w / 2 - b - 7 - h * 0.07, h / 2 - b - 7 - h * 0.05
+            far = (abs(cy - h / 2) + (box[3] - box[1]) / 2) / ry
+            chord = 2 * rx * math.sqrt(max(0.0, 1 - far * far))
+            return min(chord, w * 0.6) if abs(cy - h / 2) < 1 else chord  # the middle line clears the studs
+
+        while bb[2] - bb[0] > room(bb) and size > 8:  # long lines shrink to fit inside the rim
             size -= 2
             f = font("Merriweather-Regular.ttf", size)
             bb = dl.textbbox((0, 0), txt, font=f)
         tw, th = bb[2] - bb[0], bb[3] - bb[1]
-        cy = h * (i + 1) / (n + 1)
         dl.text(((w - tw) / 2 - bb[0], cy - th / 2 - bb[1]), txt, font=f, fill=255)
     if oval:
         for sx in (-1, 1):

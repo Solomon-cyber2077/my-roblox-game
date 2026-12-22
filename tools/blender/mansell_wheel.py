@@ -1,5 +1,5 @@
 """
-Mansell carriage wheel for Last Train Out, built headless:
+Mansell carriage wheel for Keepbound, built headless:
 
     blender --background --factory-startup --python tools/blender/mansell_wheel.py -- <out_dir> [preview.png]
 

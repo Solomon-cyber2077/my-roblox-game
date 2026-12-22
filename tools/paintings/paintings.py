@@ -1,4 +1,4 @@
-"""Oil paintings for Last Train Out: the saloon's four landscapes and two station landscapes,
+"""Oil paintings for Keepbound: the saloon's four landscapes and two station landscapes,
 rendered in Cycles and finished as oil on canvas (Kuwahara brushwork, then varnish, canvas weave
 and a darkened edge in numpy).
 

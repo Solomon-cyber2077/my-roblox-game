@@ -1,5 +1,5 @@
 """
-Station kit for Last Train Out (fix pass part 3), built headless:
+Station kit for Keepbound (fix pass part 3), built headless:
 
     blender --background --factory-startup --python tools/stationkit/build_kit.py -- <out_dir> [preview.png] [--only=Name] [--bake=<dir>]
 

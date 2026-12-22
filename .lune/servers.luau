@@ -1,6 +1,6 @@
 --[[
 	The server question in the simulator (lib/ServerSim): does a cross-server matchmaking queue beat the
-	current hall servers + boarding cars, at the player counts Last Train Out can expect? Runs both setups
+	current hall servers + boarding cars, at the player counts Keepbound can expect? Runs both setups
 	on the same arrivals at several average CCUs (arrival rates calibrated so the simulated average online
 	count hits each target), then a sensitivity sweep over the behaviour assumptions at the median CCU.
 

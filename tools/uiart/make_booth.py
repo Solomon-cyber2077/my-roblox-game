@@ -63,7 +63,7 @@ if FONTS:
     d.ellipse((24, 24, R - 24, R - 24), outline=255, width=26)
     d.ellipse((150, 150, R - 150, R - 150), outline=255, width=12)
     rim = ImageFont.truetype(str(FONTS / "SpecialElite-Regular.ttf"), 92)
-    words = "LAST TRAIN OUT RLY. CO.  *  BOOKING OFFICE  *  "
+    words = "KEEPBOUND RLY. CO.  *  BOOKING OFFICE  *  "
     for k, ch in enumerate(words):
         a = -90 + k * 360 / len(words)
         glyph = Image.new("L", (130, 130), 0)
