@@ -29,11 +29,11 @@ OUT = os.path.join(ROOT, "assets", "train")
 BLENDER = os.environ.get("BLENDER", r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe")
 SIGNS = {
     "GuardsVan": "GUARD'S VAN",
-    "LastTrainOut": "LAST TRAIN OUT",
+    "LastTrainOut": "KEEPBOUND",
     "CrewSaloon": "CREW SALOON",
     "Workshop": "WORKSHOP",
     "Stores": "STORES",
-    "Tender": "LAST TRAIN OUT",
+    "Tender": "KEEPBOUND",
     "Locomotive": "LAST LIGHT",
 }
 NUMBERS = {"GuardsVan": 1, "LastTrainOut": 2, "CrewSaloon": 3, "Workshop": 4, "Stores": 5, "Tender": 1931, "Locomotive": 1931}

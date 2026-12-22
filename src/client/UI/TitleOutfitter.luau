@@ -328,7 +328,7 @@ function TitleOutfitter.mount(parent: Frame, modalFrame: ImageLabel): (Frame, (P
 			then "Equipped in the Lobby"
 			elseif title.firstLines then "Earned by finishing a First Line"
 			elseif title.rank then string.format("Reveals at Crew Rank %d", title.rank)
-			else "Unlocks on first Hall spawn"
+			else "Unlocks on first Keep spawn"
 
 		local count = 0
 		local foundNext = false
@@ -356,7 +356,7 @@ function TitleOutfitter.mount(parent: Frame, modalFrame: ImageLabel): (Frame, (P
 					if isNext then "Next · Rank %d" else "Rank %d",
 					def.rank
 				)
-				else "First Hall spawn"
+				else "First Keep spawn"
 		end
 		progress.Text = string.format("%d of %d earned", count, #Titles.List)
 		crewRank.Text = string.format("Crew rank %d", rank)

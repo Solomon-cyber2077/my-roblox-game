@@ -172,7 +172,7 @@ def plate(rect, lines, oval):
 for lab in spec["labels"]:
     if lab["label"].startswith("board"):
         board(rects[lab["label"]], NAME)
-plate(rects["builders"], [("LAST TRAIN Co.", 0.14), ("WORKS No 214", 0.12), ("1887", 0.12)], True)
+plate(rects["builders"], [("KEEPBOUND Co.", 0.14), ("WORKS No 214", 0.12), ("1887", 0.12)], True)
 plate(rects["number"], [(f"No {NUMBER}", 0.56)], False)
 if "nameplate" in rects:
     plate(rects["nameplate"], [(NAME, 0.36), (f"No. {NUMBER}", 0.17)], False)

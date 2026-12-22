@@ -201,7 +201,7 @@ def tender(spec):
         bead_loop(trim, s, round_rect(*pa, 0.45, 3), SK, BEAD)
         feat["panels"].append({"side": s, "rect": list(pa), "kind": "upper"})
         feat["ledges"].append({"side": s, "x": [pa[0], pa[2]], "y": pa[1]})
-        feat["letters"].append({"side": s, "text": "LAST TRAIN OUT", "x": cx, "y": 3.55, "h": 1.3, "w": 19.5})
+        feat["letters"].append({"side": s, "text": "KEEPBOUND", "x": cx, "y": 3.55, "h": 1.3, "w": 19.5})
         # flared coal boards: lean out to a rolled edge, coal rails above on stanchions
         fy0, fy1, fz0, fz1 = TOPY - 0.02, 8.2, 6.3, 6.8
         prof = [(fy0, s * fz0), (fy1, s * fz1), (fy1, s * (fz1 - 0.1)), (fy0, s * (fz0 - 0.12))]

@@ -167,7 +167,7 @@ Theme.Status = table.freeze({
 	Afield = { text = "AFIELD", color = Color3.fromRGB(224, 162, 74) },
 	Straggler = { text = "RUNNING", color = Color3.fromRGB(224, 162, 74) },
 	Eliminated = { text = "LOST", color = Color3.fromRGB(214, 64, 48) },
-	Lobby = { text = "DEPOT", color = Color3.fromRGB(168, 152, 128) },
+	Lobby = { text = "KEEP", color = Color3.fromRGB(168, 152, 128) },
 })
 
 Theme.Corner = 2

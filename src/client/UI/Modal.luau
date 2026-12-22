@@ -124,7 +124,7 @@ function Modal.new(gui: ScreenGui, titleText: string, size: Vector2): Modal
 		Parent = header,
 	})
 	local caption = Ui.text({
-		Text = "LAST TRAIN OUT",
+		Text = "KEEPBOUND",
 		Font = Theme.Font.displayMedium,
 		TextSize = 12,
 		Color = Theme.Color.brass,

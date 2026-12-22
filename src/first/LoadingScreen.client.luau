@@ -92,7 +92,7 @@ while player:GetAttribute("ClientPlayable") ~= true do
 	if not warned and os.clock() - began >= MAX_WAIT then
 		warned = true
 		warn("[LoadingScreen] playable readiness exceeded 30 s; still waiting")
-		tip.Text = "The hall is taking longer to arrive. Still connecting…"
+		tip.Text = "The Keep is taking longer to arrive. Still connecting…"
 	end
 	task.wait(0.1)
 end

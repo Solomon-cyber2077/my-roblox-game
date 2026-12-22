@@ -157,7 +157,7 @@ function Lobby.mount(gui: ScreenGui)
 		Image = Theme.Image.crest,
 		Parent = band,
 	})
-	caption("CREW PASS  ·  LAST TRAIN OUT", {
+	caption("CREW PASS  ·  KEEPBOUND", {
 		Color = Theme.Color.inkDeep,
 		Position = UDim2.fromOffset(52, 0),
 		Size = UDim2.new(1, -72, 1, 0),
@@ -348,7 +348,7 @@ function Lobby.mount(gui: ScreenGui)
 		Parent = headStrip,
 	})
 	Ui.corner(2).Parent = platformPlate
-	caption("PLATFORM 1  ·  DEPOT HALL", {
+	caption("PLATFORM 1  ·  THE KEEP", {
 		Color = Theme.Color.white,
 		TextSize = 15,
 		Position = UDim2.fromOffset(28, 0),

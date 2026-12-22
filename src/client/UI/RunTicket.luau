@@ -111,7 +111,7 @@ function RunTicket.build(data: RunTicketModel.Data, z: number, _strike: boolean?
 		Parent = ticket,
 	})
 	Ui.corner(6).Parent = hole
-	local company = label(ticket, "LAST TRAIN OUT  ·  RUN TICKET", Theme.Font.type, 14, INK_SOFT, z + 3)
+	local company = label(ticket, "KEEPBOUND  ·  RUN TICKET", Theme.Font.type, 14, INK_SOFT, z + 3)
 	company.Position = UDim2.fromOffset(PAD + 16, 12)
 	company.Size = UDim2.new(1, -2 * PAD - 140, 0, 22)
 	local serial = label(ticket, data.serial, HEAD, 15, INK, z + 3)

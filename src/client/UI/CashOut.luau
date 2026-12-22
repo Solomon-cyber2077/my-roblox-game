@@ -84,7 +84,7 @@ function CashOut.mount(gui: ScreenGui)
 	})
 	title.Parent = card
 	local body = Ui.text({
-		Text = `Cash out: keep what you have earned and step off at the Depot. The next run here leaves once this crew is done.\nRide on: the last stop pays {Tuning.Economy.BrassVictoryAlive} Brass more.`,
+		Text = `Cash out: keep what you have earned and step off at the Keep. The next run here leaves once this crew is done.\nRide on: the last stop pays {Tuning.Economy.BrassVictoryAlive} Brass more.`,
 		TextSize = 13,
 		Color = Theme.Color.ink,
 		Wrapped = true,
@@ -164,7 +164,7 @@ function CashOut.mount(gui: ScreenGui)
 			title.TextSize, body.TextSize = 21, 13
 			title.Position, title.Size = UDim2.fromOffset(textLeft, 12), UDim2.new(1, -textLeft - 16, 0, 26)
 			body.Text =
-				`Cash out: keep what you have earned and step off at the Depot. The next run here leaves once this crew is done.\nRide on: the last stop pays {Tuning.Economy.BrassVictoryAlive} Brass more.`
+				`Cash out: keep what you have earned and step off at the Keep. The next run here leaves once this crew is done.\nRide on: the last stop pays {Tuning.Economy.BrassVictoryAlive} Brass more.`
 			body.Position, body.Size = UDim2.fromOffset(textLeft, 42), UDim2.new(1, -textLeft - 16, 0, 72)
 			-- 56 tall: ~9.3 mm on an iPad at our UI scale (the thumb minimum), roomy with a mouse
 			cashOut.Size, cashOut.Position = UDim2.fromOffset(150, 56), UDim2.new(1, -332, 1, -70)

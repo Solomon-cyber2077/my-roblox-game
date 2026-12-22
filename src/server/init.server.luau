@@ -65,4 +65,4 @@ for _, entry in services do
 	entry.module.Start()
 end
 
-print("[Server] Last Train Out is running.")
+print("[Server] Keepbound is running.")

@@ -221,7 +221,7 @@ function QuestTracker.mount(gui: ScreenGui)
 	end
 	Ui.text({
 		Name = "Order",
-		Text = "By order of the Company  ·  Depot Hall",
+		Text = "By order of the Company  ·  The Keep",
 		Font = Theme.Font.type,
 		TextSize = 17,
 		Color = Theme.Color.inkSoft,
@@ -304,7 +304,7 @@ function QuestTracker.mount(gui: ScreenGui)
 			Parent = body,
 		})
 		Ui.text({
-			Text = if PHONE then "" else "LAST TRAIN OUT RAILWAY  ·  NOTICE TO CREW",
+			Text = if PHONE then "" else "KEEPBOUND RAILWAY  ·  NOTICE TO CREW",
 			Font = Theme.Font.type,
 			TextSize = 17,
 			Color = Theme.Color.inkSoft,

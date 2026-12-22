@@ -270,7 +270,7 @@ function RunCard.mount(gui: ScreenGui)
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 16, Parent = countLabel })
 	countLabel.ZIndex = Z + 12
 	countLabel.Visible = false
-	closeButton = Ui.button("DEPOT", "Secondary", depot, {
+	closeButton = Ui.button("THE KEEP", "Secondary", depot, {
 		Name = "Close",
 		Size = UDim2.fromOffset(100, 42),
 		Position = UDim2.new(0, PAD + 198, 1, -RunTicket.FOOT + 6),

@@ -1696,7 +1696,7 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 		end
 	end
 	carBoard(-78, 11, "GUARD'S VAN")
-	carBoard(-53.75, 14, "LAST TRAIN OUT")
+	carBoard(-53.75, 14, "KEEPBOUND")
 	carBoard(-32.25, 14, "CREW SALOON")
 	carBoard(-10.75, 12, "WORKSHOP")
 	carBoard(10.75, 12, "STORES")
@@ -1708,7 +1708,7 @@ function TrainInterior.furnish(model: Model, origin: CFrame, dims: Dims): Furnis
 		letter(
 			lettering,
 			if side > 0 then Enum.NormalId.Back else Enum.NormalId.Front,
-			"LAST TRAIN OUT",
+			"KEEPBOUND",
 			C.gilt,
 			BOARD_FONT,
 			Vector2.new(1600, 180),

@@ -172,7 +172,7 @@ function Summary.show(data: { [string]: any })
 	})
 	Ui.stroke(Theme.Color.brass, 1, 0.3).Parent = band
 	local company = Ui.text({
-		Text = "LAST TRAIN OUT RAILWAY CO.  ·  CREW RECEIPT",
+		Text = "KEEPBOUND RAILWAY CO.  ·  CREW RECEIPT",
 		Font = Theme.Font.displayMedium,
 		TextSize = 13,
 		Color = Theme.Color.brassLight,

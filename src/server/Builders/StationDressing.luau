@@ -977,7 +977,7 @@ Builders.Timetable = function(ctx)
 	local typed = Font.new(Font.fromEnum(Enum.Font.Garamond).Family, Enum.FontWeight.Bold)
 	local heavy = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold)
 	frame(C.company, 0, 0, 400, 44)
-	text("LAST TRAIN OUT", C.enamel, 14, 6, 220, 32, heavy)
+	text("KEEPBOUND", C.enamel, 14, 6, 220, 32, heavy)
 	text("NIGHT SERVICE", rgb(206, 168, 92), 236, 12, 150, 22, heavy, Enum.TextXAlignment.Right)
 	text("DEP.", ink, 14, 52, 60, 16, heavy)
 	text("FOR", ink, 90, 52, 150, 16, heavy)
@@ -989,7 +989,7 @@ Builders.Timetable = function(ctx)
 		{ "20.40", "Butchery", "CANCELLED" },
 		{ "22.15", "Gallowgate", "CANCELLED" },
 		{ "02.00", "------------", "DO NOT WAIT" },
-		{ "06.30", "Coldharbour Depot", "ON TIME" },
+		{ "06.30", "The Keep", "ON TIME" },
 	}
 	for i, row in rows do
 		local y = 80 + (i - 1) * 31
