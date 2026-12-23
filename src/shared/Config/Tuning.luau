@@ -143,6 +143,19 @@ local Tuning = {
 
 	Motion = {
 		CruiseSpeed = 110, -- studs per second, the speed the world scrolls past the train
+		--[[
+			The stop waits, whole and still, under the world while it brakes in; each client slides a light
+			copy of its largest pieces (ArrivalController) and the stop itself takes their place as the
+			train stands. Moving all ~10,500 parts held a phone at 14-16 fps for the whole approach.
+			Pieces: how many the copy has on each graphics setting. Lamps: how many of those carry a light.
+			false: the stop itself slides in.
+		]]
+		StillArrival = {
+			Enabled = true,
+			Pieces = { Performance = 350, Quality = 1200 },
+			Lamps = 10,
+			Depth = 170, -- studs from the platform edge: further back is left out
+		},
 		DepartureLingerSeconds = 12, -- after the chase window the station keeps sliding, then despawns
 		SpinUp = 9, -- studs/s² the scenery gains toward cruise while boarding or at a junction
 		DepartureSpinUp = 6, -- studs/s² when no departing station is there to follow

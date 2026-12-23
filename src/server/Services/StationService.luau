@@ -34,6 +34,7 @@ type Active = {
 	info: Types.StationInfo,
 	prismatic: PrismaticConstraint,
 	rig: Folder,
+	home: CFrame, -- the model's pivot when docked
 	mode: Mode,
 	modeStartedAt: number,
 	accel: number,
@@ -111,19 +112,6 @@ local function setEndStops(station: Active, solid: boolean)
 	end
 end
 
--- Docks the station at `cframe` and holds it there on the rail motor. It is not anchored: anchoring a
--- whole stop (4,000+ welded parts) makes every client rebuild the assembly in one frame, which froze
--- phones as each stop opened (Studio, Dec 8: 160-630 ms on a desktop per re-anchor, none on release).
-local function anchorAt(station: Active, cframe: CFrame)
-	local root = station.built.root
-	station.prismatic.ActuatorType = Enum.ActuatorType.Motor
-	station.prismatic.Velocity = 0
-	root.CFrame = cframe
-	root.AssemblyLinearVelocity = Vector3.zero
-	root.AssemblyAngularVelocity = Vector3.zero
-	setEndStops(station, true)
-end
-
 local function release(station: Active)
 	setEndStops(station, false)
 	local root = station.built.root
@@ -135,6 +123,24 @@ local function release(station: Active)
 	end)
 end
 
+-- Docks the station at `cframe` and holds it there on the rail motor. It is not anchored: anchoring a
+-- whole stop (4,000+ welded parts) makes every client rebuild the assembly in one frame, which froze
+-- phones as each stop opened (Studio, Dec 8: 160-630 ms on a desktop per re-anchor, none on release).
+local function anchorAt(station: Active, cframe: CFrame)
+	local root = station.built.root
+	station.prismatic.ActuatorType = Enum.ActuatorType.Motor
+	station.prismatic.Velocity = 0
+	if root.Anchored then
+		-- it waited out the approach under the world (Tuning.Motion.StillArrival)
+		station.built.model:PivotTo(station.home)
+		release(station)
+	end
+	root.CFrame = cframe
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+	setEndStops(station, true)
+end
+
 local function step()
 	local station = active
 	if station == nil then
@@ -142,7 +148,12 @@ local function step()
 	end
 	local t = now() - station.modeStartedAt
 	local current = station.built.root.Position.X - DOCKED_ROOT.X
-	if station.mode == "Arriving" then
+	if station.mode == "Arriving" and station.built.root.Anchored then
+		if t >= Tuning.Run.ArrivalSeconds then
+			anchorAt(station, DOCKED_ROOT)
+			station.mode = "Docked"
+		end
+	elseif station.mode == "Arriving" then
 		if math.abs(current) <= ARRIVE_CLOSE or t >= Tuning.Run.ArrivalSeconds + 12 then
 			if math.abs(current) > ARRIVE_CLOSE then
 				warn("[StationService] stalled approach, remaining studs", current)
@@ -479,7 +490,11 @@ function StationService.Spawn(plan: LayoutGen.Plan, info: Types.StationInfo, key
 		end
 	end
 	local offset = Motion.arrivalDistance()
-	built.model:PivotTo(CFrame.new(offset, 0, 0) * (home or built.model:GetPivot()))
+	local dock = home or built.model:GetPivot()
+	local still = Tuning.Motion.StillArrival.Enabled
+	if not still then
+		built.model:PivotTo(CFrame.new(offset, 0, 0) * dock)
+	end
 
 	local rig = Instance.new("Folder")
 	rig.Name = "StationRig"
@@ -511,6 +526,10 @@ function StationService.Spawn(plan: LayoutGen.Plan, info: Types.StationInfo, key
 
 	rig.Parent = Workspace
 	built.model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	local startedAt = now()
+	if still then
+		built.model:SetAttribute("SlideFrom", startedAt) -- before the tag: clients read it as they see the tag
+	end
 	built.model:AddTag("ActiveStation")
 
 	local station: Active = {
@@ -519,15 +538,18 @@ function StationService.Spawn(plan: LayoutGen.Plan, info: Types.StationInfo, key
 		info = info,
 		prismatic = prismatic,
 		rig = rig,
+		home = dock,
 		mode = "Arriving",
-		modeStartedAt = now(),
+		modeStartedAt = startedAt,
 		accel = 0,
 		collapsed = {},
 		connection = nil,
 	}
 	active = station
-	release(station)
-	station.prismatic.Velocity = Motion.approachVelocity(offset)
+	if not still then
+		release(station)
+		station.prismatic.Velocity = Motion.approachVelocity(offset)
+	end
 	StationService.Spawned:Fire(built, plan)
 end
 

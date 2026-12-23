@@ -309,6 +309,10 @@ local function advance(dt: number)
 	local root = stationModel and stationModel.PrimaryPart
 	local stationX = if root then root.Position.X else nil
 	local stationVelocity = if root then root.AssemblyLinearVelocity.X else nil
+	local slideX, slideVelocity = Registry.ArrivalController.Slide(now)
+	if slideX then
+		stationX, stationVelocity = slideX, slideVelocity
+	end
 	local elapsed = if type(run) == "table" and run.phaseStartedAt then now - run.phaseStartedAt else 0
 
 	local broken = if type(run) == "table" and type(run.breakdown) == "table" then run.breakdown else nil
