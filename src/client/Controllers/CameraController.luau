@@ -56,6 +56,9 @@ local BOB_SWAY = 0.04 -- studs it sways side to side with the stride
 -- The train's skin is non-colliding mesh over invisible colliding walls, and Roblox's own
 -- occlusion skips both (it wants opaque and colliding), so the third-person view went
 -- through the walls. Each frame the view is pulled in front of any colliding train part.
+local chosenZoom = 10 -- how far back the view would sit with no train wall in the way
+local LEAF_NEAR = 16 -- studs: only door leaves this close to the view are tested
+local LEAF_MARGIN = 0.4
 local WALL_MARGIN = 0.6 -- studs kept between the view and the wall
 local wallParams = RaycastParams.new()
 wallParams.FilterType = Enum.RaycastFilterType.Include
@@ -362,6 +365,55 @@ function CameraController.Start()
 	fadeParams.FilterType = Enum.RaycastFilterType.Exclude
 	local nearParams = OverlapParams.new()
 	nearParams.MaxParts = 24
+	-- Your own body when a wall holds the view close behind it: Roblox hides it by the distance it chose,
+	-- before the view is pulled in here, so the back of your head filled the screen aboard and in doorways.
+	local thinned: { [BasePart]: boolean } = {}
+	local function thinBody(character: Model?, camera: Camera, head: BasePart?)
+		if head == nil or character == nil or chosenZoom < 1 then
+			table.clear(thinned) -- first person, or no body: Roblox's own hiding stands
+			return
+		end
+		if character:GetAttribute("GrabStyle") ~= nil or Registry.CharacterAnimator.BodyHidden() then
+			return -- hidden by the grab or the firebox view; put right once that is over
+		end
+		local thin = if camera.CameraType == Enum.CameraType.Custom
+			then CameraFacing.bodyThin(
+				(camera.CFrame.Position - head.Position).Magnitude,
+				CAM.BodyNear,
+				CAM.BodyFar
+			)
+			else 0
+		if thin <= 0 then
+			for part in thinned do
+				part.LocalTransparencyModifier = 0
+			end
+			table.clear(thinned)
+			return
+		end
+		for _, part in character:GetDescendants() do
+			if part:IsA("BasePart") and (thinned[part] or part.LocalTransparencyModifier < 0.95) then
+				thinned[part] = true
+				part.LocalTransparencyModifier = thin
+			end
+		end
+	end
+	-- A building's open door leaf (tag OpenLeaf) is left out of every ray, so it is tested by its own board.
+	local function leavesInTheWay(eye: Vector3, head: Vector3, now: { [BasePart]: boolean })
+		for _, leaf in CollectionService:GetTagged("OpenLeaf") do
+			local board = leaf:IsA("Model") and leaf.PrimaryPart
+			if board and (board.Position - eye).Magnitude < LEAF_NEAR then
+				local a, b = board.CFrame:PointToObjectSpace(eye), board.CFrame:PointToObjectSpace(head)
+				if CameraFacing.crosses(a, b, board.Size / 2 + Vector3.one * LEAF_MARGIN) then
+					for _, part in leaf:GetDescendants() do
+						if part:IsA("BasePart") and (faded[part] or part.LocalTransparencyModifier == 0) then
+							now[part] = true
+							part.LocalTransparencyModifier = 0.75
+						end
+					end
+				end
+			end
+		end
+	end
 	RunService:BindToRenderStep("LTO_CameraFade", Enum.RenderPriority.Camera.Value + 2, function()
 		local camera = Workspace.CurrentCamera
 		local character = Players.LocalPlayer.Character
@@ -406,7 +458,9 @@ function CameraController.Start()
 					part.LocalTransparencyModifier = 0.75
 				end
 			end
+			leavesInTheWay(lens.Position, head.Position, now)
 		end
+		thinBody(character, camera, head)
 		for part in faded do
 			if not now[part] then
 				part.LocalTransparencyModifier = 0
@@ -444,6 +498,7 @@ function CameraController.Start()
 		local t = os.clock()
 		local offset = CFrame.identity
 		if camera.CameraType == Enum.CameraType.Custom then
+			chosenZoom = (camera.CFrame.Position - camera.Focus.Position).Magnitude
 			local pull = wallPull(camera)
 			if station and (phase == "Dwell" or phase == "LastCall" or phase == "Departure") then
 				pull = math.max(pull, barrierPull(camera))

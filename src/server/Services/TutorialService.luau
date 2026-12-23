@@ -79,6 +79,16 @@ function TutorialService.NewHands(players: { Player }): { Player }
 	return out
 end
 
+-- Whether any of `players` has never seen a run end, the tutorial ride included.
+function TutorialService.AnyFirstEver(players: { Player }): boolean
+	for _, player in players do
+		if runsEnded(player) == 0 then
+			return true
+		end
+	end
+	return false
+end
+
 -- How many of `players` are brand-new for the First Line (Logic/Routes.isBrandNew: no line's end
 -- reached yet). Studio's `/tutorial 0` counts as brand-new and any other count as not, for testing.
 function TutorialService.BrandNewCount(players: { Player }): number
@@ -132,6 +142,18 @@ function TutorialService.AnnouncePace(players: { Player }, crewTier: number)
 end
 
 local function countRun()
+	-- the tutorial ride is not the first run: counted as one, it used up the first run's quiet stops and teaching
+	-- Stalker (Config/Tutorial tier 1), and a newcomer's first real run began at the second run's settings
+	if Registry.RunDirector.IsIntro() and not Tuning.Run.Intro.CountsAsRun then
+		for player in steppedOff do
+			local ended = endedOverrides[player]
+			if ended ~= nil then
+				endedOverrides[player] = ended + 1 -- it is still a run they have seen end
+			end
+		end
+		table.clear(steppedOff)
+		return
+	end
 	local runTier = Registry.RunDirector.TutorialTier()
 	for player, off in steppedOff do
 		local ended = endedOverrides[player]

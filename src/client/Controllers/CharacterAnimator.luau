@@ -878,6 +878,11 @@ local function animate(rig: Rig, dt: number, now: number)
 	end
 end
 
+-- True while the firebox view hides your own body (setBodyHidden).
+function CharacterAnimator.BodyHidden(): boolean
+	return view.hiddenBody
+end
+
 function CharacterAnimator.Init() end
 
 function CharacterAnimator.Start()

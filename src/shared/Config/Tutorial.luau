@@ -40,6 +40,7 @@ export type PostGrab = { immunity: number, stagger: boolean }
 	  LastLightLeak  a steam leak opens in the Last Light car
 	  Junction    the vote for the next stop opens
 	  Full        your backpack is full
+	  Seated      you have sat down
 	  Stoke       a cruise, while firing by hand is on (Config/Stoking)
 	  (Exhausted, the old stamina prompt's moment, was cut: the bar and the panting say it)
 ]]
@@ -284,6 +285,15 @@ return table.freeze({
 			intro = true,
 			text = "Steam is wearing down the hull here. Hold E on the red mark to seal it with a spare part.",
 			touch = "Steam is wearing down the hull here. Press and hold the red mark to seal it with a part.",
+		},
+		-- a bench sits you down when you step on it, and only a jump gets you up
+		{
+			id = "Seated",
+			tier = 1,
+			when = "Seated",
+			text = "Press {KEY} to stand up.",
+			touch = "Tap the jump button to stand up.",
+			anyRun = true,
 		},
 		{
 			id = "Voting",

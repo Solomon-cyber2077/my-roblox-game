@@ -59,6 +59,7 @@ local Tuning = {
 			BoardingSeconds = 1.5,
 			JunctionSeconds = 0.5,
 			CruiseSeconds = 15,
+			CountsAsRun = false, -- true: the ride uses up the first run's settings (Config/Tutorial tier 1), as before 12-23
 		}),
 		RunEndSeconds = 12,
 		JoinInProgressMaxStation = 6,
@@ -532,6 +533,9 @@ local Tuning = {
 		LockZoomMin = 0.5,
 		LockZoomMax = 18,
 		StartPitch = 12, -- degrees the view looks down on a spawn, set behind the body so play starts facing forward
+		-- your own body fades out as a wall pushes the view in: gone at BodyNear studs from your head, solid at BodyFar
+		BodyNear = 2.5,
+		BodyFar = 6,
 		FaceTurnRate = 18, -- Locked: how fast the body turns to the view (gap closes by 1 - e^(-rate*dt))
 		SwayRoll = 0.35, -- degrees of roll at cruise while aboard
 		RailLength = 48, -- a joint kick every rail length (about 0.45 s at cruise)

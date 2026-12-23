@@ -79,6 +79,7 @@ type RunState = {
 	pending: Types.LogEntry?, -- this stop's run.log entry, appended when the stop resolves
 	mark: Types.StopHaul, -- the run's loot and downs when the previous stop resolved
 	tutorial: number, -- the crew's tutorial tier for this run (Services/TutorialService), 0 past it
+	quickStart: boolean, -- the hurried opening: a crew with someone who has never seen a stop
 	route: Routes.Route, -- the run's line (Logic/Routes), fixed at Boarding
 	stopCount: number, -- its stops (run.stopCount)
 	arms: { [string]: string }, -- this run's experiment arms by id (Logic/Experiments), absent when off
@@ -118,6 +119,7 @@ local state: RunState = {
 	pending = nil,
 	mark = { coal = 0, parts = 0, relics = 0, downs = 0 },
 	tutorial = 0,
+	quickStart = false,
 	route = "Long",
 	stopCount = Tuning.Run.Routes.Long,
 	arms = {},
@@ -157,7 +159,7 @@ local function context(): RunRules.Context
 		-- the Steam Whistle's hold rides on the grace; the phase covers both
 		chaseSeconds = if state.params then state.params.chaseWindow + state.params.whistleHold else 6,
 		holdCountdown = Registry.LobbyService.HoldCountdown(),
-		firstJunction = state.tutorial == 1 and state.nextStop == 1,
+		firstJunction = state.quickStart and state.nextStop == 1,
 		intro = state.intro,
 	}
 end
@@ -288,6 +290,9 @@ Enter.Boarding = function()
 	Registry.CrewService.BeginRun(crew)
 	-- the tutorial ride always goes at the first run's pace, a replay from the tea room included
 	state.tutorial = if state.intro then 1 else Registry.TutorialService.CrewTier(crew)
+	-- the hurried opening (short vote, short first leg, capped first stop) gets someone who has not seen a stop
+	-- to one fast; a newcomer back from the tutorial ride has, and keeps the full vote and stop
+	state.quickStart = state.tutorial == 1 and (state.intro or Registry.TutorialService.AnyFirstEver(crew))
 	StateService.Set({ "run", "tutorial" }, state.tutorial)
 	if not state.intro then
 		Registry.TutorialService.AnnouncePace(crew, state.tutorial)
@@ -302,7 +307,7 @@ end
 local function openBallot()
 	local leg, stops = state.nextStop, state.stopCount
 	-- a first run's first leg is short (Design step 10: its cruise within 25 s)
-	local firstLegKm = if state.tutorial == 1 then Tuning.Run.FirstLegKm else nil
+	local firstLegKm = if state.quickStart then Tuning.Run.FirstLegKm else nil
 	local options = RouteGen.options(state.seed, leg, stops, state.lastArchetype, firstLegKm)
 	if state.intro then
 		-- the tutorial ride's route is set: one ticket to its own small stop, no sealed mystery
@@ -445,7 +450,7 @@ Enter.Cruise = function()
 	params.stop = state.nextStop
 	params.level = level
 	params.tutorial = state.tutorial
-	if state.tutorial == 1 and state.nextStop == 1 then
+	if state.quickStart and state.nextStop == 1 then
 		params.dwell = math.min(params.dwell, Tuning.Run.FirstStopMaxDwell)
 	end
 	local sightingArm = state.arms[ExperimentsConfig.E2.id]

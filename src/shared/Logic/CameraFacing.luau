@@ -49,4 +49,29 @@ function CameraFacing.nudge(current: number, target: number, dt: number, moving:
 	return current + math.clamp(step, -most, most)
 end
 
+-- How far your own body is faded (0 solid .. 1 gone) with the view `distance` studs from your head.
+function CameraFacing.bodyThin(distance: number, near: number, far: number): number
+	return math.clamp((far - distance) / (far - near), 0, 1)
+end
+
+-- Whether the line a..b touches a box centred on the origin with half-size `half` (all in the box's space).
+function CameraFacing.crosses(a: Vector3, b: Vector3, half: Vector3): boolean
+	local enter, leave = 0, 1
+	for _, axis in { "X", "Y", "Z" } do
+		local from, span, h = (a :: any)[axis], (b :: any)[axis] - (a :: any)[axis], (half :: any)[axis]
+		if math.abs(span) < 1e-6 then
+			if math.abs(from) > h then
+				return false
+			end
+		else
+			local t0, t1 = (-h - from) / span, (h - from) / span
+			enter, leave = math.max(enter, math.min(t0, t1)), math.min(leave, math.max(t0, t1))
+			if enter > leave then
+				return false
+			end
+		end
+	end
+	return true
+end
+
 return CameraFacing

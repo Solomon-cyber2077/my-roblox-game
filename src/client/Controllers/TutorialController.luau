@@ -181,6 +181,10 @@ local function happening(when: string, run: any): boolean
 			end
 		end
 		return false
+	elseif when == "Seated" then
+		local character = Players.LocalPlayer.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		return humanoid ~= nil and humanoid.Sit
 	elseif when == "Exhausted" then
 		return Registry.MovementController.IsExhausted()
 	elseif when == "Junction" then
@@ -278,6 +282,9 @@ local function step(dt: number)
 			seen[prompt.id] = true
 			if prompt.id == "Move" and movedAndSprinted then
 				markSeen(prompt.id) -- they already know (clutter list E1)
+			elseif prompt.id == "Seated" then
+				table.insert(queue, 1, prompt.id)
+				showing, restUntil = nil, 0 -- stuck until they know: it goes ahead of whatever is up
 			elseif prompt.id == "Loot" and firstStopOff then
 				table.insert(queue, 1, prompt.id)
 			else
@@ -295,7 +302,7 @@ local function step(dt: number)
 		if shown then
 			current.left -= dt
 		end
-		if current.left <= 0 then
+		if current.left <= 0 or (current.id == "Seated" and not happening("Seated", run)) then
 			showing = nil
 			restUntil = os.clock() + T.PromptGap
 		end

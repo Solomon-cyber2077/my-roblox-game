@@ -147,6 +147,7 @@ describe("Part 2 config (Config/Difficulty)", function()
 			Stalked = true,
 			BackAboard = true,
 			Stoke = true,
+			Seated = true,
 		}
 		local ids = {}
 		local tiers = {}

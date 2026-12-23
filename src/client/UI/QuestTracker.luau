@@ -14,6 +14,7 @@
 ]]
 
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -109,6 +110,16 @@ local function screenList(gui: ScreenGui, board: () -> BasePart?): ({ Entry }) -
 	Ui.padding(0, 0, 12, 0).Parent = body
 	Ui.list(Enum.FillDirection.Vertical, 6).Parent = body
 	local count, shownKey, changedAt = 0, "", -math.huge
+	-- the slip hangs over the leak's own prompt when you turn to it: out of the way while one is up
+	local leakPrompts = 0
+	ProximityPromptService.PromptShown:Connect(function(prompt: ProximityPrompt)
+		if prompt:GetAttribute("Action") == "Breach" then
+			leakPrompts += 1
+			prompt.PromptHidden:Once(function()
+				leakPrompts -= 1
+			end)
+		end
+	end)
 	RunService.Heartbeat:Connect(function()
 		local recent = os.clock() - changedAt < SHOW_SECONDS
 		local face = board()
@@ -117,6 +128,7 @@ local function screenList(gui: ScreenGui, board: () -> BasePart?): ({ Entry }) -
 		local near = face ~= nil and root ~= nil and (root.Position - face.Position).Magnitude < NEAR_BOARD
 		frame.Visible = not PHONE
 			and count > 0
+			and leakPrompts == 0
 			and (near or (gui:GetAttribute("Compact") ~= true and (not Session.isMember() or recent)))
 	end)
 	return function(list: { Entry })

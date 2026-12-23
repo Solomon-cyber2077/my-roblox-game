@@ -1,5 +1,9 @@
 local CameraFacing = require(Shared.Logic.CameraFacing)
 
+local function v(x: number, y: number, z: number): any
+	return { X = x, Y = y, Z = z }
+end
+
 describe("CameraFacing", function()
 	it("reads the heading of a look vector as CFrame.Angles yaw", function()
 		expect(CameraFacing.yaw(0, -1)).toBe(0)
@@ -28,5 +32,21 @@ describe("CameraFacing", function()
 	it("holds still with no time or no rate", function()
 		expect(CameraFacing.turn(0.5, 2, 0, 18)).toBe(0.5)
 		expect(CameraFacing.turn(0.5, 2, 0.1, 0)).toBe(0.5)
+	end)
+
+	it("fades your own body only as the view comes close to your head", function()
+		expect(CameraFacing.bodyThin(10, 2.5, 6)).toBe(0)
+		expect(CameraFacing.bodyThin(6, 2.5, 6)).toBe(0)
+		expect(math.abs(CameraFacing.bodyThin(4.25, 2.5, 6) - 0.5) < 1e-9).toBe(true)
+		expect(CameraFacing.bodyThin(2.5, 2.5, 6)).toBe(1)
+		expect(CameraFacing.bodyThin(0.5, 2.5, 6)).toBe(1)
+	end)
+
+	it("knows when a door leaf stands between the view and your head", function()
+		local half = v(2, 4, 0.3)
+		expect(CameraFacing.crosses(v(0, 0, 5), v(0, 0, -5), half)).toBe(true)
+		expect(CameraFacing.crosses(v(0, 0, 5), v(0, 0, 1), half)).toBe(false) -- stops short
+		expect(CameraFacing.crosses(v(3, 0, 5), v(3, 0, -5), half)).toBe(false) -- beside it
+		expect(CameraFacing.crosses(v(0, 0, 0), v(0, 0, 8), half)).toBe(true) -- the view is inside it
 	end)
 end)

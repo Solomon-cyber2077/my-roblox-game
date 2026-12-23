@@ -340,11 +340,20 @@ function BuildingBuilder.build(
 	-- knob and hinges are micro detail. Painted wear lies over both faces once uploaded.
 	local function panelLeaf(cf: CFrame, lw: number, lh: number, free: number)
 		local paint = Kit.shade(trim, 0.7)
+		-- one model per leaf, so the camera can fade a leaf that stands between it and you
+		local leafModel = Instance.new("Model")
+		leafModel.Name = "OpenLeaf"
+		local function own(part: BasePart): BasePart
+			part.Parent = leafModel
+			return part
+		end
 		local T = 0.25
 		-- stiles and muntin narrow with a narrow leaf (a half of a pair), so the muntin never lies over a stile
 		local st, topRail, lock, bot, mun = math.min(0.9, lw * 0.2), 0.9, 1.1, 1.3, math.min(0.7, lw * 0.14)
 		local function piece(sx: number, sy: number, sz: number, x: number, y: number): BasePart
-			return block(Vector3.new(sx, sy, sz), cf * CFrame.new(x, y - lh / 2, 0), paint, M.Wood, false)
+			return own(
+				block(Vector3.new(sx, sy, sz), cf * CFrame.new(x, y - lh / 2, 0), paint, M.Wood, false)
+			)
 		end
 		piece(st, lh, T, -lw / 2 + st / 2, lh / 2)
 		piece(st, lh, T, lw / 2 - st / 2, lh / 2)
@@ -357,7 +366,7 @@ function BuildingBuilder.build(
 		piece(mun, up1 - up0, T, 0, (up0 + up1) / 2)
 		piece(mun, lo1 - lo0, T, 0, (lo0 + lo1) / 2)
 		-- the sunk panels: one thin board behind the whole frame
-		piece(lw - 0.1, lh - 0.1, 0.1, 0, lh / 2)
+		leafModel.PrimaryPart = piece(lw - 0.1, lh - 0.1, 0.1, 0, lh / 2)
 		local pw = (inner - mun) / 2
 		for _, band in { { up0, up1 }, { lo0, lo1 } } do
 			for _, px in { -(mun + pw) / 2, (mun + pw) / 2 } do
@@ -366,24 +375,30 @@ function BuildingBuilder.build(
 		end
 		-- the knob: one round brass boss through the leaf, showing on both faces (a ball each side cost
 		-- ten times the triangles)
-		detail(
-			Kit.cylinder(
-				parent,
-				T + 0.5,
-				0.36,
-				cf * CFrame.new(free * (lw / 2 - 0.45), lz - lh / 2, 0) * CFrame.Angles(0, math.rad(90), 0),
-				rgb(150, 120, 70),
-				{ material = M.Metal, collide = false }
+		own(
+			detail(
+				Kit.cylinder(
+					parent,
+					T + 0.5,
+					0.36,
+					cf
+						* CFrame.new(free * (lw / 2 - 0.45), lz - lh / 2, 0)
+						* CFrame.Angles(0, math.rad(90), 0),
+					rgb(150, 120, 70),
+					{ material = M.Metal, collide = false }
+				)
 			)
 		)
 		for _, y in { 1.2, lh - 1.2 } do
-			detail(
-				block(
-					Vector3.new(0.12, 0.7, 0.3),
-					cf * CFrame.new(-free * (lw / 2 + 0.02), y - lh / 2, 0),
-					rgb(60, 58, 56),
-					M.Metal,
-					false
+			own(
+				detail(
+					block(
+						Vector3.new(0.12, 0.7, 0.3),
+						cf * CFrame.new(-free * (lw / 2 + 0.02), y - lh / 2, 0),
+						rgb(60, 58, 56),
+						M.Metal,
+						false
+					)
 				)
 			)
 		end
@@ -391,7 +406,8 @@ function BuildingBuilder.build(
 		local wear = Buildings.Surfaces.doorWear
 		if wear then
 			for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
-				local card = detail(block(Vector3.new(lw, lh, T + 0.24), cf, paint, M.SmoothPlastic, false))
+				local card =
+					own(detail(block(Vector3.new(lw, lh, T + 0.24), cf, paint, M.SmoothPlastic, false)))
 				card.Transparency = 1
 				card.CastShadow = false
 				local decal = Instance.new("Decal")
@@ -400,6 +416,8 @@ function BuildingBuilder.build(
 				decal.Parent = card
 			end
 		end
+		leafModel:AddTag("OpenLeaf")
+		leafModel.Parent = parent
 	end
 
 	-- doors ------------------------------------------------------------------------------------
