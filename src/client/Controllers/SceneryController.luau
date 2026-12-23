@@ -29,6 +29,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Journey = require(Shared.Logic.Journey)
 local Breakdown = require(Shared.Logic.Breakdown)
+local EyeMotion = require(Shared.Logic.EyeMotion)
 local JourneyPlan = require(Shared.Logic.JourneyPlan)
 local MathX = require(Shared.Util.MathX)
 local Safe = require(Shared.Util.Safe)
@@ -69,12 +70,23 @@ local RETRY_SECONDS = 5 -- a chunk whose build failed waits this long before it 
 -- Performance (phones): a part that moves at all costs render CPU every frame (~4k scenery parts at
 -- cruise doubled it in Studio, 11-08), so near-land chunks whose nearest edge is past PARK_BEYOND along
 -- the line wait out of sight and still (they are built ahead for the thin build slice, deep in the haze),
--- and chunks past the STRIDE distances move every 2nd / 4th frame: far off the scroll is mostly toward
--- the camera, so the lag is a few pixels. Horizon and set pieces (seen from afar) are never parked.
+-- and every other chunk moves only when the eye could tell (Logic/EyeMotion). Horizon and set pieces
+-- (seen from afar) are never parked.
 -- PARK_BEYOND sits past the haze's reach (about a thousand studs at night, Scenery/Heavens).
-local STRIDE_2_BEYOND = 600
-local STRIDE_4_BEYOND = 1500
 local PARK_BEYOND = 1200
+local STILL = 0.01 -- studs: a chunk nearer its place than this is there
+local SETTLE_CHUNKS = 10 -- a frame, once the train stands: the chunks that still lag take their places
+-- How far from the middle of the line each layer's visible pieces stand, and how high they reach
+-- (Land.Layers, Scenery/Bands)
+local REACH: { [string]: { near: number, far: number, top: number } } = {
+	Bed = { near = 0, far = 16, top = -4 },
+	Sleepers = { near = 0, far = 8, top = -4 },
+	Trackside = { near = 6, far = 60, top = 1000 },
+	Near = { near = 20, far = 420, top = 1000 },
+	Mid = { near = 420, far = 1600, top = 1000 },
+	Horizon = { near = 1600, far = 10000, top = 1000 },
+	Feature = { near = 0, far = 1600, top = 1000 },
+}
 
 local folder: Folder
 local plan = JourneyPlan.new()
@@ -88,10 +100,9 @@ local dirty: { [string]: boolean } = {}
 local failed: { [string]: number } = {} -- os.clock() a failed build may be retried
 local fastUntil = 0
 local whistled: { [string]: boolean } = {}
-local strided = false -- Performance: far chunks skip frames (STRIDE_*)
-local frameCount = 0
+local strided = false -- Performance: a chunk waits until its move would show
 local placedHidden: { [Chunk.Chunk]: boolean } = setmetatable({}, { __mode = "k" }) :: any
-local strideOffset: { [Chunk.Chunk]: number } = setmetatable({}, { __mode = "k" }) :: any
+local placedAt: { [Chunk.Chunk]: number } = setmetatable({}, { __mode = "k" }) :: any
 
 local context: Context = {
 	tunnel = 0,
@@ -454,7 +465,18 @@ function SceneryController.Start()
 
 		table.clear(roots)
 		table.clear(frames)
-		frameCount += 1
+		local lens = Workspace.CurrentCamera
+		local at, view = lens.CFrame.Position, lens.ViewportSize
+		local eye = EyeMotion.eye(
+			at.X,
+			at.Y,
+			at.Z,
+			lens.CFrame.LookVector,
+			lens.FieldOfView,
+			view.X / math.max(view.Y, 1),
+			Tuning.Motion.ViewMargin
+		)
+		local settled = 0
 		for _, chunk in chunks do
 			local x0 = chunk.x0 - odometer
 			local x1 = x0 + (chunk.x1 - chunk.x0)
@@ -462,24 +484,42 @@ function SceneryController.Start()
 			local distant = chunk.layer == "Horizon" or chunk.layer == "Feature"
 			local parked = strided and not distant and nearest > PARK_BEYOND
 			local hide = parked or chunk.hideable and x1 > stationMin and x0 < stationMax
-			if strided and placedHidden[chunk] == hide then
-				if hide then
-					continue -- already out of sight and still: a still part costs no render CPU
+			local was = placedAt[chunk]
+			if was and placedHidden[chunk] == hide then
+				local shift = math.abs(was - x0)
+				if shift < STILL then
+					continue -- a still part costs no render CPU
 				end
-				local stride = if nearest > STRIDE_4_BEYOND
-					then 4
-					elseif nearest > STRIDE_2_BEYOND then 2
-					else 1
-				if chunk.layer == "Horizon" then
-					stride = math.max(stride, 2)
-				end
-				if not strideOffset[chunk] then
-					strideOffset[chunk] = math.random(0, 3)
-				end
-				if (frameCount + strideOffset[chunk]) % stride ~= 0 then
-					continue
+				if strided then
+					if hide then
+						continue -- already out of sight
+					end
+					if speed < 1 then
+						if settled >= SETTLE_CHUNKS then
+							continue
+						end
+						settled += 1
+					else
+						local reach = REACH[chunk.layer]
+						if
+							not EyeMotion.due(
+								eye,
+								x0,
+								x1,
+								reach.near,
+								reach.far,
+								reach.top,
+								shift,
+								Tuning.Motion.EyeStep,
+								Tuning.Motion.UnseenStuds
+							)
+						then
+							continue
+						end
+					end
 				end
 			end
+			placedAt[chunk] = x0
 			placedHidden[chunk] = hide
 			table.insert(roots, chunk.root)
 			table.insert(frames, CFrame.new(x0, if hide then -4000 else 0, 0))

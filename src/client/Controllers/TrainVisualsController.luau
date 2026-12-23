@@ -53,6 +53,8 @@ type Rig = {
 	lastFill: number,
 	breaches: { [BasePart]: ParticleEmitter },
 	doorOpen: number,
+	doorsPlaced: number, -- the opening the door parts were last placed at
+	doorsAgain: number, -- os.clock() they are placed again even if still
 	live: boolean,
 	doorLamps: { PointLight }?, -- at the platform-side doors, made at the first Last Call grace
 	cabFittings: BasePart?, -- hidden while the doors are open (see CAB_FITTINGS)
@@ -315,6 +317,8 @@ local function rigFor(model: Model, live: boolean): Rig
 		lastFill = -1,
 		breaches = {},
 		doorOpen = 0,
+		doorsPlaced = -1,
+		doorsAgain = 0,
 		live = live,
 		doorLamps = nil,
 		cabFittings = nil,
@@ -838,12 +842,19 @@ function TrainVisualsController.Start()
 			-- All fittings share the train's slide axis, including rotated diagonal braces.
 			local origin = rig.model:GetAttribute("Origin")
 			local slideAxis = (if typeof(origin) == "CFrame" then origin else rig.model:GetPivot()).RightVector
-			for _, door in rig.doors do
-				table.insert(spinParts, door.part)
-				table.insert(
-					spinFrames,
-					door.base + slideAxis * (door.slide * MathX.smoothstep(0, 1, rig.doorOpen))
-				)
+			-- still doors are left alone (a part placed again costs a phone, moved or not), but for a look twice
+			-- a second that catches one that has just streamed in
+			local now = os.clock()
+			if rig.doorOpen ~= rig.doorsPlaced or now >= rig.doorsAgain then
+				rig.doorsPlaced = rig.doorOpen
+				rig.doorsAgain = now + 0.5
+				for _, door in rig.doors do
+					table.insert(spinParts, door.part)
+					table.insert(
+						spinFrames,
+						door.base + slideAxis * (door.slide * MathX.smoothstep(0, 1, rig.doorOpen))
+					)
+				end
 			end
 			local fittings = rig.cabFittings
 			if fittings then

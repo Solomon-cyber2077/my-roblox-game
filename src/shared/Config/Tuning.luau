@@ -156,6 +156,16 @@ local Tuning = {
 			Lamps = 16,
 			Depth = 170, -- studs from the platform edge: further back is left out
 		},
+		--[[
+			Performance: a piece of the passing world is placed again only once its shift would show as more
+			than EyeStep radians (Logic/EyeMotion), or after UnseenStuds while the camera looks elsewhere.
+			Placing all of it every frame took a third of a phone's frame. EyeStep is the largest jump the
+			old every 2nd / 4th frame rule showed. ViewMargin: radians past the edge of the view, for a turn
+			between two frames.
+		]]
+		EyeStep = 0.005,
+		UnseenStuds = 40,
+		ViewMargin = 0.2,
 		DepartureLingerSeconds = 12, -- after the chase window the station keeps sliding, then despawns
 		SpinUp = 9, -- studs/s² the scenery gains toward cruise while boarding or at a junction
 		DepartureSpinUp = 6, -- studs/s² when no departing station is there to follow

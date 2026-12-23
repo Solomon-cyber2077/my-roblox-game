@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Tuning = require(Shared.Config.Tuning)
+local EyeMotion = require(Shared.Logic.EyeMotion)
 local Motion = require(Shared.Logic.Motion)
 local StillArrival = require(Shared.Logic.StillArrival)
 local Session = require(script.Parent.Parent.Session)
@@ -24,16 +25,27 @@ local DOCKED_ROOT = CFrame.new(0, Tuning.World.FloorY - 2, Tuning.World.Platform
 local WAITING_Y = -100 -- the real stop is still under the world below this
 local SLICE = 0.002 -- seconds of copying per frame
 local KEEP = { "DataModelMesh", "SurfaceAppearance", "FaceInstance", "SurfaceGui", "Light" }
+local BLOCK = 40 -- studs of the stop's length per block
+local ROWS = { 20, 60 } -- studs back from the edge where a new row of blocks starts
 local LAMP_SECONDS = 0.25 -- how often the copy's lamps take the real ones' light
+
+type Block = {
+	base: BasePart,
+	x0: number, -- its reach along the docked stop
+	x1: number,
+	near: number, -- its reach from the middle of the line
+	far: number,
+	placed: number?, -- the stop's offset when it was last moved
+}
 
 type Slide = {
 	model: Model,
 	root: BasePart,
 	startedAt: number?, -- nil while the train is still on its way there
 	folder: Folder,
-	parts: { BasePart },
-	rests: { CFrame }, -- each piece's place when docked
-	goals: { CFrame },
+	-- Pieces are welded in blocks: a block costs a phone far less to move than its pieces do one by one,
+	-- and the blocks further off wait until a move would show (Logic/EyeMotion)
+	blocks: { [string]: Block },
 	lamps: { { copy: Light, source: Light } },
 	lampsAt: number,
 }
@@ -64,10 +76,43 @@ local function strip(copy: BasePart, lit: boolean)
 			child:Destroy()
 		end
 	end
-	copy.Anchored = true
+	copy.Anchored = false
+	copy.Massless = true
 	copy.CanCollide = false
 	copy.CanQuery = false
 	copy.CanTouch = false
+end
+
+local function blockFor(current: Slide, offset: CFrame, reach: number): Block
+	local column, row = math.floor(offset.X / BLOCK), 1
+	for i, from in ROWS do
+		if offset.Z >= from then
+			row = i + 1
+		end
+	end
+	local key = `{column}:{row}`
+	local middle = math.abs((DOCKED_ROOT * offset).Position.Z)
+	local x = DOCKED_ROOT.X + offset.X
+	local block = current.blocks[key]
+	if block == nil then
+		local base = Instance.new("Part")
+		base.Name = "Base"
+		base.Size = Vector3.one
+		base.Transparency = 1
+		base.Anchored = true
+		base.CanCollide = false
+		base.CanQuery = false
+		base.CanTouch = false
+		-- out of sight beside the real one until the slide starts
+		base.CFrame = current.root.CFrame
+		base.Parent = current.folder
+		block = { base = base, x0 = x, x1 = x, near = middle, far = middle, placed = nil } :: Block
+		current.blocks[key] = block
+	end
+	block.x0, block.x1 = math.min(block.x0, x - reach), math.max(block.x1, x + reach)
+	block.near, block.far =
+		math.min(block.near, math.max(middle - reach, 0)), math.max(block.far, middle + reach)
+	return block
 end
 
 local function fill(current: Slide)
@@ -108,11 +153,14 @@ local function fill(current: Slide)
 		if source.Parent then
 			local copy = source:Clone()
 			strip(copy, pick.lit)
-			local rest = DOCKED_ROOT * origin:ToObjectSpace(source.CFrame)
-			local startedAt = current.startedAt
-			copy.CFrame = if startedAt
-				then rest + Vector3.new(Motion.arrivalOffset(Session.now() - startedAt), 0, 0)
-				else source.CFrame -- out of sight beside the piece it copies
+			local offset = origin:ToObjectSpace(source.CFrame)
+			local base = blockFor(current, offset, source.Size.Magnitude / 2).base
+			copy.CFrame = base.CFrame * offset
+			local weld = Instance.new("Weld")
+			weld.Part0 = base
+			weld.Part1 = copy
+			weld.C0 = offset
+			weld.Parent = copy
 			copy.Parent = current.folder
 			if pick.lit then
 				local lamp, real =
@@ -123,9 +171,6 @@ local function fill(current: Slide)
 					table.insert(current.lamps, { copy = lamp, source = real })
 				end
 			end
-			table.insert(current.parts, copy)
-			table.insert(current.rests, rest)
-			table.insert(current.goals, copy.CFrame)
 		end
 		if not breathe() then
 			return
@@ -150,9 +195,7 @@ local function prepare(child: Instance)
 		root = root,
 		startedAt = nil,
 		folder = folder,
-		parts = {},
-		rests = {},
-		goals = {},
+		blocks = {},
 		lamps = {},
 		lampsAt = 0,
 	}
@@ -207,11 +250,42 @@ local function step()
 			end
 		end
 	end
-	local shift = Vector3.new(Motion.arrivalOffset(Session.now() - startedAt), 0, 0)
-	for i, rest in current.rests do
-		current.goals[i] = rest + shift
+	local lens = Workspace.CurrentCamera
+	local at, view = lens.CFrame.Position, lens.ViewportSize
+	local eye = EyeMotion.eye(
+		at.X,
+		at.Y,
+		at.Z,
+		lens.CFrame.LookVector,
+		lens.FieldOfView,
+		view.X / math.max(view.Y, 1),
+		Tuning.Motion.ViewMargin
+	)
+	local x = Motion.arrivalOffset(Session.now() - startedAt)
+	local bases: { BasePart } = {}
+	local places: { CFrame } = {}
+	for _, block in current.blocks do
+		local placed = block.placed
+		if
+			placed == nil
+			or EyeMotion.due(
+				eye,
+				block.x0 + x,
+				block.x1 + x,
+				block.near,
+				block.far,
+				1000,
+				math.abs(placed - x),
+				Tuning.Motion.EyeStep,
+				Tuning.Motion.UnseenStuds
+			)
+		then
+			block.placed = x
+			table.insert(bases, block.base)
+			table.insert(places, DOCKED_ROOT + Vector3.new(x, 0, 0))
+		end
 	end
-	Workspace:BulkMoveTo(current.parts, current.goals, Enum.BulkMoveMode.FireCFrameChanged)
+	Workspace:BulkMoveTo(bases, places, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 function ArrivalController.Init() end
