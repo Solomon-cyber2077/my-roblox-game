@@ -77,7 +77,13 @@ local active: Active? = nil
 	scripts ignore it until Spawn marks it active. Changing the parent of an entire
 	town here used to stall the server for over a tenth of a second.
 ]]
-type Prepared = { key: number, built: StationBuilder.Built?, done: boolean }
+type Prepared = {
+	key: number,
+	plan: LayoutGen.Plan,
+	built: StationBuilder.Built?,
+	done: boolean,
+	chosen: boolean, -- the crew's stop for certain: only then is it sent to the clients
+}
 local STAGED = CFrame.new(0, -300, 0)
 local prepared: Prepared? = nil
 local staging: Folder? = nil
@@ -186,20 +192,38 @@ function StationService.DiscardPrepared()
 	end
 end
 
--- Parents a built stop (20,000+ instances) under `into` a batch at a time instead of in one go: sent
--- whole, every client created it in one frame mid-travel (Studio, Dec 8: a 488 ms frame on a desktop;
--- 1,500 a frame still reached clients as 5,000+ at once, hence the gap).
--- Each part carries its own weld (Kit.weld) to the root or a slab, so a piece goes in only once
--- everything it is welded to is already there: no unanchored part is ever left unwelded to fall.
--- Returns false, with the model's pieces destroyed, if `keep()` turns false on the way.
-local function trickleIn(model: Model, root: BasePart, into: Instance, keep: () -> boolean): boolean
-	type Unit = { inst: Instance, parent: Instance, primary: BasePart? }
+-- A piece of a built stop on its way into the Workspace: `inst` goes under `parent`, or, for a split
+-- model, `primary` becomes its PrimaryPart again.
+type Unit = { inst: Instance, parent: Instance, primary: BasePart?, cost: number }
+
+--[[
+	Takes a built stop (20,000+ instances) apart into batches small enough to send one at a time: sent
+	whole, every client created it in one frame mid-travel (Studio, Dec 8: a 488 ms frame on a desktop;
+	1,500 a frame still reached clients as 5,000+ at once, hence the gap between batches).
+	Each part carries its own weld (Kit.weld) to the root or a slab, so a piece goes in a batch only once
+	everything it is welded to is in that batch or an earlier one: no unanchored part is ever left
+	unwelded to fall. All the sorting is done here, before the stop is needed: done while sending, it took
+	10 s on one Roblox server and 35-39 s on a slower one (12-22), longer than some rides.
+]]
+local function pack(model: Model, root: BasePart): { { Unit } }
 	local units: { Unit } = {}
 	local breathe = timeSlice()
+	local placed: { [Instance]: boolean } = { [model] = true, [root] = true }
+	for _, inst in root:GetDescendants() do
+		placed[inst] = true
+	end
+	local contents: { [Unit]: { Instance } } = {}
+	local function add(inst: Instance, parent: Instance, list: { Instance })
+		table.insert(list, inst)
+		local unit: Unit = { inst = inst, parent = parent, primary = nil, cost = #list }
+		contents[unit] = list
+		table.insert(units, unit)
+	end
 	local function split(inst: Instance, parent: Instance)
 		breathe()
-		if inst:IsA("BasePart") or #inst:GetDescendants() < TRICKLE_BUDGET then
-			table.insert(units, { inst = inst, parent = parent, primary = nil } :: Unit)
+		local list = inst:GetDescendants()
+		if inst:IsA("BasePart") or #list < TRICKLE_BUDGET then
+			add(inst, parent, list)
 			return
 		end
 		-- a large folder or model: the empty shell first, then its children into it
@@ -208,44 +232,44 @@ local function trickleIn(model: Model, root: BasePart, into: Instance, keep: () 
 		for _, child in children do
 			child.Parent = nil
 		end
-		table.insert(units, { inst = inst, parent = parent, primary = nil } :: Unit)
+		add(inst, parent, {})
 		for _, child in children do
 			split(child, inst)
 		end
 		if primary then
-			table.insert(
-				units,
-				{ inst = primary :: Instance, parent = primary.Parent or inst, primary = primary } :: Unit
-			)
+			local last: Unit = { inst = primary :: Instance, parent = inst, primary = primary, cost = 0 }
+			contents[last] = {}
+			table.insert(units, last)
 		end
 	end
-	local top = model:GetChildren()
-	for _, child in top do
+	for _, child in model:GetChildren() do
 		if child ~= root then
 			child.Parent = nil
-			breathe()
-		end
-	end
-	for _, child in top do
-		if child ~= root then
 			split(child, model)
 		end
 	end
-	model.Parent = into
 
-	local function ready(unit: Unit): boolean
-		local function placedOrInside(part: Instance?): boolean
-			return part == nil
-				or part:IsDescendantOf(Workspace)
-				or part == unit.inst
-				or part:IsDescendantOf(unit.inst)
+	local joints: { [Unit]: { any } } = {}
+	for _, unit in units do
+		breathe()
+		local held = {}
+		for _, inst in contents[unit] do
+			if inst:IsA("WeldConstraint") or inst:IsA("JointInstance") then
+				table.insert(held, inst)
+			end
 		end
-		local list = unit.inst:GetDescendants()
-		table.insert(list, unit.inst)
-		for _, joint in list do
-			if joint:IsA("WeldConstraint") or joint:IsA("JointInstance") then
-				local j: any = joint
-				if not (placedOrInside(j.Part0) and placedOrInside(j.Part1)) then
+		joints[unit] = held
+	end
+	local function ready(unit: Unit): boolean
+		if unit.primary then
+			return placed[unit.primary] == true
+		end
+		if not placed[unit.parent] then
+			return false
+		end
+		for _, joint in joints[unit] do
+			for _, part in { joint.Part0, joint.Part1 } do
+				if part and not placed[part] and part ~= unit.inst and not part:IsDescendantOf(unit.inst) then
 					return false
 				end
 			end
@@ -253,90 +277,96 @@ local function trickleIn(model: Model, root: BasePart, into: Instance, keep: () 
 		return true
 	end
 
+	local batches: { { Unit } } = {}
+	local batch: { Unit } = {}
 	local spent = 2 + #root:GetDescendants()
 	local pending = units
 	while #pending > 0 do
 		local waiting: { Unit } = {}
-		local progressed = false
 		for _, unit in pending do
 			breathe()
-			if unit.primary then
-				-- a split model's PrimaryPart is restored once its parts are back
-				local m = unit.parent
-				if m:IsA("Model") and unit.primary:IsDescendantOf(m) then
-					m.PrimaryPart = unit.primary
-					progressed = true
-				else
-					table.insert(waiting, unit)
+			if ready(unit) then
+				if spent > 0 and spent + unit.cost > TRICKLE_BUDGET then
+					table.insert(batches, batch)
+					batch, spent = {}, 0
 				end
-			elseif unit.parent:IsDescendantOf(Workspace) and ready(unit) then
-				local cost = 1 + #unit.inst:GetDescendants()
-				if spent > 0 and spent + cost > TRICKLE_BUDGET then
-					spent = 0
-					task.wait(TRICKLE_GAP)
-					if not keep() then
-						for _, rest in units do
-							if rest.inst.Parent == nil then
-								rest.inst:Destroy()
-							end
-						end
-						return false
-					end
+				table.insert(batch, unit)
+				spent += unit.cost
+				for _, inst in contents[unit] do
+					placed[inst] = true
 				end
-				unit.inst.Parent = unit.parent
-				spent += cost
-				progressed = true
 			else
 				table.insert(waiting, unit)
 			end
 		end
-		if not progressed then
-			-- a weld to a part outside this stop: put the rest in together, as before
-			for _, unit in waiting do
-				if unit.primary then
-					local m = unit.parent
-					if m:IsA("Model") then
-						m.PrimaryPart = unit.primary
-					end
-				elseif unit.inst.Parent == nil then
-					unit.inst.Parent = unit.parent
-				end
-			end
+		if #waiting == #pending then
+			-- a weld to a part outside this stop: the rest go in together
+			table.move(waiting, 1, #waiting, #batch + 1, batch)
 			break
 		end
 		pending = waiting
 	end
+	table.insert(batches, batch)
+	return batches
+end
+
+-- Lets go of a packed stop: the model and every piece not yet back in it.
+local function scrap(built: StationBuilder.Built, batches: { { Unit } })
+	built.model:Destroy()
+	for _, batch in batches do
+		for _, unit in batch do
+			if unit.inst.Parent == nil then
+				unit.inst:Destroy()
+			end
+		end
+	end
+end
+
+-- Parents a packed stop under `into`, a batch at a time. False if `keep()` turned false on the way.
+local function trickleIn(model: Model, batches: { { Unit } }, into: Instance, keep: () -> boolean): boolean
+	model.Parent = into
+	for i, batch in batches do
+		if i > 1 then
+			task.wait(TRICKLE_GAP)
+		end
+		if not keep() then
+			return false
+		end
+		for _, unit in batch do
+			if unit.primary then
+				(unit.parent :: Model).PrimaryPart = unit.primary
+			else
+				unit.inst.Parent = unit.parent
+			end
+		end
+	end
 	return keep()
 end
 
-local function stage(built: StationBuilder.Built, keep: () -> boolean): boolean
+-- The rest of the build that needs no client: the look, the trim, its place under the world, the batches.
+local function finish(built: StationBuilder.Built): { { Unit } }
 	StationLook.apply(built.model, timeSlice())
 	StationTrimBuilder.pack(built.model, built.slabParts, timeSlice())
-	if not keep() then
-		return false
-	end
 	built.root.Anchored = true
 	built.model:PivotTo(STAGED * built.model:GetPivot())
 	built.model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	return trickleIn(built.model, built.root, stagingFolder(), keep)
+	return pack(built.model, built.root)
 end
 
--- Builds the next stop out of sight while the train cruises. `key` (the stop's layout seed)
--- is what Spawn must pass to use it.
-function StationService.Prepare(plan: LayoutGen.Plan, stationName: string, key: number)
+-- Starts building `plan` on the server alone, outside the Workspace: nothing reaches a client until
+-- Prepare names it as the stop, so a vote that turns costs players nothing and a sealed ticket
+-- stays sealed. `key` (the stop's layout seed) is what Spawn must pass to use it.
+function StationService.Foresee(plan: LayoutGen.Plan, stationName: string, key: number)
 	StationService.DiscardPrepared()
-	local entry: Prepared = { key = key, built = nil, done = false }
+	local entry: Prepared = { key = key, plan = plan, built = nil, done = false, chosen = false }
 	prepared = entry
 	task.spawn(function()
-		-- the last stop slides away first, so a phone never holds two towns
-		while active ~= nil and prepared == entry do
-			task.wait(0.5)
-		end
-		if prepared ~= entry then
-			entry.done = true
-			return
-		end
-		local ok, result = pcall(StationBuilder.build, plan, DOCKED, stationName)
+		local batches: { { Unit } } = {}
+		local ok, result = pcall(function()
+			local made = StationBuilder.build(plan, DOCKED, stationName)
+			batches = finish(made)
+			return made
+		end)
 		if not ok then
 			entry.done = true
 			warn("[StationService] building the next stop ahead failed:", result)
@@ -348,22 +378,38 @@ function StationService.Prepare(plan: LayoutGen.Plan, stationName: string, key: 
 		local built = result :: StationBuilder.Built
 		if prepared ~= entry then
 			entry.done = true
-			built.model:Destroy()
+			scrap(built, batches)
 			return
 		end
-		local staged, placed = pcall(stage, built, function()
+		-- the last stop slides away first, so a phone never holds two towns
+		while prepared == entry and (active ~= nil or not entry.chosen) do
+			task.wait(0.1)
+		end
+		local sent, whole = pcall(trickleIn, built.model, batches, stagingFolder(), function()
 			return prepared == entry
 		end)
 		entry.done = true
-		if not staged or not placed or prepared ~= entry then
-			built.model:Destroy()
-			if not staged then
-				warn("[StationService] staging failed", placed)
+		if not sent or not whole or prepared ~= entry then
+			scrap(built, batches)
+			if not sent then
+				warn("[StationService] sending the next stop failed:", whole)
 			end
 			return
 		end
 		entry.built = built
 	end)
+end
+
+-- The next stop is settled: sends the one foreseen for this same `plan`, or builds it now.
+function StationService.Prepare(plan: LayoutGen.Plan, stationName: string, key: number)
+	local entry = prepared
+	if entry == nil or entry.key ~= key or entry.plan ~= plan then
+		StationService.Foresee(plan, stationName, key)
+		entry = prepared
+	end
+	if entry then
+		entry.chosen = true
+	end
 end
 
 -- The stop built ahead for `key`, at its docked pivot frame (and how far it is from it), or nil.
@@ -404,12 +450,13 @@ function StationService.Spawn(plan: LayoutGen.Plan, info: Types.StationInfo, key
 	end
 	if built == nil then
 		local fresh = StationBuilder.build(plan, DOCKED, info.name)
+		local batches = finish(fresh)
 		if
-			version ~= spawnVersion or not stage(fresh, function()
+			not trickleIn(fresh.model, batches, stagingFolder(), function()
 				return version == spawnVersion
 			end)
 		then
-			fresh.model:Destroy()
+			scrap(fresh, batches)
 			return
 		end
 		built = fresh

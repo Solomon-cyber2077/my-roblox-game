@@ -44,6 +44,10 @@ local RETIRED = {
 	"91999834340119",
 	"74525656717633",
 	"99993435012519",
+	"124539771217195",
+	"90614185428400",
+	"137992450375142",
+	"128392098322814",
 }
 
 -- Lowercase source without its comments, so notes about the past are free to name it.

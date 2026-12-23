@@ -28,6 +28,16 @@ describe("Closing a junction ballot", function()
 		expect(Vote.result({ a = 2 }, 3)).toBe("majority")
 	end)
 
+	it("names the leading stop early, and none while only the coin could decide", function()
+		expect(Vote.leader({}, options)).toBe(2) -- no votes: the short line
+		expect(Vote.leader({ a = 3 }, options)).toBe(3)
+		expect(Vote.leader({ a = 1, b = 3 }, options)).toBe(1) -- a tie goes to the shorter leg
+		expect(Vote.leader({}, {})).toBe(nil)
+		local even = { { distanceKm = 5 }, { distanceKm = 5 } } :: any
+		expect(Vote.leader({}, even)).toBe(nil)
+		expect(Vote.leader({ a = 2 }, even)).toBe(2)
+	end)
+
 	it("buckets turnout against the crew who could vote", function()
 		expect(Vote.turnout(0, 3)).toBe("none")
 		expect(Vote.turnout(2, 3)).toBe("some")

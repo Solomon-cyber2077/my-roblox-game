@@ -15,7 +15,7 @@ local Tuning = {
 		-- Short Line stop k reads the Long Line's stop m(k) for every stop-indexed difficulty input
 		ShortLevels = table.freeze({ 1, 2, 4, 6, 8 }),
 		NewHandRuns = 2, -- a player is new until this many of their runs reached RunEnd (route policy)
-		FirstLegKm = 1, -- a first run's first leg: cruise 18 + 6 x 1 = 24 s (A.4: 25 s or less)
+		FirstLegKm = 1, -- a first run's first leg: cruise 22 + 2 x 1 = 24 s (A.4: 25 s or less)
 		MaxCrew = 4,
 		CountdownSeconds = 10,
 		BoardingSeconds = 4,
@@ -26,8 +26,14 @@ local Tuning = {
 		-- a first run's first stop stays open at most this long: 9 of 25 newcomers who stepped off quit
 		-- during that stop, a median 68 s in, while it ran ~2.5-3 min (newcomer audit 12-08)
 		FirstStopMaxDwell = 80, -- owner 12-19: 100 -> 80
-		CruiseBaseSeconds = 18,
-		CruiseSecondsPerKm = 6,
+		-- the stop that leads the vote is built on the server from this long into the junction, and again
+		-- for each change of lead up to ForeseeTries
+		ForeseeAfterSeconds = 1.5,
+		ForeseeTries = 3,
+		-- owner 12-22: shorter rides, the same distances (was 18 + 6 a km: 36-66 s). A stop is built and sent
+		-- within about 15 s of the vote closing; 28 s at 3 km, 38 s at 8 km. Hand firing needs 21 s (Config/Stoking)
+		CruiseBaseSeconds = 22,
+		CruiseSecondsPerKm = 2,
 		ArrivalSeconds = 10,
 		LastCallSeconds = 15,
 		-- the doors never close sooner than this after they open, whatever rings the bell
@@ -313,8 +319,8 @@ local Tuning = {
 		},
 		GorgeHalfWidth = 1100, -- a gorge's void reaches this far out on both sides of the track
 		TunnelCutting = 70, -- open rock cutting before each tunnel portal
-		TypicalLeg = 6000, -- leg length the sky assumes before the route is chosen
-		UnknownShareCap = 0.3, -- and how far through the leg it lets the sky run on that guess
+		TypicalLeg = 5250, -- leg length the sky assumes before the route is chosen
+		UnknownShareCap = 0.36, -- and how far through the leg it lets the sky run on that guess
 		BuiltAhead = 2200, -- the near landscape is built this far ahead; later changes start beyond it
 		PruneBehind = 3000, -- set pieces and sinkholes this far behind the train are forgotten
 		StopHours = 0.15, -- share of a leg's night that passes while the train stands at its stop

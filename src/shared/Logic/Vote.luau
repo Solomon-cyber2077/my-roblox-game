@@ -50,6 +50,15 @@ function Vote.tally(votes: { [string]: number }, options: { Types.RouteOption },
 	return finalists[pick]
 end
 
+-- The option the ballot would settle on if it closed now, or nil while only the coin could say.
+function Vote.leader(votes: { [string]: number }, options: { Types.RouteOption }): number?
+	if #options == 0 then
+		return nil
+	end
+	local low = Vote.tally(votes, options, 0)
+	return if low == Vote.tally(votes, options, 0.999999) then low else nil
+end
+
 -- The ballots whose voter `keep` accepts (crew who left or went down before the close are dropped).
 -- Returns a new table.
 function Vote.prune(votes: { [string]: number }, keep: (string) -> boolean): { [string]: number }

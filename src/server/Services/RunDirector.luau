@@ -334,8 +334,70 @@ local function openBallot()
 	Registry.RouteService.Open(options, sealed)
 end
 
+-- What a stop on `option` would be: its hazards (a sealed ticket's haul included) and its level.
+local function stopParams(option: Types.RouteOption, sealed: boolean): (Types.HazardParams, number, number)
+	-- the Long Line stop this stop's difficulty reads (Logic/Routes: Short stop k reads m(k))
+	local level = Routes.level(state.route, state.nextStop)
+	local d = DifficultyModel.forStop(level, Tuning.Run.StationCount, option.tier, state.runTier)
+	local params = DifficultyModel.params(
+		d,
+		Stations.List[option.archetype],
+		Registry.CrewService.AliveCount(),
+		Registry.TrainService.Get().upgrades,
+		state.nextStop
+	)
+	if sealed then
+		params.lootMul = Mystery.lootMul(params.lootMul)
+	end
+	return params, d, level
+end
+
+-- The layout of the stop ahead on `option`; the one already made, when nothing about it changed.
+local function planAhead(option: Types.RouteOption, lootMul: number): LayoutGen.Plan
+	local seed = Rng.derive(state.seed, "station", state.nextStop)
+	-- the woven twin at the half of the stops it replaces (Config/Woven, off by default)
+	local layoutId = Woven.pick(state.seed, state.nextStop, option.archetype)
+	local ahead = state.ahead
+	if ahead and ahead.seed == seed and ahead.archetype == layoutId and ahead.lootMul == lootMul then
+		return ahead.plan
+	end
+	local plan = LayoutGen.generate(layoutId, seed, lootMul)
+	state.ahead = { seed = seed, archetype = layoutId, lootMul = lootMul, plan = plan }
+	return plan
+end
+
+-- While the crew votes, the server builds the stop that leads (StationService.Foresee), so the ride
+-- after it need not wait for the building. A few changes of mind are followed, then the ride does it.
+local function foresee()
+	local runId, stop = state.runId, state.nextStop
+	local built: LayoutGen.Plan? = nil
+	local tries = 0
+	task.wait(Tuning.Run.ForeseeAfterSeconds)
+	while
+		state.phase == "Junction"
+		and state.runId == runId
+		and state.nextStop == stop
+		and tries < Tuning.Run.ForeseeTries
+	do
+		local option, sealed = Registry.RouteService.Leading()
+		if option then
+			local plan = planAhead(option, stopParams(option, sealed).lootMul)
+			if plan ~= built then
+				built = plan
+				tries += 1
+				local seed = Rng.derive(state.seed, "station", stop)
+				Registry.StationService.Foresee(plan, Stations.List[option.archetype].name, seed)
+			end
+		end
+		task.wait(0.5)
+	end
+end
+
 Enter.Junction = function()
 	openBallot()
+	if not state.intro and state.nextStop <= state.stopCount then
+		task.spawn(foresee)
+	end
 	-- the stop-five cash-out: offered to each living crew member aboard as the stop departed
 	local departed = state.nextStop - 1
 	local firstRun = CashOut.firstRunOffered(state.stopCount, departed)
@@ -374,40 +436,28 @@ Enter.Cruise = function()
 	end
 	local index, ticket, option = Registry.RouteService.Close()
 	local arch = Stations.List[option.archetype]
-	-- the Long Line stop this stop's difficulty reads (Logic/Routes: Short stop k reads m(k))
-	local level = Routes.level(state.route, state.nextStop)
-	local d = DifficultyModel.forStop(level, Tuning.Run.StationCount, option.tier, state.runTier)
+	state.sealed = Mystery.isSealed(ticket)
+	local params, d, level = stopParams(option, state.sealed)
 	local train = Registry.TrainService.Get()
 	state.chosen = option
 	state.lastArchetype = option.archetype
-	state.params =
-		DifficultyModel.params(d, arch, Registry.CrewService.AliveCount(), train.upgrades, state.nextStop)
-	local stopParams = state.params :: Types.HazardParams
-	stopParams.stop = state.nextStop
-	stopParams.level = level
-	stopParams.tutorial = state.tutorial
+	state.params = params
+	params.stop = state.nextStop
+	params.level = level
+	params.tutorial = state.tutorial
 	if state.tutorial == 1 and state.nextStop == 1 then
-		stopParams.dwell = math.min(stopParams.dwell, Tuning.Run.FirstStopMaxDwell)
+		params.dwell = math.min(params.dwell, Tuning.Run.FirstStopMaxDwell)
 	end
 	local sightingArm = state.arms[ExperimentsConfig.E2.id]
-	stopParams.sighting = if sightingArm then sightingArm == "Sighting" else nil
-	state.sealed = Mystery.isSealed(ticket)
-	if state.sealed then
-		local params = state.params :: Types.HazardParams
-		params.lootMul = Mystery.lootMul(params.lootMul)
-	end
+	params.sighting = if sightingArm then sightingArm == "Sighting" else nil
 	state.cruiseSeconds = if state.intro and state.nextStop == 1
 		then Tuning.Run.Intro.CruiseSeconds or DifficultyModel.cruiseSeconds(option.distanceKm)
 		else DifficultyModel.cruiseSeconds(option.distanceKm)
 	do
 		-- the stop is known now: build its station during the ride, so arriving only slides it in
-		local ahead = state.params :: Types.HazardParams
+		-- (or send the one built while they voted)
 		local seed = Rng.derive(state.seed, "station", state.nextStop)
-		-- the woven twin at the half of the stops it replaces (Config/Woven, off by default)
-		local layoutId = Woven.pick(state.seed, state.nextStop, option.archetype)
-		local plan = LayoutGen.generate(layoutId, seed, ahead.lootMul)
-		state.ahead = { seed = seed, archetype = layoutId, lootMul = ahead.lootMul, plan = plan }
-		Registry.StationService.Prepare(plan, arch.name, seed)
+		Registry.StationService.Prepare(planAhead(option, params.lootMul), arch.name, seed)
 	end
 	local scripted = state.intro and state.nextStop == 1 -- the tutorial ride: one leak, in the newcomer's car
 	Registry.TrainService.BeginLeg(option.distanceKm, state.cruiseSeconds, level, d, state.tutorial, scripted)

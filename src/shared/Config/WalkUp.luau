@@ -46,7 +46,7 @@ local WalkUp = {}
 WalkUp.Enabled = true
 
 WalkUp.Approach = table.freeze({
-	afterSeconds = 45, -- a run's first approach waits this long into the first cruise
+	afterSeconds = 18, -- a run's first approach waits this long into the first cruise
 	radius = 12, -- studs: only a Hand this close to her (in her car) can be approached
 	stopDistance = 4, -- studs short of the Hand she stops, like a person would
 	walkSeconds = 4, -- gives up if the Hand keeps walking off (she never chases)

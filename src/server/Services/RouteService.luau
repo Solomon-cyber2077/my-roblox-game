@@ -94,6 +94,17 @@ function RouteService.Close(): (number, Types.RouteOption, Types.RouteOption)
 	return index, options[index], hidden[index] or options[index]
 end
 
+-- The station the vote leads to so far (server only, a sealed ticket's real one included), or nil
+-- while the crew is split. Before any vote it is the short line, where an unanswered ballot goes.
+-- The second value says whether that ticket is sealed.
+function RouteService.Leading(): (Types.RouteOption?, boolean)
+	local index = Vote.leader(Vote.prune(votes, stillVoting), options)
+	if index == nil then
+		return nil, false
+	end
+	return hidden[index] or options[index], hidden[index] ~= nil
+end
+
 -- Studio only (Dev `fakevote`): a vote from `key`, a voter who is not in the game, so the ballot
 -- can be seen with more stamps than there are test players.
 function RouteService.DevVote(key: string, option: number)

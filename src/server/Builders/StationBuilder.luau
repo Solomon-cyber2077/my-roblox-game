@@ -894,6 +894,12 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 			{ material = Enum.Material.Metal, collide = false }
 		)
 		plaque.Name = "Plaque"
+		-- held by its weld before the sign goes on: a sign on an anchored part gets no weld of its own
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = plaque
+		weld.Part1 = plaqueLens
+		weld.Parent = plaque
+		plaque.Anchored = false
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = Enum.NormalId.Front
 		gui.CanvasSize = Vector2.new(220, 120)
@@ -910,10 +916,6 @@ function StationBuilder.build(plan: Plan, docked: CFrame, stationName: string): 
 		label.TextScaled = true
 		label.TextWrapped = true
 		label.Parent = gui
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0 = plaque
-		weld.Part1 = plaqueLens
-		weld.Parent = plaque
 	end
 
 	-- the station remake's yard: surfaces and weeds (the switch off: nothing changes)

@@ -105,14 +105,14 @@ describe("Route durations (the report's model)", function()
 		return sum / 100 / 60
 	end
 
-	it("puts the Long Line near B.4's 47.6 min with no bell and the Short Line near 24-26", function()
-		expect(mean("Long")).toBeBetween(46, 49)
-		expect(mean("Short")).toBeBetween(23, 26)
+	it("puts the Long Line at about 42-45 min with no bell and the Short Line at 20-23", function()
+		expect(mean("Long")).toBeBetween(42, 45)
+		expect(mean("Short")).toBeBetween(20, 24)
 	end)
 
-	-- 21-23 before the run ended at the last stop; without the extra closing leg it models about 20
-	it("puts mixed bell use on the Short Line at about 19-23 min", function()
-		expect(mean("Short", { share = 0.5, fraction = 0.6 })).toBeBetween(19, 23)
+	-- rides shortened 12-22 (36-66 s to 28-38 s); 21-23 before the run ended at the last stop; without the extra closing leg it models about 20
+	it("puts mixed bell use on the Short Line at about 17-20 min", function()
+		expect(mean("Short", { share = 0.5, fraction = 0.6 })).toBeBetween(17, 20)
 		expect(mean("Short", { share = 0.4, fraction = 1 })).toBeLessThan(mean("Short"))
 	end)
 
