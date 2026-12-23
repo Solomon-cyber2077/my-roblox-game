@@ -163,6 +163,12 @@ type Hollow = {
 	lastPosition: Vector3,
 	stuckSince: number,
 	pathFailed: boolean?, -- the last path asked for found no way (prowl then picks another leg, not a wall)
+	homing: boolean?, -- a wanderer on its way to someone it has never seen
+	noWaySince: number?, -- while homing: since when no path has been found
+	gainAt: Vector3?, -- while homing: where it last gained ground, and when
+	gainSince: number?,
+	surfaceNext: number?, -- os.clock() from which it may look for another spot (surface)
+	surfaceAt: CFrame?, -- set by surface: it sinks where it is and comes up here
 	stallAt: Vector3, -- where the stall window began
 	stallSince: number,
 	climbTo: Vector3?, -- set by think: the dark takes it and it climbs up here (climbBack)
@@ -184,6 +190,7 @@ type Hollow = {
 	exposure: { [Player]: number }, -- warning seconds each target has had from this Hollow
 	stalked: { [Player]: number }, -- os.clock() it stalked each target this stop (the budget)
 	lostUntil: { [Player]: number }, -- os.clock() until which it can't sense someone it lost, unseen
+	met: { [Player]: boolean }, -- who it has laid eyes on (until then a wanderer keeps coming)
 	noStalkUntil: number, -- after a stun or stagger
 	lastThink: number,
 	door: BasePart?, -- the shut door it is forcing
@@ -229,6 +236,7 @@ local folder: Folder
 local rng = Random.new()
 local rescueSeq = 0
 local openEdgeBeside: (position: Vector3) -> Vector3?
+local roomToStand: (ground: Vector3) -> boolean
 local EDGE_CLIMB_GAP = 8 -- seconds between one Hollow's climbs round to prey at an edge
 -- the crew rescue's steps, defined beside finishHold (they call each other)
 local openRescue: (hollow: any) -> boolean
@@ -487,6 +495,9 @@ local function moveToward(hollow: Hollow, goal: Vector3, direct: boolean)
 			end
 			hollow.pathing = false
 			hollow.pathFailed = not (ok and path.Status == Enum.PathStatus.Success)
+			hollow.noWaySince = if hollow.homing and hollow.pathFailed
+				then hollow.noWaySince or os.clock()
+				else nil
 			if ok and path.Status == Enum.PathStatus.Success then
 				local points: { Vector3 } = {}
 				for _, waypoint in path:GetWaypoints() do
@@ -2093,6 +2104,94 @@ local function reachIn(hollow: Hollow, prey: Player, preyRoot: BasePart, dt: num
 	return true
 end
 
+-- A wanderer shut in where it came up (a yard, the gap behind a row of houses) can reach nobody:
+-- if there is no way from it to the platform, or it is snagged on one, find an unseen spot that has
+-- a way (surfaceAt).
+local function surface(hollow: Hollow, prey: Vector3, snagged: boolean)
+	local plan = StationService.Plan()
+	if plan == nil then
+		return
+	end
+	hollow.surfaceNext = os.clock() + H.SurfaceRetry
+	task.spawn(function()
+		local edge = safeEdge() + 8
+		local function open(from: Vector3): boolean
+			for _, x in { 0, -40, 40 } do
+				local path = PathfindingService:CreatePath(NARROW_AGENT)
+				local ok = pcall(function()
+					path:ComputeAsync(
+						from,
+						StationService.ToWorld(x, 3 + StationService.Ground(x, edge), edge)
+					)
+				end)
+				if ok and path.Status == Enum.PathStatus.Success then
+					return true
+				end
+			end
+			return false
+		end
+		local from = hollow.root.Position
+		if not snagged and open(from) then
+			return -- not shut in: it is the prey that can't be reached
+		end
+		local function unseen(at: Vector3): boolean
+			for _, player in Registry.CrewService.AlivePlayers() do
+				local root = characterRoot(player)
+				if
+					root
+					and ((root.Position - at).Magnitude < H.SurfaceStuds or clearBetween(at, root.Position))
+				then
+					return false
+				end
+			end
+			return true
+		end
+		local height = HollowBuilder.rootHeight(hollow.kind)
+		local spots: { Vector3 } = {}
+		for _, slab in plan.slabs do
+			if
+				slab.kind == "Floor"
+				and slab.z >= safeEdge() + 10
+				and not StationService.IsCollapsed(slab.id)
+				and not LayoutGen.sealedAt(plan, slab.x, slab.z)
+			then
+				table.insert(
+					spots,
+					StationService.ToWorld(slab.x, height + StationService.Ground(slab.x, slab.z), slab.z)
+				)
+			end
+		end
+		table.sort(spots, function(a, b)
+			return (a - prey).Magnitude < (b - prey).Magnitude
+		end)
+		local tries = 0
+		for _, spot in spots do
+			if
+				(spot - from).Magnitude >= H.SurfaceApart
+				and unseen(spot)
+				and not safeLightAt(spot)
+				and roomToStand(spot - Vector3.yAxis * height)
+			then
+				tries += 1
+				if open(spot) then
+					-- the stop may have ended, or it may have met someone, while the paths were worked out
+					if
+						hollow.homing
+						and hollow.model.Parent
+						and StationService.Plan() == plan
+						and unseen(spot)
+					then
+						hollow.surfaceAt = CFrame.lookAt(spot, Vector3.new(prey.X, spot.Y, prey.Z))
+					end
+					return
+				elseif tries >= H.SurfaceTries then
+					return
+				end
+			end
+		end
+	end)
+end
+
 local function think(hollow: Hollow)
 	local clock = os.clock()
 	local position = hollow.root.Position
@@ -2233,13 +2332,20 @@ local function think(hollow: Hollow)
 					-- (a stalk in progress keeps its own unseen timer, Persistence, so its prey isn't dropped the
 					-- instant it slips behind cover)
 					local stalkingThem = hollow.stalk ~= nil and hollow.stalk.target == player
-					local senseRange = if (player == current and not stalkingThem)
-							or clock < (hollow.lostUntil[player] or 0)
-						then A.CloseSense
-						else A.AwarenessRange
-					-- a wanderer comes looking until it loses someone; in a Surge nothing is sensed unseen
-					local homing = not surge and wanderer and senseRange == A.AwarenessRange
-					if visible or (not surge and (homing or distance <= senseRange)) then
+					-- a wanderer comes looking until it has seen them (Logic/Stalk senses)
+					if visible then
+						hollow.met[player] = true
+					end
+					local sensed = Stalk.senses({
+						visible = visible,
+						distance = distance,
+						surge = surge,
+						wanderer = wanderer,
+						met = hollow.met[player] == true,
+						hunting = player == current and not stalkingThem,
+						lost = clock < (hollow.lostUntil[player] or 0),
+					})
+					if sensed then
 						if player == current then
 							currentRoot, currentDistance, currentVisible = root, distance, visible
 						end
@@ -2276,6 +2382,29 @@ local function think(hollow: Hollow)
 		)
 		setState(hollow, "Repelled")
 		return
+	end
+
+	hollow.homing = wanderer and best ~= nil and not hollow.met[best]
+	if not hollow.homing then
+		hollow.noWaySince = nil
+		hollow.gainAt = nil
+	elseif bestRoot then
+		local gainAt = hollow.gainAt
+		if
+			gainAt == nil
+			or (hollow.state ~= "Hunt" and hollow.state ~= "Stalk") -- held off by a light, not snagged
+			or hollow.door ~= nil -- busy forcing it
+			or bestDistance < H.SnagRange
+			or (position - gainAt).Magnitude >= H.SnagStuds
+		then
+			hollow.gainAt = position
+			hollow.gainSince = clock
+		end
+		local snagged = clock - (hollow.gainSince or clock) >= H.SnagSeconds
+		local walledIn = hollow.noWaySince ~= nil and clock - hollow.noWaySince >= H.WalledInSeconds
+		if (snagged or walledIn) and clock >= (hollow.surfaceNext or 0) then
+			surface(hollow, bestRoot.Position, snagged)
+		end
 	end
 
 	local platformGone = hollow.platformGone
@@ -2355,8 +2484,8 @@ local function think(hollow: Hollow)
 		if hollow.state == "Stalk" then
 			local run = hollow.stalk :: StalkRun
 			hollow.exposure[best] = Stalk.expose(hollow.exposure[best] or 0, dt, bestVisible, bestDistance)
-			if bestVisible then
-				run.unseenSince = nil
+			if bestVisible or (wanderer and not hollow.met[best]) then
+				run.unseenSince = nil -- in sight, or still on its way to someone it has never seen
 			elseif run.unseenSince == nil then
 				run.unseenSince = clock
 			end
@@ -2709,6 +2838,7 @@ local function add(at: CFrame, kind: string, state: string, emerge: string?): Ho
 		exposure = {},
 		stalked = {},
 		lostUntil = {},
+		met = {},
 		flankTried = {},
 		noStalkUntil = 0,
 		lastThink = os.clock(),
@@ -2781,7 +2911,7 @@ local standParams = OverlapParams.new()
 standParams.CollisionGroup = "Hollows" -- the crew, the edge rail and sight-only cover do not count
 standParams.RespectCanCollide = true
 standParams.MaxParts = 1
-local function roomToStand(ground: Vector3): boolean
+function roomToStand(ground: Vector3): boolean
 	local exclude: { Instance } = { Workspace.Terrain }
 	if folder then
 		table.insert(exclude, folder)
@@ -3118,7 +3248,16 @@ function HollowService.Start()
 					local hollow = hollows[i]
 					local fell = hollow.model.Parent ~= nil
 						and hollow.root.Position.Y < Tuning.World.FloorY - 60
-					if hollow.model.Parent == nil or fell or hollow.climbTo then
+					if hollow.surfaceAt and hollow.homing and hollow.model.Parent ~= nil then
+						-- the ground takes it, unseen, and gives it back where there is a way through
+						local again = add(hollow.surfaceAt, hollow.kind, "Emerge", "Rise")
+						for _, name in { "Wanderer", "StalkWanderer", "AwayStuds" } do
+							again.model:SetAttribute(name, hollow.model:GetAttribute(name))
+						end
+						release(hollow, "Gone")
+						hollow.model:Destroy()
+						table.remove(hollows, i)
+					elseif hollow.model.Parent == nil or fell or hollow.climbTo then
 						local near = hollow.climbTo or hollow.root.Position
 						local face = hollow.climbFace
 						local wanderer = hollow.model:GetAttribute("Wanderer") == true

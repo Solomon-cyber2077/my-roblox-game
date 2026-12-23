@@ -225,4 +225,43 @@ describe("Stalk and the Visibility slider", function()
 		expect(reason).toBe("back")
 		expect(t >= settings.min).toBe(true)
 	end)
+	local function notice(changes: { [string]: any }): any
+		local n = {
+			visible = false,
+			distance = 230,
+			surge = false,
+			wanderer = true,
+			met = false,
+			hunting = false,
+			lost = false,
+		}
+		for key, value in changes do
+			(n :: any)[key] = value
+		end
+		return n
+	end
+	it("keeps a wanderer coming until it has first seen someone", function()
+		expect(Stalk.senses(notice({}))).toBe(true)
+		-- already its prey: it used to drop them here on the next think, and never arrive
+		expect(Stalk.senses(notice({ hunting = true }))).toBe(true)
+		expect(Stalk.senses(notice({ hunting = true, lost = true }))).toBe(true)
+		-- one that isn't out looking never feels anyone across the station
+		expect(Stalk.senses(notice({ wanderer = false }))).toBe(false)
+	end)
+	it("lets anyone it has seen shake it off by breaking line of sight", function()
+		local A = Difficulty.Aggression
+		for _, wanderer in { true, false } do
+			local near = { wanderer = wanderer, met = true, hunting = true, distance = A.CloseSense }
+			expect(Stalk.senses(notice(near))).toBe(true)
+			near.distance = A.CloseSense + 1
+			expect(Stalk.senses(notice(near))).toBe(false)
+			near.hunting = false
+			(near :: any).lost = true
+			expect(Stalk.senses(notice(near))).toBe(false)
+		end
+	end)
+	it("feels nobody unseen in a Surge, and always knows who it sees", function()
+		expect(Stalk.senses(notice({ surge = true }))).toBe(false)
+		expect(Stalk.senses(notice({ surge = true, visible = true }))).toBe(true)
+	end)
 end)

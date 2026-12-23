@@ -620,6 +620,17 @@ local Tuning = {
 		StallSeconds = 2, -- a hunter that stays within StallRadius this long has stalled
 		StallRadius = 2,
 		NarrowRadius = 1, -- path agent radius tried when the full-size one finds no way
+		-- one on its way to someone it has never seen that finds no way for WalledInSeconds, or gains
+		-- under SnagStuds in SnagSeconds (a route cut too close to a corner), sinks and comes up again
+		-- out of everyone's sight, at least SurfaceStuds from the crew
+		WalledInSeconds = 2,
+		SnagSeconds = 4,
+		SnagStuds = 8,
+		SnagRange = 40, -- closer to its prey than this it is left to the usual sidesteps
+		SurfaceStuds = 90,
+		SurfaceTries = 6, -- spots tried each time
+		SurfaceApart = 60, -- studs between a new spot and the one it was stuck at
+		SurfaceRetry = 10, -- seconds before it looks again
 		StallRepath = 3, -- seconds a stalled hunter follows a computed path, even with the target in sight
 		EmergeSeconds = 1.7, -- a spawn or a wake: it cannot move or strike yet
 		WakeRange = 16, -- a sleeper wakes when crew come this close

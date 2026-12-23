@@ -170,4 +170,30 @@ function Stalk.switches(current: number, otherDistance: number): boolean
 	return otherDistance < S.SwitchShare * current
 end
 
+-- Whether a Hollow knows where someone is this think. In sight it always does. Unseen, one that is out
+-- looking (a wanderer) keeps coming until it has first laid eyes on them: nobody can shake off a
+-- Hollow they have never met. Once met, breaking line of sight works: its own prey is felt through
+-- walls only within CloseSense, and so is anyone it has just lost. A Surge feels nobody unseen.
+export type Notice = {
+	visible: boolean,
+	distance: number,
+	surge: boolean,
+	wanderer: boolean,
+	met: boolean, -- it has seen them before, this stop
+	hunting: boolean, -- they are already its prey (and not in a stalk, which keeps its own time)
+	lost: boolean, -- it lost them within LostGrace
+}
+function Stalk.senses(n: Notice): boolean
+	if n.visible then
+		return true
+	elseif n.surge then
+		return false
+	elseif n.wanderer and not n.met then
+		return true
+	elseif n.hunting or n.lost then
+		return n.distance <= Difficulty.Aggression.CloseSense
+	end
+	return n.wanderer or n.distance <= Difficulty.Aggression.AwarenessRange
+end
+
 return table.freeze(Stalk)
