@@ -20,6 +20,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Audio = require(ReplicatedStorage.Shared.Config.Audio)
+local Crest = require(ReplicatedStorage.Shared.Config.Crest)
 local Tuning = require(ReplicatedStorage.Shared.Config.Tuning)
 local Kit = require(ReplicatedStorage.Shared.Visual.Kit)
 local GasFlame = require(ReplicatedStorage.Shared.Visual.GasFlame)
@@ -28,6 +29,7 @@ local TileLooks = require(ReplicatedStorage.Shared.Config.LobbyTiles)
 local InteriorLight = require(ReplicatedStorage.Shared.Config.InteriorLight)
 local IL = InteriorLight
 local Outfits = require(ReplicatedStorage.Shared.Config.Outfits)
+local CrestArt = require(script.Parent.CrestArt)
 local HallWear = require(script.Parent.HallWear)
 local OutfitKit = require(script.Parent.OutfitKit)
 local Passengers = require(ReplicatedStorage.Shared.Config.Passengers)
@@ -288,17 +290,11 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 		path.Parent = walk
 	end
 	local rosette = Vector3.new(0, 0, 24)
-	-- the line's roundel, wordless: rails running away into a dark tunnel mouth.
-	-- Each layer's top sits at its own height (top = 0.04 * ring).
-	local rings = {
-		{ diameter = 30, color = C.slateDark, material = Enum.Material.Slate },
-		{ diameter = 26, color = C.brass, material = Enum.Material.Metal },
-		{ diameter = 24.6, color = C.slateDark, material = Enum.Material.Slate },
-	}
+	local ROSETTE_DIAMETER = 30 -- the company's crest (Config/Crest), set in the walk
 	for _, z in { WALK0 + 0.25, WALK1 - 0.25 } do
 		local halfWidth = 0.15
 		local nearestZ = math.max(math.abs(z - rosette.Z) - halfWidth, 0)
-		local cutoff = math.sqrt((rings[1].diameter / 2) ^ 2 - nearestZ ^ 2)
+		local cutoff = math.sqrt((ROSETTE_DIAMETER / 2) ^ 2 - nearestZ ^ 2)
 		for _, bounds in { { fx0, rosette.X - cutoff }, { rosette.X + cutoff, fx1 } } do
 			local x0, x1 = bounds[1], bounds[2]
 			if x1 > x0 then
@@ -339,87 +335,23 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 			end
 		end
 	end
-	-- the roundel's parts, from here to the rails, give way to its Blender mesh once uploaded
-	-- (Config/HallProps emblem)
-	local beforeEmblem: { [Instance]: boolean } = {}
-	for _, child in model:GetChildren() do
-		beforeEmblem[child] = true
-	end
-	for ring, spec in rings do
-		local disc = Kit.cylinder(
-			model,
-			0.04 * ring,
-			spec.diameter,
-			at(rosette.X, 0.02 * ring, rosette.Z) * Kit.angles(0, 0, 90),
-			spec.color,
-			{
-				material = spec.material,
-				collide = false,
-				shadow = false,
-			}
-		)
-		disc.Name = "Rosette"
-	end
-	-- v runs away from the hall toward the train (-Z); every piece is a flat inlay at its own height
-	local function inlay(u: number, v: number): CFrame
-		return at(rosette.X + u, 0, rosette.Z - v)
-	end
-	local function roundel(
-		diameter: number,
-		top: number,
-		u: number,
-		v: number,
-		color: Color3,
-		material: Enum.Material
-	)
-		Kit.cylinder(
-			model,
-			top,
-			diameter,
-			inlay(u, v) * CFrame.new(0, top / 2, 0) * Kit.angles(0, 0, 90),
-			color,
-			{ material = material, collide = false, shadow = false }
-		).Name =
-			"Emblem"
-	end
-	local BORE_V = 4.6
-	roundel(9.4, 0.16, 0, BORE_V, C.brass, Enum.Material.Metal) -- the portal's dressed ring
-	roundel(8.4, 0.2, 0, BORE_V, C.void, Enum.Material.Slate) -- the dark bore
-	-- sleepers, closing up as they recede, then the two rails converging into the bore
-	local RAIL_FAR, RAIL_NEAR = 1.4, 5.8
-	local V_NEAR, V_FAR = -10.6, 2.4
-	for k = 0, 5 do
-		local t = 1 - (1 - k / 6) ^ 1.6
-		local v = V_NEAR + 0.6 + t * (V_FAR - V_NEAR - 1.4)
-		local half = RAIL_NEAR + (RAIL_FAR - RAIL_NEAR) * (v - V_NEAR) / (V_FAR - V_NEAR)
-		decor(
-			Vector3.new(2 * half + 1.6 - k * 0.2, 0.12, 0.9 - k * 0.09),
-			inlay(0, v) * CFrame.new(0, 0.16, 0),
-			C.wood,
-			Enum.Material.Wood
-		)
-	end
-	for _, side in { -1, 1 } do
-		local near = Vector3.new(rosette.X + side * RAIL_NEAR, 0.16, rosette.Z - V_NEAR)
-		local far = Vector3.new(rosette.X + side * RAIL_FAR, 0.16, rosette.Z - V_FAR)
-		decor(
-			Vector3.new(0.5, 0.2, (far - near).Magnitude),
-			origin * Kit.between(near, far),
-			C.brass,
-			Enum.Material.Metal
-		)
-	end
-
-	local floorEmblem: Model? = nil
-	do
-		local emblem = Kit.model("FloorEmblem", model)
-		for _, child in model:GetChildren() do
-			if not beforeEmblem[child] and child:IsA("BasePart") then
-				child.Parent = emblem
-			end
-		end
-		floorEmblem = emblem
-	end
+	-- the crest lies on a dark slate disc, the crow's head toward the train (-Z)
+	Kit.cylinder(
+		model,
+		0.04,
+		ROSETTE_DIAMETER - 0.2,
+		at(rosette.X, 0.02, rosette.Z) * Kit.angles(0, 0, 90),
+		C.slateDark,
+		{ material = Enum.Material.Slate, collide = false, shadow = false }
+	).Name =
+		"Rosette"
+	CrestArt.place(
+		model,
+		Crest.floor,
+		ROSETTE_DIAMETER,
+		at(rosette.X, 0.06, rosette.Z) * CFrame.lookAt(Vector3.zero, Vector3.yAxis, -Vector3.zAxis)
+	).Name =
+		"FloorCrest"
 
 	-- black ground far under the hall, so no gap or opening shows the grey void
 	decor(Vector3.new(2 * HALF_X + 400, 1, 600), at(0, -20, 0), C.void, Enum.Material.SmoothPlastic)
@@ -457,6 +389,7 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 	end
 	local display = TrainBuilder.build(at(DISPLAY_X, 0, TRACK_Z), model)
 	display.model.Name = "DisplayTrain"
+	CrestArt.brighten(display.model, Crest.HALL_BRIGHT)
 	-- seen from the platform, the display train's cabin lamps need no shadows, and its little
 	-- table and desk lamps none at all: the ceiling globes light its windows
 	-- (the headlamp's beam too: a long shadowed spot inside the hall costs frames for nothing)
@@ -2284,9 +2217,6 @@ function LobbyBuilder.build(origin: CFrame, parent: Instance): Built
 	line.Parent = paper
 
 	HallWear.build(model, origin) -- grime, wall wear, a puddle, luggage and litter (the life pass)
-	if floorEmblem then -- after HallWear.build, which starts its list of placed meshes afresh
-		HallWear.dress(floorEmblem, { { key = "emblem", cframe = at(rosette.X, 0, rosette.Z), scale = 1 } })
-	end
 
 	local spawnPoints: { CFrame } = {}
 	for i = 0, 11 do

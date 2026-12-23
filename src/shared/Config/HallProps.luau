@@ -19,8 +19,6 @@ local HallProps: { [string]: Asset } = {
 	spall = { mesh = 75039615259905, texture = 70654239135531 },
 	ivy_hang = { mesh = 84197014242850, texture = 87356481134062 },
 	ivy_trail = { mesh = 98009048153173, texture = 108578065773980 },
-	-- the floor emblem, without the red lamp (Builders/LobbyBuilder)
-	emblem = { mesh = 106339332721533, texture = 108836652235097 },
 }
 
 return table.freeze(HallProps)

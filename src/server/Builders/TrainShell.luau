@@ -24,6 +24,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Safe = require(ReplicatedStorage.Shared.Util.Safe)
 local Config = require(ReplicatedStorage.Shared.Config.TrainShell)
 local Kit = require(ReplicatedStorage.Shared.Visual.Kit)
+local CrestArt = require(script.Parent.CrestArt)
 local TrainTextures = require(script.Parent.TrainTextures)
 
 local TrainShell = {}
@@ -56,6 +57,7 @@ local DRIVER_RADIUS = 2 -- a WheelRadius above this is a driving wheel, not a bo
 local PANE = Vector3.new(3.6, 3.6, 0.15) -- the primitive window glass
 local PANE_OUT = 6.475 -- the glass moves out here: past the teak, its edges buried in the skin
 local CAB_PANE_OUT = 6.45 -- the cab's far window glass: behind engine2.py's teak frame and mullion (6.3-6.42)
+local CREST_OUT = 6.54 -- the crest's face, just proud of its panel's bead
 local WIN_W, WIN_SILL, WIN_SPRING = 3.36, 3.5, 6.15
 local BAR_Z, BAR_T = 6.29, 0.07 -- iron glazing bars on the inside, clear of the haze (6.335) and curtains (6.23)
 local BAR_IRON = Color3.fromRGB(66, 66, 70)
@@ -565,6 +567,7 @@ function TrainShell.dress(model: Model, origin: CFrame): boolean
 		end
 		if not car.engine then
 			cornice(folder, origin, car, colors)
+			CrestArt.car(folder, origin, carName, CREST_OUT)
 		end
 
 		for _, part in mine do
