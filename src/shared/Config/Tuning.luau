@@ -152,8 +152,8 @@ local Tuning = {
 		]]
 		StillArrival = {
 			Enabled = true,
-			Pieces = { Performance = 350, Quality = 1200 },
-			Lamps = 10,
+			Pieces = { Performance = 1100, Quality = 2500 },
+			Lamps = 16,
 			Depth = 170, -- studs from the platform edge: further back is left out
 		},
 		DepartureLingerSeconds = 12, -- after the chase window the station keeps sliding, then despawns

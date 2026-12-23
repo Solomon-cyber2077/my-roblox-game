@@ -1,8 +1,8 @@
 --!strict
 --[[
 	The stop braking in. The real one waits, still, under the world (StationService); this slides a
-	light copy of its largest pieces along the track on the shared clock and drops the copy in the same
-	frame the real stop appears at the dock. Moving the whole stop cost a phone two thirds of its frames.
+	light copy of its largest pieces, made during the ride, along the track on the shared clock and drops
+	the copy in the same frame the real stop appears at the dock. Moving the whole stop cost a phone two thirds of its frames.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -23,16 +23,19 @@ local CONFIG = Tuning.Motion.StillArrival
 local DOCKED_ROOT = CFrame.new(0, Tuning.World.FloorY - 2, Tuning.World.PlatformEdgeZ + 6)
 local WAITING_Y = -100 -- the real stop is still under the world below this
 local SLICE = 0.002 -- seconds of copying per frame
-local KEEP = { "DataModelMesh", "SurfaceAppearance", "FaceInstance", "Light" }
+local KEEP = { "DataModelMesh", "SurfaceAppearance", "FaceInstance", "SurfaceGui", "Light" }
+local LAMP_SECONDS = 0.25 -- how often the copy's lamps take the real ones' light
 
 type Slide = {
 	model: Model,
 	root: BasePart,
-	startedAt: number,
+	startedAt: number?, -- nil while the train is still on its way there
 	folder: Folder,
 	parts: { BasePart },
 	rests: { CFrame }, -- each piece's place when docked
 	goals: { CFrame },
+	lamps: { { copy: Light, source: Light } },
+	lampsAt: number,
 }
 
 local slide: Slide? = nil
@@ -80,7 +83,12 @@ local function fill(current: Slide)
 	local found: { BasePart } = {}
 	local pieces: { StillArrival.Piece } = {}
 	for _, inst in current.model:GetDescendants() do
-		if inst:IsA("BasePart") and inst ~= current.root and inst.Transparency < 0.9 then
+		if
+			inst:IsA("BasePart")
+			and inst ~= current.root
+			and inst.Transparency < 0.9
+			and inst.LocalTransparencyModifier < 0.9
+		then
 			local at = origin:PointToObjectSpace(inst.Position)
 			table.insert(found, inst)
 			table.insert(pieces, {
@@ -101,9 +109,20 @@ local function fill(current: Slide)
 			local copy = source:Clone()
 			strip(copy, pick.lit)
 			local rest = DOCKED_ROOT * origin:ToObjectSpace(source.CFrame)
-			local x = Motion.arrivalOffset(Session.now() - current.startedAt)
-			copy.CFrame = rest + Vector3.new(x, 0, 0)
+			local startedAt = current.startedAt
+			copy.CFrame = if startedAt
+				then rest + Vector3.new(Motion.arrivalOffset(Session.now() - startedAt), 0, 0)
+				else source.CFrame -- out of sight beside the piece it copies
 			copy.Parent = current.folder
+			if pick.lit then
+				local lamp, real =
+					copy:FindFirstChildWhichIsA("Light"), source:FindFirstChildWhichIsA("Light")
+				if lamp and real then
+					lamp.Enabled = true
+					lamp.Shadows = false
+					table.insert(current.lamps, { copy = lamp, source = real })
+				end
+			end
 			table.insert(current.parts, copy)
 			table.insert(current.rests, rest)
 			table.insert(current.goals, copy.CFrame)
@@ -114,9 +133,8 @@ local function fill(current: Slide)
 	end
 end
 
-local function onStation(child: Instance)
-	local startedAt = child:GetAttribute("SlideFrom")
-	if not child:IsA("Model") or type(startedAt) ~= "number" then
+local function prepare(child: Instance)
+	if not child:IsA("Model") or (slide and slide.model == child) then
 		return
 	end
 	local root = child.PrimaryPart
@@ -130,23 +148,38 @@ local function onStation(child: Instance)
 	local current: Slide = {
 		model = child,
 		root = root,
-		startedAt = startedAt,
+		startedAt = nil,
 		folder = folder,
 		parts = {},
 		rests = {},
 		goals = {},
+		lamps = {},
+		lampsAt = 0,
 	}
 	slide = current
 	task.spawn(fill, current)
 end
 
+local function onStation(child: Instance)
+	local startedAt = child:GetAttribute("SlideFrom")
+	if type(startedAt) ~= "number" then
+		return
+	end
+	prepare(child) -- when it was not made on the way
+	local current = slide
+	if current and (current.model :: Instance) == child then
+		current.startedAt = startedAt
+	end
+end
+
 -- Where the stop is along the track and how fast it moves, while the copy stands in for it.
 function ArrivalController.Slide(now: number): (number?, number?)
 	local current = slide
-	if current == nil then
+	local startedAt = current and current.startedAt
+	if startedAt == nil then
 		return nil, nil
 	end
-	local t = now - current.startedAt
+	local t = now - startedAt
 	return Motion.arrivalOffset(t), Motion.arrivalVelocity(t)
 end
 
@@ -159,7 +192,22 @@ local function step()
 		drop()
 		return
 	end
-	local shift = Vector3.new(Motion.arrivalOffset(Session.now() - current.startedAt), 0, 0)
+	local startedAt = current.startedAt
+	if startedAt == nil then
+		return
+	end
+	if os.clock() >= current.lampsAt then
+		-- the real lamps are dressed and flicker while they wait (StationVisualsController)
+		current.lampsAt = os.clock() + LAMP_SECONDS
+		for _, lamp in current.lamps do
+			lamp.copy.Brightness = lamp.source.Brightness
+			lamp.copy.Color = lamp.source.Color
+			if lamp.copy:IsA("PointLight") and lamp.source:IsA("PointLight") then
+				lamp.copy.Range = lamp.source.Range
+			end
+		end
+	end
+	local shift = Vector3.new(Motion.arrivalOffset(Session.now() - startedAt), 0, 0)
 	for i, rest in current.rests do
 		current.goals[i] = rest + shift
 	end
@@ -172,6 +220,7 @@ function ArrivalController.Start()
 	if not CONFIG.Enabled then
 		return
 	end
+	CollectionService:GetInstanceAddedSignal("StagedStation"):Connect(prepare)
 	CollectionService:GetInstanceAddedSignal("ActiveStation"):Connect(onStation)
 	CollectionService:GetInstanceRemovedSignal("ActiveStation"):Connect(function(child: Instance)
 		local current = slide

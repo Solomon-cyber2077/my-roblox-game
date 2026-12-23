@@ -408,6 +408,9 @@ function StationService.Foresee(plan: LayoutGen.Plan, stationName: string, key: 
 			return
 		end
 		entry.built = built
+		if Tuning.Motion.StillArrival.Enabled then
+			built.model:AddTag("StagedStation") -- whole: clients make its arriving copy during the ride
+		end
 	end)
 end
 
