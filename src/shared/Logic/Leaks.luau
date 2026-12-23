@@ -42,6 +42,34 @@ function Leaks.cap(stop: number, tutorialTier: number?): number
 	return if stop <= C.EarlyUntilStop then C.EarlyCap else C.Cap
 end
 
+-- Most leaks that may stand open at once with `crew` players aboard.
+function Leaks.openCap(crew: number): number
+	return math.min(C.Cap, C.OpenByCrew[math.clamp(math.floor(crew), 1, #C.OpenByCrew)])
+end
+
+-- The trip length a leak's drain is paced by: a short ride costs less, not the same damage in less time.
+function Leaks.drainSeconds(tripSeconds: number): number
+	return math.max(tripSeconds, C.DrainSeconds)
+end
+
+--[[
+	Whether a leak bursts now. `planned`: the trip's next one is due; `waiting`: leaks a missed boiler
+	strain still owes. Returns "Waiting" or "Planned", or nil. A strain's leaks go first and each takes
+	the place of one the trip planned, so the two never stack.
+]]
+function Leaks.next(
+	planned: boolean,
+	waiting: number,
+	open: number,
+	openCap: number,
+	sincePatch: number
+): string?
+	if open >= openCap or sincePatch < C.PatchRest then
+		return nil
+	end
+	return if waiting > 0 then "Waiting" elseif planned then "Planned" else nil
+end
+
 -- Leaks a trip plans: `roll` in [0, 1) decides the fractional part of the expected count.
 function Leaks.count(
 	stop: number,

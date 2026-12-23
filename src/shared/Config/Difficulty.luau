@@ -218,6 +218,9 @@ return table.freeze({
 		EarlyUntilStop = 3,
 		FirstCruiseCap = 0, -- a first run (tutorial tier 1): no leak on the way to stop 1 (Design step 5)
 		Cap = 3,
+		OpenByCrew = table.freeze({ 2, 3, 3, 3 }), -- leaks open at once, by crew size: one pair of hands gets two
+		PatchRest = 8, -- seconds of travel after a patch before another may burst (none waits to take its place)
+		DrainSeconds = 40, -- a ride shorter than this drains no faster per second than one this long
 		PatchParts = 1,
 		PatchHold = 1.5,
 		HissRange = 40, -- studs the hiss carries with markers on

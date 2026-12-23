@@ -94,3 +94,37 @@ describe("Leaks on a first run", function()
 		expect(Leaks.cap(1, nil)).toBe(C.EarlyCap)
 	end)
 end)
+
+describe("Leaks piling up", function()
+	it("never lets another take a patched leak's place at once", function()
+		expect(Leaks.next(true, 2, 1, 2, 0)).toBe(nil)
+		expect(Leaks.next(true, 2, 1, 2, C.PatchRest - 0.1)).toBe(nil)
+		expect(Leaks.next(true, 0, 1, 2, C.PatchRest)).toBe("Planned")
+	end)
+
+	it("opens a strain's leaks first, and only up to what the crew can reach", function()
+		expect(Leaks.next(true, 1, 0, 2, math.huge)).toBe("Waiting")
+		expect(Leaks.next(false, 0, 0, 2, math.huge)).toBe(nil)
+		expect(Leaks.next(true, 2, 2, Leaks.openCap(1), math.huge)).toBe(nil)
+		expect(Leaks.openCap(1)).toBe(2)
+		expect(Leaks.openCap(2)).toBe(C.Cap)
+		expect(Leaks.openCap(9)).toBe(C.Cap)
+	end)
+
+	it("does not drain faster on a short ride, and leaves long rides as they were", function()
+		expect(Leaks.rate(1, Leaks.drainSeconds(29))).toBe(Leaks.rate(1, C.DrainSeconds))
+		expect(Leaks.drainSeconds(60)).toBe(60)
+	end)
+
+	-- the recorded run of 12-22: one old leak and a missed strain on a 29 s ride took 52 points
+	it("costs a solo player who patches nothing under 30 points on that ride", function()
+		local trip, pace, total = 29, Leaks.drainSeconds(29), 0
+		for second = 0, trip - 1 do
+			total += Leaks.rate(Leaks.severity(29 + second, pace), pace) + Leaks.rate(
+				Leaks.severity(second, pace),
+				pace
+			)
+		end
+		expect(total).toBeLessThan(30)
+	end)
+end)

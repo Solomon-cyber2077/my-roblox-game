@@ -47,6 +47,7 @@ type Leg = {
 	burned: number,
 	elapsed: number,
 	bursts: { number },
+	patchedAt: number?, -- the leg's `elapsed` when a leak was last patched (Leaks.PatchRest)
 	opened: number,
 	cap: number,
 	base: number, -- the cost planned at the start: each shovelful saves a share of it (Logic/Stoking)
@@ -142,6 +143,9 @@ local function patchBreach(player: Player, id: string)
 	end
 	train = nextTrain
 	closeBreach(id)
+	if leg then
+		leg.patchedAt = leg.elapsed
+	end
 	publish(true)
 	Registry.TelemetryService.Act(player, "fixed", "breach")
 	if Registry.RunDirector.IsIntro() then
@@ -262,29 +266,35 @@ local function tick(dt: number)
 		-- leaks burst by distance travelled: a limping train reaches them later
 		current.elapsed += dt * share
 		local due = current.bursts[1]
-		local wantsBurst = (due ~= nil and current.elapsed >= due) or pendingBursts > 0
+		local burst = Leaks.next(
+			due ~= nil and current.elapsed >= due,
+			pendingBursts,
+			Ledger.breachCount(train),
+			Leaks.openCap(#Registry.CrewService.MemberPlayers()),
+			current.elapsed - (current.patchedAt or -math.huge)
+		)
 		-- the grace after a successful repair: open leaks hold and none burst (they wait)
 		local held = breakdown ~= nil and breakdown.InGrace()
 		if
-			wantsBurst
+			burst ~= nil
 			and not held
-			and current.opened < current.cap
-			and Ledger.breachCount(train) < Difficulty.Leaks.Cap
+			and current.opened < (if burst == "Waiting" then Difficulty.Leaks.Cap else current.cap)
 		then
-			if due ~= nil and current.elapsed >= due then
-				table.remove(current.bursts, 1)
-			else
+			table.remove(current.bursts, 1) -- a strain's leak takes a planned one's place
+			if burst == "Waiting" then
 				pendingBursts -= 1
 			end
 			current.opened += 1
 			openBreach(current.near)
 		end
-		train = Ledger.drain(train, dt, current.seconds, held)
+		-- the tutorial ride keeps its own short pace, so its one leak is felt
+		local pace = if current.near then current.seconds else Leaks.drainSeconds(current.seconds)
+		train = Ledger.drain(train, dt, pace, held)
 		-- how bad each leak has got, for its steam and hiss (TrainVisualsController)
 		for id, breach in train.breaches do
 			local entry = breachPrompts[id]
 			if entry then
-				local severity = Leaks.severity(breach.age or 0, current.seconds)
+				local severity = Leaks.severity(breach.age or 0, pace)
 				entry.anchor:SetAttribute("LeakSeverity", math.floor(severity * 10 + 0.5) / 10)
 			end
 		end
@@ -576,6 +586,9 @@ end
 -- it next is, since leaks only burst while moving. False if no spot is free right now.
 function TrainService.OpenBreach(): boolean
 	if not RunRules.hullDrains(Registry.RunDirector.Phase()) then
+		if pendingBursts == 0 then
+			notifyAll("Warning", "The boiler wasn't bled in time. Steam will leak once the train moves.")
+		end
 		pendingBursts += 1
 		return true
 	end
@@ -796,6 +809,7 @@ function TrainService.EndLeg(): number?
 		end
 		burned = if Stoking.on() then leg.cost else nil
 		leg = nil
+		pendingBursts = 0 -- a strain is owed only on the ride right after it
 	end
 	if stokePrompt then
 		stokePrompt.Enabled = false
