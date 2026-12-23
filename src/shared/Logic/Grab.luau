@@ -33,6 +33,10 @@ end
 
 Grab.BiteFloor = 1 -- health a bite always leaves: only the grab's finish kills
 
+-- Which ways a Hollow may face to take hold, in degrees from straight at its prey, nearest first. A hold keeps
+-- its victim 3 to 7 studs ahead, so prey standing against a wall can only be held to one side of it.
+Grab.Turns = table.freeze({ 0, 45, -45, 90, -90, 135, -135, 180 })
+
 function Grab.dps(params: Params, kind: Kind): number
 	return params.hollowDamage * D.DpsShare * kind.crush
 end

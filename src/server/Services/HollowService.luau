@@ -626,6 +626,12 @@ local function roomFor(base: CFrame, frame: CFrame): boolean
 	return Workspace:Raycast(from, to - from, sightParams) == nil
 end
 
+-- True when a swung-round hold leaves its victim over ground, outside the light by the train.
+local function standsClear(at: Vector3): boolean
+	return StationService.ToLocal(at).Z >= safeEdge()
+		and Workspace:Raycast(at, Vector3.new(0, -12, 0), sightParams) ~= nil
+end
+
 -- each Pull free prompt's own label (the victim), before the share freed is added to it
 local pryLabel: { [any]: string } = setmetatable({}, { __mode = "k" }) :: any
 
@@ -792,10 +798,18 @@ local function seize(hollow: Hollow, target: Player, through: { def: Grabs.Def, 
 		chosen, frame = through.def, holdFrame(base, through.def)
 	end
 	local tries: { Grabs.Def } = if through then {} else hollow.order
-	for _, def in tries do
-		local candidate = holdFrame(base, def)
-		if roomFor(base, candidate) then
-			chosen, frame = def, candidate
+	-- straight at them first; prey backed against a wall leaves no room there, so it swings round with
+	-- them to the nearest clear side (it used to strike at them forever and never take hold)
+	for index, turn in Grab.Turns do
+		local turned = base * CFrame.Angles(0, math.rad(turn), 0)
+		for _, def in tries do
+			local candidate = holdFrame(turned, def)
+			if roomFor(turned, candidate) and (index == 1 or standsClear(candidate.Position)) then
+				chosen, frame, base = def, candidate, turned
+				break
+			end
+		end
+		if chosen then
 			break
 		end
 	end

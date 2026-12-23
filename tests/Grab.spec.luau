@@ -26,6 +26,20 @@ local function holdOut(def, params, kindName: string, finish: number): number
 end
 
 describe("Grab", function()
+	it("tries straight ahead first, then swings each way round to its own back", function()
+		expect(Grab.Turns[1]).toBe(0)
+		local seen = {}
+		for index, turn in Grab.Turns do
+			seen[turn % 360] = true
+			if index > 1 then
+				expect(math.abs(turn) >= math.abs(Grab.Turns[index - 1])).toBe(true)
+			end
+		end
+		for turn = 0, 315, 45 do
+			expect(seen[turn]).toBe(true)
+		end
+	end)
+
 	it("turns the Brute's lift into the slam and pin on a miss, and crushes only from the pin", function()
 		local lift = Grabs.ById.Lift
 		expect(lift.opens).toBe(true)
